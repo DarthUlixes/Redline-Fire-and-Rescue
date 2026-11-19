@@ -6,6 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 2cda990e2423bbf4892e6590ba056729
+    path: Assets/Scenes/GreyboxMovement.unity
+    guid: 7c3a9e2f1b4d48f0a6e5d9c8b7a60123
   m_configObjects: {}

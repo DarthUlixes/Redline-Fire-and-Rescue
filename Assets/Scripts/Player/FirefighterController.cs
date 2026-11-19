@@ -1,0 +1,260 @@
+using UnityEngine;
+
+/// <summary>
+/// Heavy firefighter 2D movement: walk, short jump, crouch/crawl, ladder climb.
+/// Uses legacy Input Manager for the greybox prototype.
+/// </summary>
+[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(CapsuleCollider2D))]
+public class FirefighterController : MonoBehaviour
+{
+    [Header("Move")]
+    [SerializeField] float walkSpeed = 4.2f;
+    [SerializeField] float crouchSpeed = 2.0f;
+    [SerializeField] float climbSpeed = 3.2f;
+
+    [Header("Jump — short / weighted, not floaty")]
+    [SerializeField] float jumpForce = 7.0f;
+    [SerializeField] float fallGravityMultiplier = 2.4f;
+    [SerializeField] float lowJumpGravityMultiplier = 2.0f;
+    [SerializeField] float baseGravityScale = 3.2f;
+
+    [Header("Ground / crouch")]
+    [SerializeField] Transform groundCheck;
+    [SerializeField] float groundCheckRadius = 0.12f;
+    [SerializeField] LayerMask groundMask = ~0;
+    [SerializeField] float standingHeight = 1.6f;
+    [SerializeField] float crouchHeight = 0.85f;
+    [SerializeField] float colliderOffsetYStanding = 0f;
+    [SerializeField] float colliderOffsetYCrouch = -0.35f;
+
+    [Header("Visual (optional)")]
+    [SerializeField] Transform visual;
+    [SerializeField] Vector3 standVisualScale = new Vector3(0.7f, 1.6f, 1f);
+    [SerializeField] Vector3 crouchVisualScale = new Vector3(0.9f, 0.85f, 1f);
+
+    Rigidbody2D rb;
+    CapsuleCollider2D capsule;
+    SpriteRenderer spriteRenderer;
+
+    bool grounded;
+    bool crouching;
+    bool climbing;
+    int climbOverlapCount;
+    float facing = 1f;
+
+    // Optional demo / capture override (bypasses hardware Input)
+    bool useDemoInput;
+    float demoMoveX;
+    float demoMoveY;
+    bool demoJumpPressed;
+    bool demoCrouchHeld;
+    bool demoJumpConsumed;
+
+    public bool IsGrounded => grounded;
+    public bool IsCrouching => crouching;
+    public bool IsClimbing => climbing;
+    public Rigidbody2D Body => rb;
+
+    public void SetVisual(Transform visualTransform)
+    {
+        visual = visualTransform;
+        if (visual != null && !crouching)
+            visual.localScale = standVisualScale;
+    }
+
+    /// <summary>Enable scripted input for Play Mode capture / demos.</summary>
+    public void SetDemoInput(float moveX, float moveY, bool jumpPressed, bool crouchHeld)
+    {
+        useDemoInput = true;
+        demoMoveX = moveX;
+        demoMoveY = moveY;
+        if (jumpPressed && !demoJumpConsumed)
+        {
+            demoJumpPressed = true;
+            demoJumpConsumed = true;
+        }
+        if (!jumpPressed)
+            demoJumpConsumed = false;
+        demoCrouchHeld = crouchHeld;
+    }
+
+    public void ClearDemoInput()
+    {
+        useDemoInput = false;
+        demoMoveX = 0f;
+        demoMoveY = 0f;
+        demoJumpPressed = false;
+        demoCrouchHeld = false;
+        demoJumpConsumed = false;
+    }
+
+    void Awake()
+    {
+        rb = GetComponent<Rigidbody2D>();
+        capsule = GetComponent<CapsuleCollider2D>();
+        spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+
+        rb.freezeRotation = true;
+        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+        rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        rb.gravityScale = baseGravityScale;
+
+        if (groundCheck == null)
+        {
+            var go = new GameObject("GroundCheck");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, -standingHeight * 0.5f, 0f);
+            groundCheck = go.transform;
+        }
+
+        ApplyColliderSize(standingHeight, colliderOffsetYStanding);
+        if (visual != null)
+            visual.localScale = standVisualScale;
+    }
+
+    void Update()
+    {
+        float moveX;
+        float moveY;
+        bool jumpPressed;
+        bool crouchHeld;
+        bool jumpHeld;
+
+        if (useDemoInput)
+        {
+            moveX = demoMoveX;
+            moveY = demoMoveY;
+            jumpPressed = demoJumpPressed;
+            crouchHeld = demoCrouchHeld;
+            jumpHeld = demoJumpPressed; // demo jumps are short presses
+            demoJumpPressed = false;
+        }
+        else
+        {
+            moveX = Input.GetAxisRaw("Horizontal");
+            moveY = Input.GetAxisRaw("Vertical");
+            jumpPressed = Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space);
+            jumpHeld = Input.GetKey(KeyCode.Space) || Input.GetButton("Jump");
+            crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
+                         Input.GetKey(KeyCode.C);
+        }
+
+        // Ignore Climbable / triggers for ground checks
+        grounded = false;
+        var hits = Physics2D.OverlapCircleAll(groundCheck.position, groundCheckRadius, groundMask);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i].isTrigger) continue;
+            if (hits[i].transform == transform || hits[i].transform.IsChildOf(transform)) continue;
+            grounded = true;
+            break;
+        }
+
+        bool canClimb = climbOverlapCount > 0;
+        if (canClimb && (Mathf.Abs(moveY) > 0.1f || climbing))
+            climbing = true;
+        else if (!canClimb || (grounded && Mathf.Abs(moveY) < 0.1f && Mathf.Abs(moveX) > 0.1f))
+            climbing = false;
+
+        if (climbing)
+        {
+            crouching = false;
+            ApplyColliderSize(standingHeight, colliderOffsetYStanding);
+            if (visual != null)
+                visual.localScale = standVisualScale;
+
+            rb.gravityScale = 0f;
+            rb.velocity = new Vector2(moveX * climbSpeed, moveY * climbSpeed);
+
+            if (jumpPressed)
+            {
+                climbing = false;
+                rb.gravityScale = baseGravityScale;
+                rb.velocity = new Vector2(rb.velocity.x, jumpForce * 0.65f);
+            }
+        }
+        else
+        {
+            rb.gravityScale = baseGravityScale;
+
+            bool wantCrouch = crouchHeld && (grounded || crouching);
+            if (wantCrouch != crouching)
+            {
+                if (wantCrouch || CanStandUp())
+                {
+                    crouching = wantCrouch;
+                    ApplyColliderSize(
+                        crouching ? crouchHeight : standingHeight,
+                        crouching ? colliderOffsetYCrouch : colliderOffsetYStanding);
+                    if (visual != null)
+                        visual.localScale = crouching ? crouchVisualScale : standVisualScale;
+                }
+            }
+
+            float speed = crouching ? crouchSpeed : walkSpeed;
+            rb.velocity = new Vector2(moveX * speed, rb.velocity.y);
+
+            if (jumpPressed && grounded && !crouching)
+                rb.velocity = new Vector2(rb.velocity.x, jumpForce);
+
+            // Weighted fall / cut jump short when releasing Space
+            if (rb.velocity.y < 0f)
+                rb.gravityScale = baseGravityScale * fallGravityMultiplier;
+            else if (rb.velocity.y > 0f && !jumpHeld)
+                rb.gravityScale = baseGravityScale * lowJumpGravityMultiplier;
+            else
+                rb.gravityScale = baseGravityScale;
+        }
+
+        if (Mathf.Abs(moveX) > 0.01f)
+        {
+            facing = Mathf.Sign(moveX);
+            if (spriteRenderer != null)
+                spriteRenderer.flipX = facing < 0f;
+        }
+    }
+
+    bool CanStandUp()
+    {
+        float heightDiff = standingHeight - crouchHeight;
+        Vector2 origin = (Vector2)transform.position + Vector2.up * (capsule.offset.y + crouchHeight * 0.5f);
+        float checkHeight = heightDiff + 0.05f;
+        RaycastHit2D hit = Physics2D.BoxCast(
+            origin,
+            new Vector2(capsule.size.x * 0.9f, 0.05f),
+            0f,
+            Vector2.up,
+            checkHeight,
+            groundMask);
+        return hit.collider == null || hit.collider.isTrigger;
+    }
+
+    void ApplyColliderSize(float height, float offsetY)
+    {
+        capsule.direction = CapsuleDirection2D.Vertical;
+        capsule.size = new Vector2(0.65f, height);
+        capsule.offset = new Vector2(0f, offsetY);
+        if (groundCheck != null)
+            groundCheck.localPosition = new Vector3(0f, offsetY - height * 0.5f, 0f);
+    }
+
+    void OnTriggerEnter2D(Collider2D other)
+    {
+        if (other.CompareTag("Climbable"))
+            climbOverlapCount++;
+    }
+
+    void OnTriggerExit2D(Collider2D other)
+    {
+        if (other.CompareTag("Climbable"))
+            climbOverlapCount = Mathf.Max(0, climbOverlapCount - 1);
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        if (groundCheck == null) return;
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(groundCheck.position, groundCheckRadius);
+    }
+}
