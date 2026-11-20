@@ -42,6 +42,14 @@ public class FireSource : MonoBehaviour
         RefreshLabel();
     }
 
+    /// <summary>Tune hazard radii / heat output (soft for tutorials).</summary>
+    public void ConfigureHazard(float heatR, float smokeR, float heatOut)
+    {
+        heatRadius = Mathf.Max(0.5f, heatR);
+        smokeRadius = Mathf.Max(0.5f, smokeR);
+        heatIntensity = Mathf.Max(0f, heatOut);
+    }
+
     public void SetIntensity(float value)
     {
         intensity = Mathf.Clamp(value, 0f, maxIntensity * 1.35f);

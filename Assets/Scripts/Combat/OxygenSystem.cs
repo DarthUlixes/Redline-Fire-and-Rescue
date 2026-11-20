@@ -32,6 +32,15 @@ public class OxygenSystem : MonoBehaviour
         lowFired = false;
     }
 
+    /// <summary>Tune drain rates (tutorial uses soft values so HUD still moves without punishing).</summary>
+    public void ConfigureRates(float idle, float smoke, float fightingMultiplier, float lowThreshold = 25f)
+    {
+        idleDrain = Mathf.Max(0f, idle);
+        smokeDrain = Mathf.Max(0f, smoke);
+        fightingMul = Mathf.Max(0.1f, fightingMultiplier);
+        lowWarningThreshold = Mathf.Clamp(lowThreshold, 1f, maxOxygen);
+    }
+
     /// <summary>
     /// Call each frame from combat coordinator with smoke exposure + fighting state.
     /// </summary>

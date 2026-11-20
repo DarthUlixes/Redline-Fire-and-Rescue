@@ -29,6 +29,13 @@ public class HeatSystem : MonoBehaviour
         Failed = false;
     }
 
+    /// <summary>Tune cool/stun (tutorial uses higher cool so heat rises slowly).</summary>
+    public void ConfigureRates(float ambientCool, float stunSeconds = 1.2f)
+    {
+        ambientCoolRate = Mathf.Max(0f, ambientCool);
+        stunDuration = Mathf.Max(0.2f, stunSeconds);
+    }
+
     /// <summary>
     /// ambientGain: sum of fire heat at player. fogCooling: from NozzleSystem while spraying fog.
     /// </summary>

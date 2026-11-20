@@ -37,6 +37,9 @@ public class EquipmentSystem : MonoBehaviour
     public bool IsUsing { get; private set; }
     public string ActiveDisplayName => tools[Mathf.Clamp(activeIndex, 0, tools.Length - 1)].displayName;
 
+    /// <summary>When false, tool use (spray) is ignored — used by tutorial step gating.</summary>
+    public bool AllowUse { get; set; } = true;
+
     public float GetCharge(ToolKind kind)
     {
         for (int i = 0; i < tools.Length; i++)
@@ -91,7 +94,7 @@ public class EquipmentSystem : MonoBehaviour
         {
             if (demoSelectIndex.HasValue)
                 Select(demoSelectIndex.Value);
-            IsUsing = demoUseHeld;
+            IsUsing = AllowUse && demoUseHeld;
             return;
         }
 
@@ -100,7 +103,7 @@ public class EquipmentSystem : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) Select(2);
         if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) Select(3);
 
-        IsUsing = Input.GetButton("Fire1") || Input.GetMouseButton(0) || Input.GetKey(KeyCode.F);
+        IsUsing = AllowUse && (Input.GetButton("Fire1") || Input.GetMouseButton(0) || Input.GetKey(KeyCode.F));
     }
 
     /// <summary>
