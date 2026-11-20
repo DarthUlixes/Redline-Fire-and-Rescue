@@ -23,6 +23,7 @@ public class FirefighterController : MonoBehaviour
     [SerializeField] Transform groundCheck;
     [SerializeField] float groundCheckRadius = 0.12f;
     [SerializeField] LayerMask groundMask = ~0;
+    [SerializeField] float standingWidth = 0.7f;
     [SerializeField] float standingHeight = 1.6f;
     [SerializeField] float crouchHeight = 0.85f;
     [SerializeField] float colliderOffsetYStanding = 0f;
@@ -68,6 +69,17 @@ public class FirefighterController : MonoBehaviour
         visual = visualTransform;
         if (visual != null && !crouching)
             visual.localScale = standVisualScale;
+    }
+
+    /// <summary>Match CapsuleCollider2D to the visible pixel body (Level 1).</summary>
+    public void ConfigureBodyCollider(float width, float height, float offsetY = 0f)
+    {
+        standingWidth = Mathf.Max(0.2f, width);
+        standingHeight = Mathf.Max(0.4f, height);
+        colliderOffsetYStanding = offsetY;
+        colliderOffsetYCrouch = offsetY - (standingHeight - crouchHeight) * 0.45f;
+        if (capsule == null) capsule = GetComponent<CapsuleCollider2D>();
+        ApplyColliderSize(standingHeight, colliderOffsetYStanding);
     }
 
     /// <summary>Enable scripted input for Play Mode capture / demos.</summary>
@@ -247,7 +259,8 @@ public class FirefighterController : MonoBehaviour
     void ApplyColliderSize(float height, float offsetY)
     {
         capsule.direction = CapsuleDirection2D.Vertical;
-        capsule.size = new Vector2(0.65f, height);
+        float width = crouching ? standingWidth * 1.15f : standingWidth;
+        capsule.size = new Vector2(width, height);
         capsule.offset = new Vector2(0f, offsetY);
         if (groundCheck != null)
             groundCheck.localPosition = new Vector3(0f, offsetY - height * 0.5f, 0f);

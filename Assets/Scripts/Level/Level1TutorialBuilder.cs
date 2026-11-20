@@ -14,7 +14,8 @@ public class Level1TutorialBuilder : MonoBehaviour
     const float GroundHeight = 1f;
     /// <summary>Top surface of the ground collider (world Y).</summary>
     const float GroundTopY = GroundCenterY + GroundHeight * 0.5f; // 0
-    const float PlayerSpawnY = 0.85f;
+    // Feet on GroundTopY (capsule offset centers body above transform).
+    const float PlayerSpawnY = 0.02f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.5f, PlayerSpawnY, 0f);
     static readonly Vector3 FireWorldPos = new Vector3(24f, 1.05f, 0f);
 
@@ -225,23 +226,26 @@ public class Level1TutorialBuilder : MonoBehaviour
         rb.gravityScale = 3.2f;
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
+        float visScale = 1.15f;
+        var bodySize = FirefighterPixelArt.BodyColliderSize;
         var col = root.AddComponent<CapsuleCollider2D>();
         col.direction = CapsuleDirection2D.Vertical;
-        col.size = new Vector2(0.65f, 1.6f);
 
         var visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        visual.transform.localScale = new Vector3(1.7f, 1.7f, 1f);
+        visual.transform.localScale = new Vector3(visScale, visScale, 1f);
         var sr = visual.AddComponent<SpriteRenderer>();
-        sr.sprite = FirefighterSpriteSheet.Ready
-            ? (FirefighterSpriteSheet.WalkFrame(0) ?? TutorialSpriteFactory.Firefighter)
-            : TutorialSpriteFactory.Firefighter;
+        sr.sprite = FirefighterPixelArt.HoseForward;
         sr.color = Color.white;
         sr.sortingOrder = 10;
 
         var movement = root.AddComponent<FirefighterController>();
         movement.SetVisual(visual.transform);
         movement.JumpEnabled = false;
+        // Feet at ground: pivot is near feet; capsule centered on torso.
+        float bodyH = bodySize.y * visScale * 0.95f;
+        float bodyW = bodySize.x * visScale * 0.9f;
+        movement.ConfigureBodyCollider(bodyW, bodyH, bodyH * 0.5f);
 
         var equipment = root.AddComponent<EquipmentSystem>();
         equipment.AllowUse = false;

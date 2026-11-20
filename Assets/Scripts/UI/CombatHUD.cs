@@ -1,13 +1,18 @@
 using UnityEngine;
 
 /// <summary>
-/// Combat HUD: O2, ambient °C + zone, suit HP, water, tools.
-/// Tutorial dialogue stays in TutorialDirector.
+/// Combat HUD: O2 (blue %), heat °C/zona by band color, suit, water/PSI (blue).
 /// </summary>
 public class CombatHUD : MonoBehaviour
 {
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] bool spanish;
+
+    static readonly Color BlueUi = new Color(0.35f, 0.7f, 1f);
+    static readonly Color GreenUi = new Color(0.35f, 0.9f, 0.4f);
+    static readonly Color YellowUi = new Color(1f, 0.9f, 0.25f);
+    static readonly Color OrangeUi = new Color(1f, 0.55f, 0.15f);
+    static readonly Color RedUi = new Color(1f, 0.28f, 0.22f);
 
     public void Bind(FirefighterCombatController c, bool useSpanish = false)
     {
@@ -30,46 +35,66 @@ public class CombatHUD : MonoBehaviour
         var nozzle = combat.Nozzle;
 
         float pad = 12f;
-        GUI.skin.label.fontSize = 16;
-        GUI.skin.box.fontSize = 14;
+        var labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, richText = true };
+        var boxStyle = new GUIStyle(GUI.skin.box) { fontSize = 14, richText = true, alignment = TextAnchor.MiddleLeft };
 
-        GUILayout.BeginArea(new Rect(pad, pad, 320f, 150f));
-        GUILayout.Box($"O2  {Bar(o2.Normalized)}  {Mathf.RoundToInt(o2.Oxygen)}%");
-        if (o2.IsLow) GUILayout.Label(spanish ? "O2 BAJO" : "LOW O2");
+        GUILayout.BeginArea(new Rect(pad, pad, 340f, 160f));
+
+        // O2 — blue + percentage
+        Color prev = GUI.color;
+        GUI.color = BlueUi;
+        GUILayout.Box($"O2  {Bar(o2.Normalized)}  {Mathf.RoundToInt(o2.Oxygen)}%", boxStyle);
+        GUI.color = prev;
+        if (o2.IsLow)
+        {
+            GUI.color = YellowUi;
+            GUILayout.Label(spanish ? "O2 BAJO" : "LOW O2", labelStyle);
+            GUI.color = prev;
+        }
 
         if (heat.IsCelsiusMode)
         {
-            float t = heat.Celsius;
+            Color zc = ZoneColor(heat.CurrentZone);
             string zone = spanish ? heat.ZoneLabelSpanish : heat.CurrentZone.ToString();
-            GUILayout.Box($"°C  {Bar(heat.Normalized)}  {t:0}°C  · {zone}");
+            GUI.color = zc;
+            GUILayout.Box($"°C  {Bar(heat.Normalized)}  {heat.Celsius:0}°C  · {zone}", boxStyle);
+            GUI.color = prev;
             GUILayout.Box(spanish
                 ? $"Traje  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%"
-                : $"Suit  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%");
+                : $"Suit  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%", boxStyle);
             if (heat.CurrentZone >= HeatSystem.Zone.Peligro)
-                GUILayout.Label(spanish ? $"PELIGRO >{heat.PeligroThreshold:0}°C — RETIRA" : "DANGER — RETREAT");
-            else if (heat.Failed)
-                GUILayout.Label(spanish ? "CALOR FATAL" : "HEAT FATAL");
+            {
+                GUI.color = RedUi;
+                GUILayout.Label(spanish ? $"PELIGRO >{heat.PeligroThreshold:0}°C — RETIRA" : "DANGER — RETREAT", labelStyle);
+                GUI.color = prev;
+            }
         }
         else
         {
             GUILayout.Box(spanish
                 ? $"CALOR {Bar(heat.Normalized)}  {Mathf.RoundToInt(heat.Heat)}%"
-                : $"HEAT {Bar(heat.Normalized)}  {Mathf.RoundToInt(heat.Heat)}%");
-            if (heat.IsStunned) GUILayout.Label(spanish ? "ATURDIDO" : "STUNNED");
+                : $"HEAT {Bar(heat.Normalized)}  {Mathf.RoundToInt(heat.Heat)}%", boxStyle);
+            if (heat.IsStunned) GUILayout.Label(spanish ? "ATURDIDO" : "STUNNED", labelStyle);
         }
         GUILayout.EndArea();
 
         GUILayout.BeginArea(new Rect(Screen.width - 300f - pad, pad, 300f, 110f));
         if (truck != null)
         {
+            GUI.color = BlueUi;
             GUILayout.Box(spanish
                 ? $"AGUA  {truck.Liters:0} / {truck.MaxLiters:0} L"
-                : $"WATER  {truck.Liters:0} / {truck.MaxLiters:0} L");
-            GUILayout.Box($"PSI  {truck.Psi:0}");
+                : $"WATER  {truck.Liters:0} / {truck.MaxLiters:0} L", boxStyle);
+            GUILayout.Box($"PSI  {truck.Psi:0}", boxStyle);
+            GUI.color = prev;
             if (truck.IsSupplying)
+            {
+                GUI.color = BlueUi;
                 GUILayout.Box(spanish
                     ? $"ABASTECIENDO  {Mathf.RoundToInt(truck.SupplyProgress * 100f)}%"
-                    : $"SUPPLYING  {Mathf.RoundToInt(truck.SupplyProgress * 100f)}%");
+                    : $"SUPPLYING  {Mathf.RoundToInt(truck.SupplyProgress * 100f)}%", boxStyle);
+                GUI.color = prev;
+            }
         }
         GUILayout.EndArea();
 
@@ -89,11 +114,11 @@ public class CombatHUD : MonoBehaviour
         {
             GUILayout.Label(spanish
                 ? $"Boquilla: {nozzle.ModeLabel}  · Espacio  · Espacio+W/S  · Niebla enfría °C"
-                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S  · Fog cools °C");
+                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S  · Fog cools °C", labelStyle);
         }
         else if (spanish)
         {
-            GUILayout.Label("Espacio = usar herramienta");
+            GUILayout.Label("Espacio = usar herramienta", labelStyle);
         }
         GUILayout.EndArea();
 
@@ -110,6 +135,18 @@ public class CombatHUD : MonoBehaviour
         {
             var style = new GUIStyle(GUI.skin.box) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
             GUI.Box(new Rect(Screen.width * 0.5f - 230f, Screen.height - 160f, 460f, 40f), combat.LastFeedback, style);
+        }
+    }
+
+    static Color ZoneColor(HeatSystem.Zone z)
+    {
+        switch (z)
+        {
+            case HeatSystem.Zone.Seguro: return BlueUi;
+            case HeatSystem.Zone.Entrando: return GreenUi;
+            case HeatSystem.Zone.Medio: return YellowUi;
+            case HeatSystem.Zone.Alto: return OrangeUi;
+            default: return RedUi; // Peligro
         }
     }
 

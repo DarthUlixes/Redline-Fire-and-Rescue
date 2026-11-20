@@ -24,6 +24,7 @@ public class FirefighterCombatController : MonoBehaviour
 
     SpriteRenderer sprayRenderer;
     SpriteRenderer heldToolRenderer;
+    BoxCollider2D sprayHitbox;
     string lastFeedback = "";
     float feedbackTimer;
     bool demoInteract;
@@ -169,8 +170,11 @@ public class FirefighterCombatController : MonoBehaviour
 
         if (wantUse && !defeated)
             TrySpray(fires, dt);
+        else
+            IsSpraying = false;
 
-        UpdateSprayVisual(wantUse && IsSpraying && !defeated);
+        // Sync spray sprite + hitbox to the visible stream (overlap uses this next frame / cone same frame).
+        UpdateSprayVisual(IsSpraying && !defeated);
 
         if (feedbackTimer > 0f)
             feedbackTimer -= dt;
@@ -253,34 +257,10 @@ public class FirefighterCombatController : MonoBehaviour
 
     void ApplyAlongAim(FireSource[] fires, ToolKind tool, NozzleMode mode, float strength, Vector2 origin)
     {
-        FireSource best = null;
-        float bestScore = float.MaxValue;
-        float range = tool == ToolKind.Hose ? nozzle.Range : 2.4f;
-        float coneHalf = tool == ToolKind.Hose
-            ? (mode == NozzleMode.Fog ? 32f : 14f)
-            : 22f;
-        Vector2 aim = tool == ToolKind.Hose
-            ? GetAimDirection()
-            : new Vector2(movement != null ? movement.Facing : 1f, 0f);
-
-        for (int i = 0; i < fires.Length; i++)
-        {
-            Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 0.7f) - origin;
-            float dist = toFire.magnitude;
-            if (dist > range + 0.4f)
-                continue;
-
-            float angle = Vector2.Angle(aim, toFire);
-            if (angle > coneHalf)
-                continue;
-
-            float score = dist + angle * 0.04f;
-            if (score < bestScore)
-            {
-                bestScore = score;
-                best = fires[i];
-            }
-        }
+        // Prefer overlap with the spray hitbox (sized to the visible stream), then cone fallback.
+        FireSource best = FindFireHitBySprayCollider(fires);
+        if (best == null)
+            best = FindFireHitByCone(fires, tool, mode, origin);
 
         if (best == null)
         {
@@ -312,6 +292,61 @@ public class FirefighterCombatController : MonoBehaviour
                     ShowFeedback("Niebla: enfría · sigue hasta apagar", 0.9f);
                 break;
         }
+    }
+
+    FireSource FindFireHitBySprayCollider(FireSource[] fires)
+    {
+        if (sprayHitbox == null || !sprayHitbox.enabled || sprayVisual == null || !sprayVisual.gameObject.activeSelf)
+            return null;
+
+        var filter = new ContactFilter2D { useTriggers = true, useLayerMask = false };
+        var results = new Collider2D[12];
+        int n = sprayHitbox.OverlapCollider(filter, results);
+        FireSource best = null;
+        float bestDist = float.MaxValue;
+        Vector2 origin = sprayHitbox.bounds.center;
+        for (int i = 0; i < n; i++)
+        {
+            if (results[i] == null) continue;
+            var fire = results[i].GetComponentInParent<FireSource>();
+            if (fire == null || fire.IsExtinguished) continue;
+            float d = Vector2.Distance(origin, fire.transform.position);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = fire;
+            }
+        }
+        return best;
+    }
+
+    FireSource FindFireHitByCone(FireSource[] fires, ToolKind tool, NozzleMode mode, Vector2 origin)
+    {
+        FireSource best = null;
+        float bestScore = float.MaxValue;
+        float range = tool == ToolKind.Hose ? nozzle.Range : 2.4f;
+        float coneHalf = tool == ToolKind.Hose
+            ? (mode == NozzleMode.Fog ? 32f : 14f)
+            : 22f;
+        Vector2 aim = tool == ToolKind.Hose
+            ? GetAimDirection()
+            : new Vector2(movement != null ? movement.Facing : 1f, 0f);
+
+        for (int i = 0; i < fires.Length; i++)
+        {
+            Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 0.7f) - origin;
+            float dist = toFire.magnitude;
+            if (dist > range + 0.4f) continue;
+            float angle = Vector2.Angle(aim, toFire);
+            if (angle > coneHalf) continue;
+            float score = dist + angle * 0.04f;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = fires[i];
+            }
+        }
+        return best;
     }
 
     string Fb(string english, string spanish) => spanishFeedback ? spanish : english;
@@ -350,6 +385,7 @@ public class FirefighterCombatController : MonoBehaviour
         if (sprayVisual != null)
         {
             sprayRenderer = sprayVisual.GetComponent<SpriteRenderer>();
+            sprayHitbox = sprayVisual.GetComponent<BoxCollider2D>();
             return;
         }
 
@@ -358,9 +394,14 @@ public class FirefighterCombatController : MonoBehaviour
         go.transform.localPosition = new Vector3(0.85f, 0.4f, 0f);
         sprayVisual = go.transform;
         sprayRenderer = go.AddComponent<SpriteRenderer>();
-        sprayRenderer.sprite = TutorialSpriteFactory.StraightStream;
+        sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
         sprayRenderer.color = Color.white;
         sprayRenderer.sortingOrder = 12;
+        // Hitbox matches visible spray (not a leftover 1×1); updated each frame in UpdateSprayVisual.
+        sprayHitbox = go.AddComponent<BoxCollider2D>();
+        sprayHitbox.isTrigger = true;
+        sprayHitbox.size = new Vector2(1f, 0.35f);
+        sprayHitbox.offset = new Vector2(0.5f, 0f);
         go.SetActive(false);
     }
 
@@ -380,42 +421,14 @@ public class FirefighterCombatController : MonoBehaviour
         heldToolRenderer.sprite = TutorialSpriteFactory.HeldHose;
         heldToolRenderer.color = Color.white;
         heldToolRenderer.sortingOrder = 11;
+        // Pixel poses already include hose/extinguisher.
+        go.SetActive(false);
     }
 
     void UpdateHeldToolVisual()
     {
-        if (heldToolVisual == null || heldToolRenderer == null || equipment == null)
-            return;
-
-        // Sheet poses already include hose/extinguisher — hide overlay when sheet is ready.
-        if (FirefighterSpriteSheet.Ready)
-        {
-            heldToolVisual.gameObject.SetActive(false);
-            return;
-        }
-
-        heldToolVisual.gameObject.SetActive(true);
-        float facing = movement != null ? movement.Facing : 1f;
-        var tool = equipment.ActiveTool;
-
-        if (tool != lastHeldTool)
-        {
-            lastHeldTool = tool;
-            if (tool == ToolKind.Hose)
-            {
-                heldToolRenderer.sprite = TutorialSpriteFactory.HeldHose;
-                heldToolVisual.localScale = new Vector3(1.15f, 1.15f, 1f);
-            }
-            else
-            {
-                heldToolRenderer.sprite = TutorialSpriteFactory.HeldExtA;
-                heldToolVisual.localScale = new Vector3(1.05f, 1.05f, 1f);
-            }
-        }
-
-        float sx = Mathf.Abs(heldToolVisual.localScale.x) * facing;
-        heldToolVisual.localScale = new Vector3(sx, heldToolVisual.localScale.y, 1f);
-        heldToolVisual.localPosition = new Vector3(facing * 0.55f, 0.28f, 0f);
+        if (heldToolVisual == null) return;
+        heldToolVisual.gameObject.SetActive(false);
     }
 
     void UpdateSprayVisual(bool on)
@@ -425,44 +438,55 @@ public class FirefighterCombatController : MonoBehaviour
         if (!on)
         {
             sprayVisual.localRotation = Quaternion.identity;
+            if (sprayHitbox != null) sprayHitbox.enabled = false;
             return;
         }
+
+        if (sprayHitbox != null) sprayHitbox.enabled = true;
 
         float facing = movement != null ? movement.Facing : 1f;
         var tool = equipment.ActiveTool;
 
-        sprayVisual.localPosition = new Vector3(facing * 0.95f, 0.42f + aimPitch * 0.35f, 0f);
+        sprayVisual.localPosition = new Vector3(facing * 0.95f, 0.55f + aimPitch * 0.4f, 0f);
         float sx = facing >= 0f ? 1f : -1f;
         float angleDeg = tool == ToolKind.Hose ? Mathf.Atan2(aimPitch, 1f) * Mathf.Rad2Deg : 0f;
         sprayVisual.localRotation = Quaternion.Euler(0f, 0f, facing >= 0f ? angleDeg : -angleDeg);
 
-        bool sheetFx = FirefighterSpriteSheet.Ready;
+        float len;
+        float thick;
         if (tool == ToolKind.Hose)
         {
             if (nozzle.IsFog)
             {
-                sprayRenderer.sprite = sheetFx
-                    ? (FirefighterSpriteSheet.WaterFog ?? TutorialSpriteFactory.FogCone)
-                    : TutorialSpriteFactory.FogCone;
-                sprayVisual.localScale = new Vector3(sx * (nozzle.Range * 0.42f), 1.35f, 1f);
-                sprayRenderer.color = Color.white;
+                sprayRenderer.sprite = FirefighterPixelArt.WaterFog;
+                len = nozzle.Range * 0.45f;
+                thick = 1.4f;
             }
             else
             {
-                sprayRenderer.sprite = sheetFx
-                    ? (FirefighterSpriteSheet.WaterStream ?? TutorialSpriteFactory.StraightStream)
-                    : TutorialSpriteFactory.StraightStream;
-                sprayVisual.localScale = new Vector3(sx * (nozzle.Range * 0.5f), 0.85f, 1f);
-                sprayRenderer.color = Color.white;
+                sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
+                len = nozzle.Range * 0.52f;
+                thick = 0.55f;
             }
         }
         else
         {
-            sprayRenderer.sprite = sheetFx
-                ? (FirefighterSpriteSheet.WaterFog ?? TutorialSpriteFactory.ExtPlume)
-                : TutorialSpriteFactory.ExtPlume;
-            sprayVisual.localScale = new Vector3(sx * 1.35f, 1.1f, 1f);
-            sprayRenderer.color = Color.white;
+            sprayRenderer.sprite = FirefighterPixelArt.ExtPlume;
+            len = 1.45f;
+            thick = 0.85f;
+        }
+
+        sprayVisual.localScale = new Vector3(sx * len, thick, 1f);
+        sprayRenderer.color = Color.white;
+
+        // Collider in local space of spray (pivot at nozzle): cover the drawn stream length/height.
+        if (sprayHitbox != null)
+        {
+            float absLen = Mathf.Abs(len);
+            sprayHitbox.size = new Vector2(absLen, thick * 0.55f);
+            sprayHitbox.offset = new Vector2(absLen * 0.5f * Mathf.Sign(sx == 0f ? 1f : sx) * (facing >= 0f ? 1f : -1f), 0f);
+            // With negative X scale, keep offset positive along local +X of the sprite pivot.
+            sprayHitbox.offset = new Vector2(Mathf.Abs(absLen) * 0.5f, 0f);
         }
     }
 }

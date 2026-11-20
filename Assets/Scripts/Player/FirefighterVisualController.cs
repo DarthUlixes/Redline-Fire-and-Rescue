@@ -1,9 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Drives firefighter SpriteRenderer from Jorge's pixel sheet when available.
-/// Poses: walk cycle, hose aim forward/up/down, extinguisher aim, collapse on lose.
-/// Sheet includes tools in-pose — held-tool overlay is hidden while sheet is active.
+/// Drives firefighter SpriteRenderer from procedural <see cref="FirefighterPixelArt"/> poses.
+/// Never loads the concept JPG sheet.
 /// </summary>
 [RequireComponent(typeof(SpriteRenderer))]
 public class FirefighterVisualController : MonoBehaviour
@@ -11,11 +10,11 @@ public class FirefighterVisualController : MonoBehaviour
     [SerializeField] FirefighterController movement;
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] float walkFps = 8f;
+    [SerializeField] float visualScale = 1.15f;
 
     SpriteRenderer sr;
     float walkTimer;
     int walkFrame;
-    bool sheetOk;
 
     public void Bind(FirefighterController move, FirefighterCombatController combatCtrl)
     {
@@ -26,22 +25,17 @@ public class FirefighterVisualController : MonoBehaviour
     void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
-        sheetOk = FirefighterSpriteSheet.Ready;
-        if (sheetOk)
-        {
-            var idle = FirefighterSpriteSheet.WalkFrame(0);
-            if (idle != null) sr.sprite = idle;
-            transform.localScale = new Vector3(1.7f, 1.7f, 1f);
-        }
+        sr.sprite = FirefighterPixelArt.HoseForward;
+        transform.localScale = new Vector3(visualScale, visualScale, 1f);
     }
 
     void LateUpdate()
     {
-        if (!sheetOk || sr == null) return;
+        if (sr == null) return;
         if (movement == null) movement = GetComponentInParent<FirefighterController>();
         if (combat == null) combat = GetComponentInParent<FirefighterCombatController>();
 
-        transform.localScale = new Vector3(1.7f, 1.7f, 1f);
+        transform.localScale = new Vector3(visualScale, visualScale, 1f);
 
         float facing = movement != null ? movement.Facing : 1f;
         sr.flipX = facing < 0f;
@@ -52,34 +46,32 @@ public class FirefighterVisualController : MonoBehaviour
 
         if (lost)
         {
-            var col = FirefighterSpriteSheet.Collapse;
-            if (col != null) sr.sprite = col;
+            sr.sprite = FirefighterPixelArt.Collapse;
             return;
         }
 
         var eq = combat != null ? combat.Equipment : null;
-        bool spraying = combat != null && combat.IsSpraying;
+        bool spraying = combat != null && (combat.IsSpraying || (eq != null && eq.IsUsing));
         float aim = combat != null ? combat.AimPitch : 0f;
         bool hose = eq == null || eq.ActiveTool == ToolKind.Hose;
 
-        if (spraying || (eq != null && eq.IsUsing))
+        if (spraying)
         {
             if (hose)
             {
-                if (aim > 0.2f) sr.sprite = FirefighterSpriteSheet.HoseUp ?? FirefighterSpriteSheet.HoseForward;
-                else if (aim < -0.2f) sr.sprite = FirefighterSpriteSheet.HoseDown ?? FirefighterSpriteSheet.HoseForward;
-                else sr.sprite = FirefighterSpriteSheet.HoseForward ?? FirefighterSpriteSheet.WalkFrame(0);
+                if (aim > 0.2f) sr.sprite = FirefighterPixelArt.HoseUp;
+                else if (aim < -0.2f) sr.sprite = FirefighterPixelArt.HoseDown;
+                else sr.sprite = FirefighterPixelArt.HoseForward;
             }
             else
             {
-                if (aim > 0.2f) sr.sprite = FirefighterSpriteSheet.ExtUp ?? FirefighterSpriteSheet.ExtForward;
-                else if (aim < -0.2f) sr.sprite = FirefighterSpriteSheet.ExtDown ?? FirefighterSpriteSheet.ExtForward;
-                else sr.sprite = FirefighterSpriteSheet.ExtForward ?? FirefighterSpriteSheet.WalkFrame(0);
+                if (aim > 0.2f) sr.sprite = FirefighterPixelArt.ExtUp;
+                else if (aim < -0.2f) sr.sprite = FirefighterPixelArt.ExtDown;
+                else sr.sprite = FirefighterPixelArt.ExtForward;
             }
             return;
         }
 
-        // Walk / idle
         float speed = 0f;
         if (movement != null && movement.Body != null)
             speed = Mathf.Abs(movement.Body.velocity.x);
@@ -90,18 +82,14 @@ public class FirefighterVisualController : MonoBehaviour
             if (walkTimer >= 1f)
             {
                 walkTimer -= 1f;
-                walkFrame = (walkFrame + 1) % 5;
+                walkFrame = (walkFrame + 1) % 4;
             }
-            var wf = FirefighterSpriteSheet.WalkFrame(walkFrame);
-            if (wf != null) sr.sprite = wf;
+            sr.sprite = FirefighterPixelArt.Walk(walkFrame);
         }
         else
         {
             walkFrame = 0;
-            var idle = hose
-                ? (FirefighterSpriteSheet.HoseForward ?? FirefighterSpriteSheet.WalkFrame(0))
-                : (FirefighterSpriteSheet.ExtForward ?? FirefighterSpriteSheet.WalkFrame(0));
-            if (idle != null) sr.sprite = idle;
+            sr.sprite = hose ? FirefighterPixelArt.HoseForward : FirefighterPixelArt.ExtForward;
         }
     }
 }
