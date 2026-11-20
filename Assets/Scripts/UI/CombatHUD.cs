@@ -1,12 +1,15 @@
 using UnityEngine;
 
 /// <summary>
-/// Combat HUD: O2 (blue %), heat °C/zona by band color, suit, water/PSI (blue).
+/// Combat HUD: O2 (blue % + icon), heat °C/zona by band color, Traje % + icon, water/PSI (blue).
+/// Icons: Resources/HUD (copies also under Assets/Art/UI). O2 stored as PNG (WebP converted).
 /// </summary>
 public class CombatHUD : MonoBehaviour
 {
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] bool spanish;
+    [SerializeField] Texture2D iconO2;
+    [SerializeField] Texture2D iconTraje;
 
     static readonly Color BlueUi = new Color(0.35f, 0.7f, 1f);
     static readonly Color GreenUi = new Color(0.35f, 0.9f, 0.4f);
@@ -14,10 +17,22 @@ public class CombatHUD : MonoBehaviour
     static readonly Color OrangeUi = new Color(1f, 0.55f, 0.15f);
     static readonly Color RedUi = new Color(1f, 0.28f, 0.22f);
 
+    const float IconSize = 28f;
+    const float RowH = 34f;
+
     public void Bind(FirefighterCombatController c, bool useSpanish = false)
     {
         combat = c;
         spanish = useSpanish;
+        EnsureIcons();
+    }
+
+    void Awake() => EnsureIcons();
+
+    void EnsureIcons()
+    {
+        if (iconO2 == null) iconO2 = Resources.Load<Texture2D>("HUD/icon-o2");
+        if (iconTraje == null) iconTraje = Resources.Load<Texture2D>("HUD/icon-traje");
     }
 
     void OnGUI()
@@ -27,6 +42,7 @@ public class CombatHUD : MonoBehaviour
             combat = FindObjectOfType<FirefighterCombatController>();
             if (combat == null) return;
         }
+        EnsureIcons();
 
         var o2 = combat.Oxygen;
         var heat = combat.Heat;
@@ -38,12 +54,12 @@ public class CombatHUD : MonoBehaviour
         var labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, richText = true };
         var boxStyle = new GUIStyle(GUI.skin.box) { fontSize = 14, richText = true, alignment = TextAnchor.MiddleLeft };
 
-        GUILayout.BeginArea(new Rect(pad, pad, 340f, 160f));
+        GUILayout.BeginArea(new Rect(pad, pad, 380f, 200f));
 
-        // O2 — blue + percentage
+        // O2 — blue + percentage + Jorge icon
         Color prev = GUI.color;
         GUI.color = BlueUi;
-        GUILayout.Box($"O2  {Bar(o2.Normalized)}  {Mathf.RoundToInt(o2.Oxygen)}%", boxStyle);
+        DrawIconRow(iconO2, $"O2  {Bar(o2.Normalized)}  {Mathf.RoundToInt(o2.Oxygen)}%", boxStyle, BlueUi);
         GUI.color = prev;
         if (o2.IsLow)
         {
@@ -57,11 +73,14 @@ public class CombatHUD : MonoBehaviour
             Color zc = ZoneColor(heat.CurrentZone);
             string zone = spanish ? heat.ZoneLabelSpanish : heat.CurrentZone.ToString();
             GUI.color = zc;
-            GUILayout.Box($"°C  {Bar(heat.Normalized)}  {heat.Celsius:0}°C  · {zone}", boxStyle);
+            GUILayout.Box($"°C  {Bar(heat.Normalized)}  {heat.Celsius:0}°C  · {zone}", boxStyle, GUILayout.Height(RowH));
             GUI.color = prev;
-            GUILayout.Box(spanish
+
+            string suitLabel = spanish
                 ? $"Traje  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%"
-                : $"Suit  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%", boxStyle);
+                : $"Suit  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%";
+            DrawIconRow(iconTraje, suitLabel, boxStyle, Color.white);
+
             if (heat.CurrentZone >= HeatSystem.Zone.Peligro)
             {
                 GUI.color = RedUi;
@@ -136,6 +155,23 @@ public class CombatHUD : MonoBehaviour
             var style = new GUIStyle(GUI.skin.box) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
             GUI.Box(new Rect(Screen.width * 0.5f - 230f, Screen.height - 160f, 460f, 40f), combat.LastFeedback, style);
         }
+    }
+
+    static void DrawIconRow(Texture2D icon, string text, GUIStyle boxStyle, Color tint)
+    {
+        GUILayout.BeginHorizontal(GUILayout.Height(RowH));
+        Rect r = GUILayoutUtility.GetRect(IconSize + 6f, RowH, GUILayout.Width(IconSize + 6f));
+        if (icon != null)
+        {
+            Color prev = GUI.color;
+            GUI.color = Color.white;
+            float padY = (r.height - IconSize) * 0.5f;
+            GUI.DrawTexture(new Rect(r.x + 2f, r.y + padY, IconSize, IconSize), icon, ScaleMode.ScaleToFit, true);
+            GUI.color = prev;
+        }
+        GUI.color = tint;
+        GUILayout.Box(text, boxStyle, GUILayout.ExpandWidth(true), GUILayout.Height(RowH));
+        GUILayout.EndHorizontal();
     }
 
     static Color ZoneColor(HeatSystem.Zone z)
