@@ -46,14 +46,16 @@ public class Level1TutorialBuilder : MonoBehaviour
         BuildRoomBackground();
         BuildSolidGroundAndWalls();
 
-        // Maroon/white pixel fire truck near spawn (scenic + TruckWaterSystem). Wheels on floor.
+        // Maroon/white pixel fire truck near spawn — ~3× on-screen size. Pivot at wheels → GroundTopY.
+        const float truckScale = 3f;
         var truckSize = FireTruckPixelArt.WorldSize;
-        var truckGo = CreateSprite("Truck", new Vector3(0.2f, GroundTopY, 0f), Vector3.one,
-            FireTruckPixelArt.Side, Color.white);
+        var truckGo = CreateSprite("Truck", new Vector3(1.0f, GroundTopY, 0f),
+            new Vector3(truckScale, truckScale, 1f), FireTruckPixelArt.Side, Color.white);
         var truckSr = truckGo.GetComponent<SpriteRenderer>();
         truckSr.sortingOrder = 4;
         var truckCol = truckGo.AddComponent<BoxCollider2D>();
-        truckCol.isTrigger = true;
+        truckCol.isTrigger = true; // scenic + supply volume; does not block walk
+        // Local collider size (world ≈ × truckScale); keep feet-aligned offset.
         truckCol.size = new Vector2(truckSize.x * 0.92f, truckSize.y * 0.75f);
         truckCol.offset = new Vector2(0f, truckSize.y * 0.42f);
         var water = truckGo.AddComponent<TruckWaterSystem>();
