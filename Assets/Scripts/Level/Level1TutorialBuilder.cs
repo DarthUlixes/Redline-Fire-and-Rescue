@@ -7,15 +7,16 @@ using UnityEngine;
 /// </summary>
 public class Level1TutorialBuilder : MonoBehaviour
 {
-    const float GroundCenterX = 8f;
+    // Longer runway: spawn left, Class A barrel far right.
+    const float GroundCenterX = 14f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 24f;
+    const float GroundWidth = 40f;
     const float GroundHeight = 1f;
     /// <summary>Top surface of the ground collider (world Y).</summary>
     const float GroundTopY = GroundCenterY + GroundHeight * 0.5f; // 0
-    /// <summary>Standing capsule half-height from FirefighterController (1.6 / 2).</summary>
     const float PlayerSpawnY = 0.85f;
-    static readonly Vector3 PlayerSpawn = new Vector3(5.5f, PlayerSpawnY, 0f);
+    static readonly Vector3 PlayerSpawn = new Vector3(2.5f, PlayerSpawnY, 0f);
+    static readonly Vector3 FireWorldPos = new Vector3(24f, 1.05f, 0f);
 
     [SerializeField] bool buildOnAwake = true;
     [SerializeField] bool clearChildrenFirst = true;
@@ -44,16 +45,16 @@ public class Level1TutorialBuilder : MonoBehaviour
         BuildRoomBackground();
         BuildSolidGroundAndWalls();
 
-        // Optional truck + hydrant (logistics visible but not required for tutorial)
-        var truckGo = CreateSprite("Truck", new Vector3(1.0f, 0.85f, 0f), new Vector3(3.6f, 2.1f, 1f),
+        // Truck + hydrant near spawn (left side of long runway)
+        var truckGo = CreateSprite("Truck", new Vector3(0.6f, 0.85f, 0f), new Vector3(3.6f, 2.1f, 1f),
             TutorialSpriteFactory.Truck, Color.white);
         truckGo.GetComponent<SpriteRenderer>().sortingOrder = 4;
         var truckCol = truckGo.AddComponent<BoxCollider2D>();
         truckCol.isTrigger = true;
         var water = truckGo.AddComponent<TruckWaterSystem>();
-        water.Configure(500f, 420f); // nearly full — tutorial shouldn't punish tank empty
+        water.Configure(500f, 420f);
 
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.4f, 0.7f, 0f), new Vector3(1.1f, 1.5f, 1f),
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.0f, 0.7f, 0f), new Vector3(1.1f, 1.5f, 1f),
             TutorialSpriteFactory.Hydrant, Color.white);
         hydrantGo.GetComponent<SpriteRenderer>().sortingOrder = 5;
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
@@ -62,10 +63,10 @@ public class Level1TutorialBuilder : MonoBehaviour
         var hydrant = hydrantGo.AddComponent<HydrantInteractable>();
         hydrant.BindTruck(water);
 
-        // Single Class A fire: trash/drum object + flame (storyboard burnable)
+        // Class A fire far down the runway — walk time before engagement.
         var fireGo = new GameObject("Fire_ClassA");
         fireGo.transform.SetParent(transform, false);
-        fireGo.transform.position = new Vector3(11.5f, 1.05f, 0f);
+        fireGo.transform.position = FireWorldPos;
 
         var barrel = CreateSprite("Barrel", Vector3.zero, new Vector3(1.55f, 1.7f, 1f),
             TutorialSpriteFactory.FireBarrel, Color.white);
@@ -87,34 +88,37 @@ public class Level1TutorialBuilder : MonoBehaviour
         fCol.offset = new Vector2(0f, 0.7f);
 
         var fire = fireGo.AddComponent<FireSource>();
-        // RequireComponent adds a root SpriteRenderer — hide it; flame is bound separately.
         var rootSr = fireGo.GetComponent<SpriteRenderer>();
         if (rootSr != null)
             rootSr.enabled = false;
         fire.BindFlameVisual(flame.transform, flameSr);
-        fire.Configure(FireClass.A, 70f, "CLASE A\nsólidos → manguera / Ext A", new Color(1f, 0.55f, 0.15f));
-        fire.SetIntensity(70f);
-        fire.ConfigureHazard(2.8f, 2.2f, 14f); // soft heat/smoke for tutorial
+        fire.Configure(FireClass.A, 100f, "CLASE A\nsólidos → manguera / Ext A\nchorro o niebla",
+            new Color(1f, 0.55f, 0.15f));
+        fire.SetIntensity(100f);
+        // Noticeable heat/smoke near the barrel (HUD O2/CALOR move); fog still recoverable.
+        fire.ConfigureHazard(4.2f, 3.4f, 28f);
+        fire.ConfigureRegen(12f, 0.85f); // stop spraying → fire grows back
 
-        // Floating tool hint icons near spawn
-        CreateSprite("Hint_Hose", new Vector3(5.2f, 3.4f, 0f), new Vector3(1.1f, 1.1f, 1f),
+        // Hints near spawn
+        CreateSprite("Hint_Hose", new Vector3(PlayerSpawn.x - 0.4f, 3.4f, 0f), new Vector3(1.1f, 1.1f, 1f),
             TutorialSpriteFactory.HoseIcon, Color.white).GetComponent<SpriteRenderer>().sortingOrder = 15;
-        CreateSprite("Hint_ExtA", new Vector3(6.5f, 3.4f, 0f), new Vector3(1.1f, 1.1f, 1f),
+        CreateSprite("Hint_ExtA", new Vector3(PlayerSpawn.x + 0.9f, 3.4f, 0f), new Vector3(1.1f, 1.1f, 1f),
             TutorialSpriteFactory.ExtAIcon, Color.white).GetComponent<SpriteRenderer>().sortingOrder = 15;
-        CreateWorldLabel(transform, "[1] Manguera   [2] Ext A   · Espacio = usar", new Vector3(5.85f, 4.15f, 0f),
-            new Color(1f, 0.92f, 0.7f));
+        CreateWorldLabel(transform, "[1] Manguera  [2] Ext A  · Espacio · W/S apunta",
+            new Vector3(PlayerSpawn.x + 0.3f, 4.15f, 0f), new Color(1f, 0.92f, 0.7f));
+        CreateWorldLabel(transform, "→ fuego Clase A más adelante →",
+            new Vector3(12f, 2.6f, 0f), new Color(1f, 0.7f, 0.35f), 0.12f, 42);
 
         var player = CreateFirefighter(PlayerSpawn, water, hydrant);
 
-        // Soft O2 / heat on the modular systems
+        // Heat/O2 visibly react near fire; fog + retreat still teachable.
         var oxygen = player.GetComponent<OxygenSystem>();
-        oxygen.ConfigureRates(0.15f, 1.8f, 1.1f, 20f);
+        oxygen.ConfigureRates(0.35f, 4.5f, 1.25f, 28f);
         oxygen.ResetOxygen(100f);
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureRates(8f, 1.0f);
+        heat.ConfigureRates(5.5f, 1.2f);
         heat.ResetHeat();
 
-        // Camera — frame the room (not the void below ground)
         var cam = Camera.main;
         if (cam == null)
         {
@@ -125,35 +129,32 @@ public class Level1TutorialBuilder : MonoBehaviour
         }
 
         cam.orthographic = true;
-        cam.orthographicSize = 5.2f;
-        // Light interior/exterior wash (storyboard notebook vibe, not full menu rebuild)
+        cam.orthographicSize = 5.4f;
         cam.backgroundColor = new Color(0.55f, 0.58f, 0.62f, 1f);
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.transform.position = new Vector3(PlayerSpawn.x, 2.3f, -10f);
+        cam.transform.position = new Vector3(PlayerSpawn.x + 1.5f, 2.3f, -10f);
 
         var follow = cam.GetComponent<CameraFollow2D>();
         if (follow == null)
             follow = cam.gameObject.AddComponent<CameraFollow2D>();
         follow.SetTarget(player.transform);
-        // Keep Y clamped above the floor so a fall never shows empty void as the default view.
-        follow.SetBounds(new Vector2(4f, 2.2f), new Vector2(14f, 4f));
+        follow.SetBounds(new Vector2(3.5f, 2.2f), new Vector2(22f, 4f));
 
-        // HUD (Spanish labels on Level 1)
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
         var hud = hudGo.AddComponent<CombatHUD>();
         var combat = player.GetComponent<FirefighterCombatController>();
+        combat.SetHoseAimEnabled(true);
         hud.Bind(combat, useSpanish: true);
 
-        // Tutorial director
         var directorGo = new GameObject("TutorialDirector");
         directorGo.transform.SetParent(transform, false);
         var director = directorGo.AddComponent<TutorialDirector>();
         director.Bind(combat, fire);
 
-        CreateWorldLabel(transform, "NIVEL 1 TUTORIAL", new Vector3(9f, 5.35f, 0f),
+        CreateWorldLabel(transform, "NIVEL 1 TUTORIAL", new Vector3(14f, 5.35f, 0f),
             new Color(1f, 0.95f, 0.55f), 0.28f, 72);
-        CreateWorldLabel(transform, "Clase A · tutorial guiado", new Vector3(9f, 4.55f, 0f),
+        CreateWorldLabel(transform, "Clase A · mapa largo · regeneración", new Vector3(14f, 4.55f, 0f),
             new Color(0.95f, 0.9f, 0.75f));
 
         // Huge screen-space banner so Play is unmistakable vs greybox combat.
@@ -164,9 +165,8 @@ public class Level1TutorialBuilder : MonoBehaviour
 
     void BuildSolidGroundAndWalls()
     {
-        // Continuous solid floor under spawn (x≈5.5) and Class A barrel (x≈11.5).
-        // IMPORTANT: BoxCollider2D.size must match the tiled visual. Do NOT leave size at
-        // Vector2.one after resetting localScale to one — that was a 1×1 island (void fall).
+        // Continuous solid floor under spawn and far Class A barrel.
+        // BoxCollider2D.size must match tiled visual (scale = 1).
         var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
             TutorialSpriteFactory.FloorTile, Color.white);
         var groundCol = ground.AddComponent<BoxCollider2D>();
@@ -176,7 +176,6 @@ public class Level1TutorialBuilder : MonoBehaviour
         groundSr.size = new Vector2(GroundWidth, GroundHeight);
         groundSr.sortingOrder = 0;
 
-        // End walls so the player cannot walk off the platform easily.
         float halfW = GroundWidth * 0.5f;
         CreateSolidWall("Wall_L", new Vector3(GroundCenterX - halfW - 0.5f, 2f, 0f), new Vector2(1f, 6f));
         CreateSolidWall("Wall_R", new Vector3(GroundCenterX + halfW + 0.5f, 2f, 0f), new Vector2(1f, 6f));
@@ -196,10 +195,9 @@ public class Level1TutorialBuilder : MonoBehaviour
 
     void BuildRoomBackground()
     {
-        // Back wall panels (room silhouette)
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < 22; i++)
         {
-            float x = -1f + i * 1.6f;
+            float x = -4f + i * 1.6f;
             var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), new Vector3(1.6f, 6.5f, 1f),
                 TutorialSpriteFactory.WallPanel, new Color(0.92f, 0.88f, 0.8f));
             var sr = panel.GetComponent<SpriteRenderer>();
@@ -209,10 +207,9 @@ public class Level1TutorialBuilder : MonoBehaviour
             panel.transform.localScale = Vector3.one;
         }
 
-        // Windows
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 7; i++)
         {
-            var win = CreateSprite($"Window_{i}", new Vector3(2f + i * 4f, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
+            var win = CreateSprite($"Window_{i}", new Vector3(1f + i * 4.5f, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
                 TutorialSpriteFactory.Window, Color.white);
             win.GetComponent<SpriteRenderer>().sortingOrder = -3;
         }

@@ -13,12 +13,15 @@ public class FireSource : MonoBehaviour
     [SerializeField] float smokeRadius = 3.2f;
     [SerializeField] float heatIntensity = 48f;
     [SerializeField] string labelText = "CLASS A";
+    [SerializeField] float regenPerSec = 0f;
+    [SerializeField] float regenDelay = 0.9f;
 
     SpriteRenderer spriteRenderer;
     Transform flameVisual;
     SpriteRenderer flameRenderer;
     TextMesh label;
     float flashTimer;
+    float lastAgentHitTime = -999f;
     Color baseColor;
     Vector3 baseScale;
     Vector3 flameBaseScale = Vector3.one;
@@ -67,6 +70,15 @@ public class FireSource : MonoBehaviour
         heatIntensity = Mathf.Max(0f, heatOut);
     }
 
+    /// <summary>
+    /// If not fully extinguished, intensity grows back after a short pause without agent hits.
+    /// </summary>
+    public void ConfigureRegen(float perSec, float delaySeconds = 0.9f)
+    {
+        regenPerSec = Mathf.Max(0f, perSec);
+        regenDelay = Mathf.Max(0.1f, delaySeconds);
+    }
+
     public void SetIntensity(float value)
     {
         intensity = Mathf.Clamp(value, 0f, maxIntensity * 1.35f);
@@ -90,6 +102,10 @@ public class FireSource : MonoBehaviour
 
     void Update()
     {
+        // Regrow unless fully out — teaches sustained attack (stop early → fire returns).
+        if (!IsExtinguished && regenPerSec > 0f && Time.time - lastAgentHitTime >= regenDelay)
+            intensity = Mathf.Min(maxIntensity, intensity + regenPerSec * Time.deltaTime);
+
         float n = maxIntensity <= 0f ? 0f : intensity / maxIntensity; // may exceed 1 when overburning
         float nVis = Mathf.Clamp(n, 0f, 1.35f);
         float pulse = 1f + Mathf.Sin(Time.time * (4f + nVis * 6f)) * 0.06f * Mathf.Clamp01(nVis);
@@ -165,13 +181,34 @@ public class FireSource : MonoBehaviour
         float effectiveness = strength;
         if (tool == ToolKind.Hose)
         {
-            // Straight: better penetration on A; Fog: slightly less damage but cools player (elsewhere)
-            effectiveness *= nozzle == NozzleMode.Straight ? 1.15f : 0.85f;
+            // Class-aware nozzle: A accepts both; straight penetrates, fog cools (cooling applied on player).
+            // B/C never reach here with hose (wrong agent / worsen / shock above).
+            effectiveness *= HoseNozzleMultiplier(fireClass, nozzle);
         }
 
+        lastAgentHitTime = Time.time;
         intensity = Mathf.Max(0f, intensity - effectiveness);
         flashTimer = 0.12f;
         return IsExtinguished ? AgentResult.Extinguished : AgentResult.Effective;
+    }
+
+    /// <summary>
+    /// How hard a hose nozzle mode hits this class. Cooling is handled by HeatSystem separately.
+    /// Class A: chorro = reach/penetration; niebla = still works, a bit slower (trade for cooling).
+    /// </summary>
+    public static float HoseNozzleMultiplier(FireClass cls, NozzleMode nozzle)
+    {
+        switch (cls)
+        {
+            case FireClass.A:
+                return nozzle == NozzleMode.Straight ? 1.2f : 0.9f;
+            case FireClass.B:
+            case FireClass.C:
+                // Hose should not land here as "correct"; keep 0 for safety.
+                return 0f;
+            default:
+                return 1f;
+        }
     }
 
     public bool IsInsideHeat(Vector2 worldPos)

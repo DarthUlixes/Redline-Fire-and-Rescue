@@ -77,8 +77,8 @@ public class CombatHUD : MonoBehaviour
         if (eq.ActiveTool == ToolKind.Hose)
         {
             GUILayout.Label(spanish
-                ? $"Boquilla: {nozzle.ModeLabel}  (Q/E o rueda) · Espacio = usar"
-                : $"Nozzle: {nozzle.ModeLabel}  (Q/E or Wheel)");
+                ? $"Boquilla: {nozzle.ModeLabel}  (Q/E) · W/S apunta · Espacio"
+                : $"Nozzle: {nozzle.ModeLabel}  (Q/E or Wheel) · W/S aim");
         }
         else if (spanish)
         {

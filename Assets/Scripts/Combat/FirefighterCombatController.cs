@@ -29,6 +29,8 @@ public class FirefighterCombatController : MonoBehaviour
     bool demoInteract;
     bool useDemoInteract;
     bool spanishFeedback;
+    bool hoseAimEnabled = true;
+    float aimPitch; // -1 (down) … +1 (up); W/S or Vertical
     ToolKind lastHeldTool = (ToolKind)(-1);
 
     public EquipmentSystem Equipment => equipment;
@@ -37,8 +39,12 @@ public class FirefighterCombatController : MonoBehaviour
     public HeatSystem Heat => heat;
     public TruckWaterSystem Truck => truck;
     public string LastFeedback => lastFeedback;
+    public float AimPitch => aimPitch;
     public bool IsSpraying { get; private set; }
     public AgentResult LastAgentResult { get; private set; }
+
+    /// <summary>Enable W/S · ↑/↓ hose aim (Level 1 on; greybox can leave default).</summary>
+    public void SetHoseAimEnabled(bool enabled) => hoseAimEnabled = enabled;
 
     public void Bind(TruckWaterSystem water, HydrantInteractable hydrantRef)
     {
@@ -81,6 +87,7 @@ public class FirefighterCombatController : MonoBehaviour
     {
         float dt = Time.deltaTime;
         Vector2 pos = transform.position;
+        UpdateHoseAim(dt);
         UpdateHeldToolVisual();
 
         // Hydrant supply
@@ -147,6 +154,37 @@ public class FirefighterCombatController : MonoBehaviour
             feedbackTimer -= dt;
     }
 
+    void UpdateHoseAim(float dt)
+    {
+        if (!hoseAimEnabled)
+        {
+            aimPitch = 0f;
+            return;
+        }
+
+        if (equipment == null || equipment.ActiveTool != ToolKind.Hose)
+            return;
+
+        float v = Input.GetAxisRaw("Vertical");
+        if (Mathf.Abs(v) < 0.01f)
+        {
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) v = 1f;
+            else if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) v = -1f;
+        }
+
+        if (Mathf.Abs(v) > 0.01f)
+            aimPitch = Mathf.Clamp(aimPitch + v * 1.8f * dt, -0.85f, 0.85f);
+    }
+
+    public Vector2 GetAimDirection()
+    {
+        float facing = movement != null ? movement.Facing : 1f;
+        Vector2 dir = new Vector2(facing, aimPitch);
+        if (dir.sqrMagnitude < 0.0001f)
+            return new Vector2(facing, 0f);
+        return dir.normalized;
+    }
+
     void TrySpray(FireSource[] fires, float dt)
     {
         var tool = equipment.ActiveTool;
@@ -170,7 +208,7 @@ public class FirefighterCombatController : MonoBehaviour
 
             IsSpraying = true;
             float strength = nozzle.StrengthPerSecond * dt;
-            ApplyToNearest(fires, tool, nozzle.Mode, strength, origin);
+            ApplyAlongAim(fires, tool, nozzle.Mode, strength, origin);
         }
         else
         {
@@ -185,22 +223,37 @@ public class FirefighterCombatController : MonoBehaviour
 
             IsSpraying = true;
             float strength = 28f * dt;
-            ApplyToNearest(fires, tool, NozzleMode.Straight, strength, origin);
+            ApplyAlongAim(fires, tool, NozzleMode.Straight, strength, origin);
         }
     }
 
-    void ApplyToNearest(FireSource[] fires, ToolKind tool, NozzleMode mode, float strength, Vector2 origin)
+    void ApplyAlongAim(FireSource[] fires, ToolKind tool, NozzleMode mode, float strength, Vector2 origin)
     {
         FireSource best = null;
-        float bestDist = float.MaxValue;
+        float bestScore = float.MaxValue;
         float range = tool == ToolKind.Hose ? nozzle.Range : 2.4f;
+        float coneHalf = tool == ToolKind.Hose
+            ? (mode == NozzleMode.Fog ? 32f : 14f)
+            : 22f;
+        Vector2 aim = tool == ToolKind.Hose
+            ? GetAimDirection()
+            : new Vector2(movement != null ? movement.Facing : 1f, 0f);
 
         for (int i = 0; i < fires.Length; i++)
         {
-            float d = Vector2.Distance(origin, fires[i].transform.position);
-            if (d < bestDist && d <= range + 0.35f)
+            Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 0.7f) - origin;
+            float dist = toFire.magnitude;
+            if (dist > range + 0.4f)
+                continue;
+
+            float angle = Vector2.Angle(aim, toFire);
+            if (angle > coneHalf)
+                continue;
+
+            float score = dist + angle * 0.04f;
+            if (score < bestScore)
             {
-                bestDist = d;
+                bestScore = score;
                 best = fires[i];
             }
         }
@@ -208,10 +261,11 @@ public class FirefighterCombatController : MonoBehaviour
         if (best == null)
         {
             LastAgentResult = AgentResult.OutOfRange;
+            if (tool == ToolKind.Hose && Time.frameCount % 45 == 0)
+                ShowFeedback(Fb("AIM AT THE FIRE (W/S)", "APUNTA AL FUEGO (W/S · ↑↓)"), 0.7f);
             return;
         }
 
-        // strength is already damage for this frame (rate * dt).
         var result = best.ApplyAgent(tool, mode, strength, origin);
         LastAgentResult = result;
 
@@ -228,6 +282,10 @@ public class FirefighterCombatController : MonoBehaviour
                 break;
             case AgentResult.Extinguished:
                 ShowFeedback(Fb("FIRE OUT", "FUEGO APAGADO"), 1.2f);
+                break;
+            case AgentResult.Effective:
+                if (tool == ToolKind.Hose && mode == NozzleMode.Fog && spanishFeedback && Time.frameCount % 90 == 0)
+                    ShowFeedback("Niebla: enfría · sigue hasta apagar", 0.9f);
                 break;
         }
     }
@@ -334,21 +392,29 @@ public class FirefighterCombatController : MonoBehaviour
     {
         if (sprayVisual == null) return;
         sprayVisual.gameObject.SetActive(on);
-        if (!on) return;
+        if (!on)
+        {
+            sprayVisual.localRotation = Quaternion.identity;
+            return;
+        }
 
         float facing = movement != null ? movement.Facing : 1f;
         var tool = equipment.ActiveTool;
 
-        // Pivot-at-nozzle sprites: place at hand, scale along aim axis.
+        // Pivot-at-nozzle sprites: place at hand, rotate with aim pitch.
         sprayVisual.localPosition = new Vector3(facing * 0.95f, 0.42f, 0f);
         float sx = facing >= 0f ? 1f : -1f;
+        float angleDeg = 0f;
+        if (tool == ToolKind.Hose)
+            angleDeg = Mathf.Atan2(aimPitch, 1f) * Mathf.Rad2Deg;
+        // Flip rotation when facing left so pitch still maps up/down visually.
+        sprayVisual.localRotation = Quaternion.Euler(0f, 0f, facing >= 0f ? angleDeg : -angleDeg);
 
         if (tool == ToolKind.Hose)
         {
             if (nozzle.IsFog)
             {
                 sprayRenderer.sprite = TutorialSpriteFactory.FogCone;
-                // Shorter reach, wider cone silhouette
                 sprayVisual.localScale = new Vector3(sx * (nozzle.Range * 0.42f), 1.35f, 1f);
                 sprayRenderer.color = new Color(1f, 1f, 1f, 0.9f);
             }
@@ -361,7 +427,6 @@ public class FirefighterCombatController : MonoBehaviour
         }
         else
         {
-            // Extinguisher short plume
             sprayRenderer.sprite = TutorialSpriteFactory.ExtPlume;
             sprayVisual.localScale = new Vector3(sx * 1.35f, 1.1f, 1f);
             if (tool == ToolKind.ExtA)
