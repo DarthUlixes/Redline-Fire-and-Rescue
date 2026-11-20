@@ -28,6 +28,7 @@ public class FirefighterCombatController : MonoBehaviour
     float feedbackTimer;
     bool demoInteract;
     bool useDemoInteract;
+    bool spanishFeedback;
     ToolKind lastHeldTool = (ToolKind)(-1);
 
     public EquipmentSystem Equipment => equipment;
@@ -57,6 +58,9 @@ public class FirefighterCombatController : MonoBehaviour
         demoInteract = false;
     }
 
+    /// <summary>Level 1: player-facing combat feedback in Spanish.</summary>
+    public void SetSpanishFeedback(bool enabled) => spanishFeedback = enabled;
+
     void Awake()
     {
         if (movement == null) movement = GetComponent<FirefighterController>();
@@ -65,9 +69,9 @@ public class FirefighterCombatController : MonoBehaviour
         if (oxygen == null) oxygen = GetComponent<OxygenSystem>();
         if (heat == null) heat = GetComponent<HeatSystem>();
 
-        oxygen.OnOxygenEmpty += () => ShowFeedback("O2 EMPTY — RETREAT", 2.5f);
-        oxygen.OnLowOxygen += () => ShowFeedback("LOW O2 WARNING", 1.5f);
-        heat.OnHeatMax += () => ShowFeedback("HEAT MAX — STUNNED", 2f);
+        oxygen.OnOxygenEmpty += () => ShowFeedback(Fb("O2 EMPTY — RETREAT", "O2 VACÍO — RETIRADA"), 2.5f);
+        oxygen.OnLowOxygen += () => ShowFeedback(Fb("LOW O2 WARNING", "O2 BAJO"), 1.5f);
+        heat.OnHeatMax += () => ShowFeedback(Fb("HEAT MAX — STUNNED", "CALOR MÁX — ATURDIDO"), 2f);
 
         EnsureSprayVisual();
         EnsureHeldToolVisual();
@@ -153,14 +157,14 @@ public class FirefighterCombatController : MonoBehaviour
         {
             if (truck == null || truck.IsEmpty)
             {
-                ShowFeedback("TANK EMPTY", 0.8f);
+                ShowFeedback(Fb("TANK EMPTY", "TANQUE VACÍO"), 0.8f);
                 return;
             }
 
             float waterUse = hoseBaseWaterPerSec * nozzle.WaterUseMultiplier;
             if (!truck.TryConsume(waterUse, dt))
             {
-                ShowFeedback("TANK EMPTY", 0.8f);
+                ShowFeedback(Fb("TANK EMPTY", "TANQUE VACÍO"), 0.8f);
                 return;
             }
 
@@ -172,7 +176,7 @@ public class FirefighterCombatController : MonoBehaviour
         {
             if (!equipment.HasCharge())
             {
-                ShowFeedback("EXT EMPTY", 0.8f);
+                ShowFeedback(Fb("EXT EMPTY", "EXT VACÍO"), 0.8f);
                 return;
             }
 
@@ -214,19 +218,21 @@ public class FirefighterCombatController : MonoBehaviour
         switch (result)
         {
             case AgentResult.Worsened:
-                ShowFeedback("WATER SPREADS CLASS B!", 1.2f);
+                ShowFeedback(Fb("WATER SPREADS CLASS B!", "¡EL AGUA EMPEORA CLASE B!"), 1.2f);
                 break;
             case AgentResult.ShockHazard:
-                ShowFeedback("SHOCK HAZARD — WRONG AGENT", 1.4f);
+                ShowFeedback(Fb("SHOCK HAZARD — WRONG AGENT", "PELIGRO DE CHOQUE — AGENTE INCORRECTO"), 1.4f);
                 break;
             case AgentResult.WrongAgent:
-                ShowFeedback("WRONG AGENT", 1f);
+                ShowFeedback(Fb("WRONG AGENT", "AGENTE INCORRECTO"), 1f);
                 break;
             case AgentResult.Extinguished:
-                ShowFeedback("FIRE OUT", 1.2f);
+                ShowFeedback(Fb("FIRE OUT", "FUEGO APAGADO"), 1.2f);
                 break;
         }
     }
+
+    string Fb(string english, string spanish) => spanishFeedback ? spanish : english;
 
     void ShowFeedback(string msg, float seconds)
     {

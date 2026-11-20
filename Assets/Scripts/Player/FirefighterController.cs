@@ -60,6 +60,9 @@ public class FirefighterController : MonoBehaviour
     /// <summary>When true, movement Update still runs but combat systems own demo input elsewhere.</summary>
     public bool MovementLocked { get; set; }
 
+    /// <summary>Level 1 uses Space to spray — disable jump so keys do not conflict.</summary>
+    public bool JumpEnabled { get; set; } = true;
+
     public void SetVisual(Transform visualTransform)
     {
         visual = visualTransform;
@@ -136,17 +139,17 @@ public class FirefighterController : MonoBehaviour
         {
             moveX = demoMoveX;
             moveY = demoMoveY;
-            jumpPressed = demoJumpPressed;
+            jumpPressed = JumpEnabled && demoJumpPressed;
             crouchHeld = demoCrouchHeld;
-            jumpHeld = demoJumpPressed; // demo jumps are short presses
+            jumpHeld = JumpEnabled && demoJumpPressed; // demo jumps are short presses
             demoJumpPressed = false;
         }
         else
         {
             moveX = Input.GetAxisRaw("Horizontal");
             moveY = Input.GetAxisRaw("Vertical");
-            jumpPressed = Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space);
-            jumpHeld = Input.GetKey(KeyCode.Space) || Input.GetButton("Jump");
+            jumpPressed = JumpEnabled && (Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space));
+            jumpHeld = JumpEnabled && (Input.GetKey(KeyCode.Space) || Input.GetButton("Jump"));
             crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
                          Input.GetKey(KeyCode.C);
         }

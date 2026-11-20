@@ -7,6 +7,16 @@ using UnityEngine;
 /// </summary>
 public class Level1TutorialBuilder : MonoBehaviour
 {
+    const float GroundCenterX = 8f;
+    const float GroundCenterY = -0.5f;
+    const float GroundWidth = 24f;
+    const float GroundHeight = 1f;
+    /// <summary>Top surface of the ground collider (world Y).</summary>
+    const float GroundTopY = GroundCenterY + GroundHeight * 0.5f; // 0
+    /// <summary>Standing capsule half-height from FirefighterController (1.6 / 2).</summary>
+    const float PlayerSpawnY = 0.85f;
+    static readonly Vector3 PlayerSpawn = new Vector3(5.5f, PlayerSpawnY, 0f);
+
     [SerializeField] bool buildOnAwake = true;
     [SerializeField] bool clearChildrenFirst = true;
 
@@ -32,15 +42,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         }
 
         BuildRoomBackground();
-
-        // Ground
-        var ground = CreateSprite("Ground", new Vector3(8f, -0.5f, 0f), new Vector3(22f, 1f, 1f),
-            TutorialSpriteFactory.FloorTile, new Color(1f, 1f, 1f, 1f));
-        ground.AddComponent<BoxCollider2D>().size = Vector2.one;
-        var groundSr = ground.GetComponent<SpriteRenderer>();
-        groundSr.drawMode = SpriteDrawMode.Tiled;
-        groundSr.size = new Vector2(22f, 1f);
-        ground.transform.localScale = Vector3.one;
+        BuildSolidGroundAndWalls();
 
         // Optional truck + hydrant (logistics visible but not required for tutorial)
         var truckGo = CreateSprite("Truck", new Vector3(1.0f, 0.85f, 0f), new Vector3(3.6f, 2.1f, 1f),
@@ -99,10 +101,10 @@ public class Level1TutorialBuilder : MonoBehaviour
             TutorialSpriteFactory.HoseIcon, Color.white).GetComponent<SpriteRenderer>().sortingOrder = 15;
         CreateSprite("Hint_ExtA", new Vector3(6.5f, 3.4f, 0f), new Vector3(1.1f, 1.1f, 1f),
             TutorialSpriteFactory.ExtAIcon, Color.white).GetComponent<SpriteRenderer>().sortingOrder = 15;
-        CreateWorldLabel(transform, "[1] Manguera   [2] Ext A", new Vector3(5.85f, 4.15f, 0f),
+        CreateWorldLabel(transform, "[1] Manguera   [2] Ext A   · Espacio = usar", new Vector3(5.85f, 4.15f, 0f),
             new Color(1f, 0.92f, 0.7f));
 
-        var player = CreateFirefighter(new Vector3(5.5f, 1.05f, 0f), water, hydrant);
+        var player = CreateFirefighter(PlayerSpawn, water, hydrant);
 
         // Soft O2 / heat on the modular systems
         var oxygen = player.GetComponent<OxygenSystem>();
@@ -112,7 +114,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         heat.ConfigureRates(8f, 1.0f);
         heat.ResetHeat();
 
-        // Camera
+        // Camera — frame the room (not the void below ground)
         var cam = Camera.main;
         if (cam == null)
         {
@@ -127,20 +129,21 @@ public class Level1TutorialBuilder : MonoBehaviour
         // Light interior/exterior wash (storyboard notebook vibe, not full menu rebuild)
         cam.backgroundColor = new Color(0.55f, 0.58f, 0.62f, 1f);
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.transform.position = new Vector3(player.transform.position.x, 2.3f, -10f);
+        cam.transform.position = new Vector3(PlayerSpawn.x, 2.3f, -10f);
 
         var follow = cam.GetComponent<CameraFollow2D>();
         if (follow == null)
             follow = cam.gameObject.AddComponent<CameraFollow2D>();
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(3f, 2f), new Vector2(16f, 4f));
+        // Keep Y clamped above the floor so a fall never shows empty void as the default view.
+        follow.SetBounds(new Vector2(4f, 2.2f), new Vector2(14f, 4f));
 
-        // HUD (keep showing O2/Heat/tools)
+        // HUD (Spanish labels on Level 1)
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
         var hud = hudGo.AddComponent<CombatHUD>();
         var combat = player.GetComponent<FirefighterCombatController>();
-        hud.Bind(combat);
+        hud.Bind(combat, useSpanish: true);
 
         // Tutorial director
         var directorGo = new GameObject("TutorialDirector");
@@ -150,13 +153,45 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         CreateWorldLabel(transform, "NIVEL 1 TUTORIAL", new Vector3(9f, 5.35f, 0f),
             new Color(1f, 0.95f, 0.55f), 0.28f, 72);
-        CreateWorldLabel(transform, "Clase A · storyboard", new Vector3(9f, 4.55f, 0f),
+        CreateWorldLabel(transform, "Clase A · tutorial guiado", new Vector3(9f, 4.55f, 0f),
             new Color(0.95f, 0.9f, 0.75f));
 
         // Huge screen-space banner so Play is unmistakable vs greybox combat.
         var bannerGo = new GameObject("Nivel1Banner");
         bannerGo.transform.SetParent(transform, false);
         bannerGo.AddComponent<Level1TutorialBanner>();
+    }
+
+    void BuildSolidGroundAndWalls()
+    {
+        // Continuous solid floor under spawn (x≈5.5) and Class A barrel (x≈11.5).
+        // IMPORTANT: BoxCollider2D.size must match the tiled visual. Do NOT leave size at
+        // Vector2.one after resetting localScale to one — that was a 1×1 island (void fall).
+        var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
+            TutorialSpriteFactory.FloorTile, Color.white);
+        var groundCol = ground.AddComponent<BoxCollider2D>();
+        groundCol.size = new Vector2(GroundWidth, GroundHeight);
+        var groundSr = ground.GetComponent<SpriteRenderer>();
+        groundSr.drawMode = SpriteDrawMode.Tiled;
+        groundSr.size = new Vector2(GroundWidth, GroundHeight);
+        groundSr.sortingOrder = 0;
+
+        // End walls so the player cannot walk off the platform easily.
+        float halfW = GroundWidth * 0.5f;
+        CreateSolidWall("Wall_L", new Vector3(GroundCenterX - halfW - 0.5f, 2f, 0f), new Vector2(1f, 6f));
+        CreateSolidWall("Wall_R", new Vector3(GroundCenterX + halfW + 0.5f, 2f, 0f), new Vector2(1f, 6f));
+    }
+
+    void CreateSolidWall(string name, Vector3 position, Vector2 size)
+    {
+        var go = CreateSprite(name, position, Vector3.one, GreyboxSpriteUtil.White,
+            new Color(0.32f, 0.3f, 0.28f, 0.85f));
+        var col = go.AddComponent<BoxCollider2D>();
+        col.size = size;
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.drawMode = SpriteDrawMode.Tiled;
+        sr.size = size;
+        sr.sortingOrder = 2;
     }
 
     void BuildRoomBackground()
@@ -183,12 +218,13 @@ public class Level1TutorialBuilder : MonoBehaviour
         }
 
         // Floor shadow strip
-        var shadow = CreateSprite("FloorShadow", new Vector3(8f, 0.15f, 0.5f), new Vector3(22f, 0.35f, 1f),
+        var shadow = CreateSprite("FloorShadow", new Vector3(GroundCenterX, GroundTopY + 0.15f, 0.5f),
+            new Vector3(GroundWidth, 0.35f, 1f),
             GreyboxSpriteUtil.White, new Color(0.08f, 0.07f, 0.06f, 0.45f));
         shadow.GetComponent<SpriteRenderer>().sortingOrder = 1;
 
         // Ceiling beam
-        CreateSprite("Ceiling", new Vector3(8f, 6.2f, 1f), new Vector3(22f, 0.4f, 1f),
+        CreateSprite("Ceiling", new Vector3(GroundCenterX, 6.2f, 1f), new Vector3(GroundWidth, 0.4f, 1f),
             GreyboxSpriteUtil.White, new Color(0.28f, 0.26f, 0.22f)).GetComponent<SpriteRenderer>().sortingOrder = -2;
     }
 
@@ -204,10 +240,11 @@ public class Level1TutorialBuilder : MonoBehaviour
         rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         rb.interpolation = RigidbodyInterpolation2D.Interpolate;
         rb.gravityScale = 3.2f;
+        rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
         var col = root.AddComponent<CapsuleCollider2D>();
         col.direction = CapsuleDirection2D.Vertical;
-        col.size = new Vector2(0.7f, 1.55f);
+        col.size = new Vector2(0.65f, 1.6f);
 
         var visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
@@ -219,16 +256,25 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         var movement = root.AddComponent<FirefighterController>();
         movement.SetVisual(visual.transform);
+        // Space is spray on Level 1 — do not also jump.
+        movement.JumpEnabled = false;
         // Side-view turnout silhouette (storyboard combat pose); not greybox quad.
         visual.transform.localScale = new Vector3(1.45f, 1.55f, 1f);
 
         var equipment = root.AddComponent<EquipmentSystem>();
         equipment.AllowUse = false; // TutorialDirector unlocks on Attack step
-        root.AddComponent<NozzleSystem>();
+        equipment.SetUseSpaceToFire(true);
+        equipment.ApplySpanishDisplayNames();
+        var nozzle = root.AddComponent<NozzleSystem>();
+        nozzle.SpanishLabels = true;
         root.AddComponent<OxygenSystem>();
         root.AddComponent<HeatSystem>();
         var combat = root.AddComponent<FirefighterCombatController>();
         combat.Bind(water, hydrant);
+        combat.SetSpanishFeedback(true);
+
+        var fall = root.AddComponent<FallRespawn2D>();
+        fall.Configure(position, voidY: -6f);
 
         return root;
     }

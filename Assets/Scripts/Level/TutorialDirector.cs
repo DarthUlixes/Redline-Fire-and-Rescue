@@ -100,7 +100,7 @@ public class TutorialDirector : MonoBehaviour
         {
             // Ext A has no nozzle — brief teaching note then attack.
             promptTitle = "Extintor A listo";
-            promptBody = "El Ext A no usa boquilla. Acércate al fuego Clase A y mantén clic / F.";
+            promptBody = "El Ext A no usa boquilla. Acércate al fuego Clase A y mantén Espacio.";
             EnterStep(Step.AttackFire);
         }
     }
@@ -139,8 +139,8 @@ public class TutorialDirector : MonoBehaviour
         {
             promptTitle = "Apaga el fuego";
             promptBody = combat.Nozzle.IsFog
-                ? "Niebla activa: enfría y apaga. Acércate y mantén clic / F."
-                : "Puedes usar Q (chorro) o E (niebla). Mantén clic / F sobre el fuego.";
+                ? "Niebla activa: enfría y apaga. Acércate y mantén Espacio."
+                : "Puedes usar Q (chorro) o E (niebla). Mantén Espacio sobre el fuego.";
         }
 
         if (targetFire != null && targetFire.IsExtinguished)
@@ -175,8 +175,8 @@ public class TutorialDirector : MonoBehaviour
                 {
                     promptTitle = "Paso 3 — Ataca el fuego";
                     promptBody = choseHose
-                        ? "Acércate al fuego Clase A y mantén clic izquierdo / F hasta apagarlo."
-                        : "Acércate al fuego Clase A con Ext A y mantén clic / F.";
+                        ? "Acércate al fuego Clase A y mantén Espacio hasta apagarlo."
+                        : "Acércate al fuego Clase A con Ext A y mantén Espacio.";
                 }
                 if (combat != null && combat.Equipment != null)
                     combat.Equipment.AllowUse = true;

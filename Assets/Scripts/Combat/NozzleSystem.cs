@@ -30,7 +30,13 @@ public class NozzleSystem : MonoBehaviour
     public float WaterUseMultiplier => mode == NozzleMode.Straight ? straightWaterMul : fogWaterMul;
     public float StrengthPerSecond => mode == NozzleMode.Straight ? straightStrength : fogStrength;
     public float CoolingPerSecond => mode == NozzleMode.Straight ? straightCooling : fogCooling;
-    public string ModeLabel => mode == NozzleMode.Straight ? "STRAIGHT" : "FOG";
+
+    /// <summary>When true, ModeLabel uses Spanish (Level 1 tutorial HUD).</summary>
+    public bool SpanishLabels { get; set; }
+
+    public string ModeLabel => mode == NozzleMode.Straight
+        ? (SpanishLabels ? "CHORRO" : "STRAIGHT")
+        : (SpanishLabels ? "NIEBLA" : "FOG");
 
     public void SetMode(NozzleMode next) => mode = next;
 

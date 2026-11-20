@@ -31,6 +31,9 @@ public class EquipmentSystem : MonoBehaviour
     int? demoSelectIndex;
     bool demoUseHeld;
 
+    /// <summary>When true, hold Space to use the tool (Level 1). Greybox keeps LMB/F.</summary>
+    bool useSpaceToFire;
+
     public ToolKind ActiveTool => tools[Mathf.Clamp(activeIndex, 0, tools.Length - 1)].kind;
     public int ActiveIndex => activeIndex;
     public ToolState[] Tools => tools;
@@ -39,6 +42,24 @@ public class EquipmentSystem : MonoBehaviour
 
     /// <summary>When false, tool use (spray) is ignored — used by tutorial step gating.</summary>
     public bool AllowUse { get; set; } = true;
+
+    /// <summary>Level 1: Space fires the active tool instead of left mouse / Fire1 / F.</summary>
+    public void SetUseSpaceToFire(bool enabled) => useSpaceToFire = enabled;
+
+    /// <summary>Spanish tool labels for Level 1 HUD (does not change ToolKind ids).</summary>
+    public void ApplySpanishDisplayNames()
+    {
+        for (int i = 0; i < tools.Length; i++)
+        {
+            switch (tools[i].kind)
+            {
+                case ToolKind.Hose: tools[i].displayName = "Manguera"; break;
+                case ToolKind.ExtA: tools[i].displayName = "Ext A"; break;
+                case ToolKind.ExtB: tools[i].displayName = "Ext B"; break;
+                case ToolKind.ExtC: tools[i].displayName = "Ext C"; break;
+            }
+        }
+    }
 
     public float GetCharge(ToolKind kind)
     {
@@ -103,7 +124,10 @@ public class EquipmentSystem : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) Select(2);
         if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) Select(3);
 
-        IsUsing = AllowUse && (Input.GetButton("Fire1") || Input.GetMouseButton(0) || Input.GetKey(KeyCode.F));
+        if (useSpaceToFire)
+            IsUsing = AllowUse && Input.GetKey(KeyCode.Space);
+        else
+            IsUsing = AllowUse && (Input.GetButton("Fire1") || Input.GetMouseButton(0) || Input.GetKey(KeyCode.F));
     }
 
     /// <summary>
