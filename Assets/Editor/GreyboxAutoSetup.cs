@@ -4,13 +4,16 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// On editor load: prefer fire-combat greybox as play-mode start (movement kept as secondary).
+/// On editor load: prefer Level 1 Tutorial as play-mode start / build scene 0.
+/// Greybox scenes are no longer forced into Play or Build Settings.
+/// Capture markers still start their respective proof flows when present.
 /// </summary>
 [InitializeOnLoad]
 public static class GreyboxAutoSetup
 {
     const string CaptureMarker = "Library/RedlineRunCapture.flag";
     const string FireCaptureMarker = "Library/RedlineFireCombatCapture.flag";
+    const string Level1ScenePath = "Assets/Scenes/Level1_Tutorial.unity";
     const string FireScenePath = "Assets/Scenes/GreyboxFireCombat.unity";
     const string MovementScenePath = "Assets/Scenes/GreyboxMovement.unity";
 
@@ -29,16 +32,22 @@ public static class GreyboxAutoSetup
             return;
         }
 
-        string preferred = File.Exists(FireScenePath) ? FireScenePath :
-            (File.Exists(MovementScenePath) ? MovementScenePath : null);
-
-        if (preferred != null)
+        // Level 1 tutorial owns Play / Build index 0 — never re-promote greybox combat.
+        if (File.Exists(Level1ScenePath))
         {
-            var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(preferred);
-            if (sceneAsset != null)
-                EditorSceneManager.playModeStartScene = sceneAsset;
+            Level1TutorialSetup.ApplyBuildAndPlayDefault();
+        }
+        else
+        {
+            string preferred = File.Exists(FireScenePath) ? FireScenePath :
+                (File.Exists(MovementScenePath) ? MovementScenePath : null);
 
-            EnsureBuildSettings();
+            if (preferred != null)
+            {
+                var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(preferred);
+                if (sceneAsset != null)
+                    EditorSceneManager.playModeStartScene = sceneAsset;
+            }
         }
 
         if (File.Exists(FireCaptureMarker))
@@ -53,16 +62,5 @@ public static class GreyboxAutoSetup
             Debug.Log("[Redline] Movement capture marker found — starting Play Mode proof capture.");
             EditorApplication.delayCall += GreyboxPlayModeCapture.Capture;
         }
-    }
-
-    static void EnsureBuildSettings()
-    {
-        var list = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-        if (File.Exists(FireScenePath))
-            list.Add(new EditorBuildSettingsScene(FireScenePath, true));
-        if (File.Exists(MovementScenePath))
-            list.Add(new EditorBuildSettingsScene(MovementScenePath, true));
-        if (list.Count > 0)
-            EditorBuildSettings.scenes = list.ToArray();
     }
 }

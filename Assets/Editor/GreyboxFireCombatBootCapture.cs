@@ -53,6 +53,11 @@ public static class GreyboxFireCombatBootCapture
         Debug.Log("[Redline] Opening fire combat greybox + Play Mode.");
         EditorSceneManager.OpenScene(ScenePath);
 
+        // Temporarily override Level1 playModeStartScene for this capture session only.
+        var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+        if (sceneAsset != null)
+            EditorSceneManager.playModeStartScene = sceneAsset;
+
         var level = GameObject.Find("GreyboxFireCombat");
         if (level != null && level.GetComponent<GreyboxFireCombatProofDriver>() == null)
             level.AddComponent<GreyboxFireCombatProofDriver>();

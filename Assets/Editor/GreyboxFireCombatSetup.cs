@@ -10,7 +10,6 @@ using UnityEngine;
 public static class GreyboxFireCombatSetup
 {
     public const string ScenePath = "Assets/Scenes/GreyboxFireCombat.unity";
-    const string MovementScenePath = "Assets/Scenes/GreyboxMovement.unity";
 
     [MenuItem("Redline/Setup Greybox Fire Combat Scene")]
     public static void Setup()
@@ -35,21 +34,10 @@ public static class GreyboxFireCombatSetup
         Directory.CreateDirectory("Assets/Scenes");
         EditorSceneManager.SaveScene(scene, ScenePath);
 
-        // Fire combat first (default); keep movement scene enabled but secondary.
-        var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>
-        {
-            new EditorBuildSettingsScene(ScenePath, true)
-        };
-        if (File.Exists(MovementScenePath))
-            scenes.Add(new EditorBuildSettingsScene(MovementScenePath, true));
-        EditorBuildSettings.scenes = scenes.ToArray();
-
-        var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
-        if (sceneAsset != null)
-            EditorSceneManager.playModeStartScene = sceneAsset;
-
+        // Scene file only — do NOT steal Play/Build default from Level1_Tutorial.
+        // Capture CLI sets playModeStartScene temporarily; Editor load restores Level1.
         AssetDatabase.SaveAssets();
-        Debug.Log($"[Redline] Fire combat greybox ready: {ScenePath}. Press Play.");
+        Debug.Log($"[Redline] Fire combat greybox scene saved: {ScenePath} (Play default remains Level1).");
     }
 
     [MenuItem("Redline/Open Greybox Fire Combat Scene")]
@@ -62,6 +50,9 @@ public static class GreyboxFireCombatSetup
         }
 
         EditorSceneManager.OpenScene(ScenePath);
+        // Open for inspection only — keep Level1 as Play/Build default.
+        if (File.Exists(Level1TutorialSetup.ScenePath))
+            Level1TutorialSetup.ApplyBuildAndPlayDefault();
     }
 
     public static void SetupFromCommandLine()

@@ -204,7 +204,8 @@ public class TutorialDirector : MonoBehaviour
         float pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * promptPulseHz * Mathf.PI * 2f);
         float boxW = Mathf.Min(560f, Screen.width - 40f);
         float boxH = step == Step.Success ? 110f : 100f;
-        var rect = new Rect(Screen.width * 0.5f - boxW * 0.5f, 28f, boxW, boxH);
+        // Sit below the huge "NIVEL 1 TUTORIAL" banner.
+        var rect = new Rect(Screen.width * 0.5f - boxW * 0.5f, 88f, boxW, boxH);
 
         var boxStyle = new GUIStyle(GUI.skin.box)
         {

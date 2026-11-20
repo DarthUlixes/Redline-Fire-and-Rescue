@@ -4,15 +4,46 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Create Level 1 Class-A tutorial scene and set as default build/play scene.
+/// Create Level 1 Class-A tutorial scene and set as the ONLY default build/play scene.
 /// Menu: Redline → Setup Level 1 Tutorial Scene
-/// Keeps GreyboxFireCombat as secondary build entry.
 /// </summary>
+[InitializeOnLoad]
 public static class Level1TutorialSetup
 {
     public const string ScenePath = "Assets/Scenes/Level1_Tutorial.unity";
-    const string GreyboxCombatPath = "Assets/Scenes/GreyboxFireCombat.unity";
-    const string MovementScenePath = "Assets/Scenes/GreyboxMovement.unity";
+
+    static Level1TutorialSetup()
+    {
+        EditorApplication.delayCall += EnsureDefaultsWhenIdle;
+    }
+
+    static void EnsureDefaultsWhenIdle()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode)
+            return;
+        if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+        {
+            EditorApplication.delayCall += EnsureDefaultsWhenIdle;
+            return;
+        }
+
+        if (!File.Exists(ScenePath))
+            return;
+
+        ApplyBuildAndPlayDefault();
+
+        // If Editor still has empty/greybox last-scene, force Level1 into the Hierarchy.
+        var active = EditorSceneManager.GetActiveScene();
+        string path = active.path ?? "";
+        bool needsLevel1 = string.IsNullOrEmpty(path)
+            || path.EndsWith("GreyboxFireCombat.unity")
+            || path.EndsWith("GreyboxMovement.unity");
+        if (needsLevel1 && path != ScenePath)
+        {
+            EditorSceneManager.OpenScene(ScenePath);
+            Debug.Log("[Redline] Opened Level1_Tutorial (was empty/greybox). Press Play.");
+        }
+    }
 
     [MenuItem("Redline/Setup Level 1 Tutorial Scene")]
     public static void Setup()
@@ -56,17 +87,16 @@ public static class Level1TutorialSetup
         ApplyBuildAndPlayDefault();
     }
 
-    /// <summary>Make Level1 first in build + playModeStartScene; keep greybox secondary.</summary>
+    /// <summary>Make Level1 the only enabled scene in build + playModeStartScene.</summary>
     public static void ApplyBuildAndPlayDefault()
     {
-        var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>();
-        if (File.Exists(ScenePath))
-            scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
-        if (File.Exists(GreyboxCombatPath))
-            scenes.Add(new EditorBuildSettingsScene(GreyboxCombatPath, true));
-        if (File.Exists(MovementScenePath))
-            scenes.Add(new EditorBuildSettingsScene(MovementScenePath, true));
-        EditorBuildSettings.scenes = scenes.ToArray();
+        if (!File.Exists(ScenePath))
+            return;
+
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene(ScenePath, true)
+        };
 
         var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
         if (sceneAsset != null)

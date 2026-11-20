@@ -43,6 +43,11 @@ public static class GreyboxBootCapture
         Debug.Log("[Redline] Opening greybox + Play Mode for proof driver.");
         EditorSceneManager.OpenScene(ScenePath);
 
+        // Temporarily override Level1 playModeStartScene for this capture session only.
+        var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
+        if (sceneAsset != null)
+            EditorSceneManager.playModeStartScene = sceneAsset;
+
         // Ensure proof driver exists in the open scene hierarchy (builder adds player at runtime,
         // driver lives on the GreyboxLevel object).
         var level = GameObject.Find("GreyboxLevel");

@@ -37,20 +37,9 @@ public static class GreyboxSceneSetup
         Directory.CreateDirectory("Assets/Scenes");
         EditorSceneManager.SaveScene(scene, ScenePath);
 
-        var scenes = new EditorBuildSettingsScene[]
-        {
-            new EditorBuildSettingsScene(ScenePath, true)
-        };
-        EditorBuildSettings.scenes = scenes;
-
-        var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
-        if (sceneAsset != null)
-        {
-            EditorSceneManager.playModeStartScene = sceneAsset;
-        }
-
+        // Scene file only — do NOT steal Play/Build default from Level1_Tutorial.
         AssetDatabase.SaveAssets();
-        Debug.Log($"[Redline] Greybox movement scene ready: {ScenePath}. Press Play.");
+        Debug.Log($"[Redline] Greybox movement scene saved: {ScenePath} (Play default remains Level1).");
     }
 
     [MenuItem("Redline/Open Greybox Movement Scene")]
@@ -63,6 +52,8 @@ public static class GreyboxSceneSetup
         }
 
         EditorSceneManager.OpenScene(ScenePath);
+        if (File.Exists(Level1TutorialSetup.ScenePath))
+            Level1TutorialSetup.ApplyBuildAndPlayDefault();
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Builds Level 1 Class-A-only fire-combat tutorial with basic sprites and soft heat/O2.
 /// Reuses EquipmentSystem, NozzleSystem, OxygenSystem, HeatSystem, TruckWaterSystem.
+/// Never spawns the 3-class greybox combat layout.
 /// </summary>
 public class Level1TutorialBuilder : MonoBehaviour
 {
@@ -147,8 +148,15 @@ public class Level1TutorialBuilder : MonoBehaviour
         var director = directorGo.AddComponent<TutorialDirector>();
         director.Bind(combat, fire);
 
-        CreateWorldLabel(transform, "NIVEL 1 — Tutorial Clase A", new Vector3(9f, 5.0f, 0f),
+        CreateWorldLabel(transform, "NIVEL 1 TUTORIAL", new Vector3(9f, 5.35f, 0f),
+            new Color(1f, 0.95f, 0.55f), 0.28f, 72);
+        CreateWorldLabel(transform, "Clase A · storyboard", new Vector3(9f, 4.55f, 0f),
             new Color(0.95f, 0.9f, 0.75f));
+
+        // Huge screen-space banner so Play is unmistakable vs greybox combat.
+        var bannerGo = new GameObject("Nivel1Banner");
+        bannerGo.transform.SetParent(transform, false);
+        bannerGo.AddComponent<Level1TutorialBanner>();
     }
 
     void BuildRoomBackground()
@@ -237,7 +245,8 @@ public class Level1TutorialBuilder : MonoBehaviour
         return go;
     }
 
-    static TextMesh CreateWorldLabel(Transform parent, string text, Vector3 localPos, Color color)
+    static TextMesh CreateWorldLabel(Transform parent, string text, Vector3 localPos, Color color,
+        float characterSize = 0.13f, int fontSize = 48)
     {
         var go = new GameObject("Label");
         go.transform.SetParent(parent, false);
@@ -246,9 +255,31 @@ public class Level1TutorialBuilder : MonoBehaviour
         tm.text = text;
         tm.anchor = TextAnchor.MiddleCenter;
         tm.alignment = TextAlignment.Center;
-        tm.characterSize = 0.13f;
-        tm.fontSize = 48;
+        tm.characterSize = characterSize;
+        tm.fontSize = fontSize;
         tm.color = color;
         return tm;
+    }
+}
+
+/// <summary>Huge on-screen banner so Jorge can tell Level 1 apart from greybox combat.</summary>
+public class Level1TutorialBanner : MonoBehaviour
+{
+    void OnGUI()
+    {
+        float w = Mathf.Min(920f, Screen.width - 24f);
+        float h = 72f;
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 8f, w, h);
+        var style = new GUIStyle(GUI.skin.box)
+        {
+            fontSize = 42,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleCenter,
+            normal = { textColor = new Color(1f, 0.95f, 0.35f) }
+        };
+        Color prev = GUI.color;
+        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.88f);
+        GUI.Box(rect, "NIVEL 1 TUTORIAL", style);
+        GUI.color = prev;
     }
 }
