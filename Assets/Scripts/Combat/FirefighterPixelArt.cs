@@ -1,49 +1,60 @@
 using UnityEngine;
 
 /// <summary>
-/// Higher-detail procedural pixel firefighter inspired by Jorge's concept sheet
-/// (olive bunker, red helmet, yellow tank) — JPG is never loaded at runtime.
+/// Large, dense procedural pixel firefighter (inspired by Jorge's sheet — JPG never loaded).
+/// Canvas ~128×144 for rich shading; world size tuned via PPU + BodyColliderSize.
 /// </summary>
 public static class FirefighterPixelArt
 {
-    // --- Palette (concept-inspired) ---
-    static readonly Color Outline = new Color(0.08f, 0.07f, 0.06f, 1f);
-    static readonly Color Olive = new Color(0.45f, 0.50f, 0.30f);
-    static readonly Color OliveMid = new Color(0.38f, 0.42f, 0.24f);
-    static readonly Color OliveDark = new Color(0.28f, 0.32f, 0.16f);
-    static readonly Color OliveHi = new Color(0.55f, 0.60f, 0.38f);
-    static readonly Color StripeY = new Color(0.95f, 0.88f, 0.35f);
-    static readonly Color StripeG = new Color(0.75f, 0.78f, 0.72f);
-    static readonly Color Helmet = new Color(0.86f, 0.14f, 0.10f);
+    static readonly Color Outline = new Color(0.06f, 0.05f, 0.05f, 1f);
+    static readonly Color Olive = new Color(0.46f, 0.51f, 0.31f);
+    static readonly Color OliveMid = new Color(0.37f, 0.42f, 0.24f);
+    static readonly Color OliveDark = new Color(0.26f, 0.30f, 0.15f);
+    static readonly Color OliveHi = new Color(0.58f, 0.63f, 0.40f);
+    static readonly Color OliveDeep = new Color(0.18f, 0.20f, 0.10f);
+    static readonly Color StripeY = new Color(0.96f, 0.90f, 0.32f);
+    static readonly Color StripeY2 = new Color(0.85f, 0.78f, 0.22f);
+    static readonly Color StripeG = new Color(0.78f, 0.80f, 0.74f);
+    static readonly Color StripeG2 = new Color(0.58f, 0.60f, 0.56f);
+    static readonly Color Helmet = new Color(0.88f, 0.15f, 0.10f);
     static readonly Color HelmetMid = new Color(0.72f, 0.10f, 0.08f);
-    static readonly Color HelmetDark = new Color(0.48f, 0.07f, 0.05f);
-    static readonly Color HelmetHi = new Color(0.95f, 0.35f, 0.28f);
-    static readonly Color Crest = new Color(0.95f, 0.85f, 0.25f);
-    static readonly Color Mask = new Color(0.18f, 0.18f, 0.20f);
-    static readonly Color MaskLens = new Color(0.22f, 0.28f, 0.32f);
-    static readonly Color Tank = new Color(0.93f, 0.78f, 0.16f);
+    static readonly Color HelmetDark = new Color(0.45f, 0.06f, 0.05f);
+    static readonly Color HelmetHi = new Color(0.98f, 0.40f, 0.30f);
+    static readonly Color Crest = new Color(0.96f, 0.86f, 0.22f);
+    static readonly Color CrestDark = new Color(0.75f, 0.62f, 0.12f);
+    static readonly Color Mask = new Color(0.16f, 0.16f, 0.18f);
+    static readonly Color MaskMid = new Color(0.28f, 0.28f, 0.30f);
+    static readonly Color MaskLens = new Color(0.20f, 0.30f, 0.36f);
+    static readonly Color LensGlint = new Color(0.55f, 0.72f, 0.78f, 0.85f);
+    static readonly Color Tank = new Color(0.94f, 0.80f, 0.14f);
     static readonly Color TankMid = new Color(0.82f, 0.66f, 0.10f);
-    static readonly Color TankDark = new Color(0.62f, 0.48f, 0.08f);
-    static readonly Color TankHi = new Color(0.98f, 0.90f, 0.45f);
-    static readonly Color Boot = new Color(0.10f, 0.09f, 0.08f);
-    static readonly Color BootHi = new Color(0.22f, 0.20f, 0.18f);
-    static readonly Color Glove = new Color(0.16f, 0.15f, 0.14f);
-    static readonly Color Hose = new Color(0.72f, 0.68f, 0.55f);
-    static readonly Color HoseDark = new Color(0.52f, 0.48f, 0.38f);
-    static readonly Color Nozzle = new Color(0.50f, 0.54f, 0.58f);
-    static readonly Color NozzleDark = new Color(0.32f, 0.35f, 0.38f);
-    static readonly Color ExtRed = new Color(0.88f, 0.16f, 0.12f);
-    static readonly Color ExtDark = new Color(0.55f, 0.08f, 0.06f);
-    static readonly Color ExtLabel = new Color(0.95f, 0.95f, 0.90f);
-    static readonly Color WaterCore = new Color(0.55f, 0.82f, 1f, 0.95f);
-    static readonly Color WaterMid = new Color(0.35f, 0.65f, 0.95f, 0.85f);
-    static readonly Color WaterEdge = new Color(0.85f, 0.95f, 1f, 0.45f);
-    static readonly Color FogWhite = new Color(0.92f, 0.95f, 0.98f, 0.55f);
-    static readonly Color FogBlue = new Color(0.65f, 0.82f, 0.95f, 0.4f);
+    static readonly Color TankDark = new Color(0.58f, 0.45f, 0.07f);
+    static readonly Color TankHi = new Color(0.99f, 0.92f, 0.48f);
+    static readonly Color Boot = new Color(0.09f, 0.08f, 0.07f);
+    static readonly Color BootHi = new Color(0.24f, 0.22f, 0.20f);
+    static readonly Color Glove = new Color(0.14f, 0.13f, 0.12f);
+    static readonly Color GloveHi = new Color(0.28f, 0.26f, 0.24f);
+    static readonly Color Hose = new Color(0.74f, 0.70f, 0.56f);
+    static readonly Color HoseMid = new Color(0.60f, 0.56f, 0.44f);
+    static readonly Color HoseDark = new Color(0.45f, 0.42f, 0.32f);
+    static readonly Color Nozzle = new Color(0.52f, 0.56f, 0.60f);
+    static readonly Color NozzleDark = new Color(0.30f, 0.33f, 0.36f);
+    static readonly Color NozzleHi = new Color(0.70f, 0.74f, 0.78f);
+    static readonly Color ExtRed = new Color(0.90f, 0.16f, 0.12f);
+    static readonly Color ExtMid = new Color(0.72f, 0.10f, 0.08f);
+    static readonly Color ExtDark = new Color(0.48f, 0.06f, 0.05f);
+    static readonly Color ExtLabel = new Color(0.96f, 0.96f, 0.92f);
+    static readonly Color WaterCore = new Color(0.60f, 0.86f, 1f, 0.95f);
+    static readonly Color WaterMid = new Color(0.32f, 0.62f, 0.95f, 0.88f);
+    static readonly Color WaterEdge = new Color(0.88f, 0.96f, 1f, 0.5f);
+    static readonly Color WaterWhite = new Color(1f, 1f, 1f, 0.7f);
+    static readonly Color FogWhite = new Color(0.94f, 0.96f, 0.99f, 0.58f);
+    static readonly Color FogBlue = new Color(0.62f, 0.80f, 0.95f, 0.42f);
 
-    const float Ppu = 40f;
-    const int CanvasW = 64;
-    const int CanvasH = 72;
+    // Dense frames; PPU keeps on-screen size large (~2.7–3.2u tall before visualScale).
+    const float Ppu = 46f;
+    const int CW = 128;
+    const int CH = 144;
 
     static Sprite[] walk;
     static Sprite hoseFwd, hoseUp, hoseDown;
@@ -69,11 +80,11 @@ public static class FirefighterPixelArt
     public static Sprite WaterFog { get { Ensure(); return fog; } }
     public static Sprite ExtPlume { get { Ensure(); return plume; } }
 
-    /// <summary>
-    /// World-space capsule size at visual scale 1 (sprite ~64×72 @ 40 ppu → ~1.6×1.8).
-    /// Slightly inset from silhouette so feet/helmet tips don't snag.
-    /// </summary>
-    public static Vector2 BodyColliderSize => new Vector2(0.78f, 1.78f);
+    /// <summary>World capsule at scale 1 (128×144 @ 46 ppu ≈ 2.78×3.13).</summary>
+    public static Vector2 BodyColliderSize => new Vector2(1.15f, 2.85f);
+
+    /// <summary>Recommended Level1 visual scale for a big readable character.</summary>
+    public const float RecommendedVisualScale = 1.22f;
 
     static void Ensure()
     {
@@ -81,13 +92,13 @@ public static class FirefighterPixelArt
         ready = true;
         walk = new Sprite[5];
         for (int i = 0; i < 5; i++)
-            walk[i] = BuildPose(AimKind.HoseFwd, i, walking: true);
-        hoseFwd = BuildPose(AimKind.HoseFwd, 0, walking: false);
-        hoseUp = BuildPose(AimKind.HoseUp, 0, walking: false);
-        hoseDown = BuildPose(AimKind.HoseDown, 0, walking: false);
-        extFwd = BuildPose(AimKind.ExtFwd, 0, walking: false);
-        extUp = BuildPose(AimKind.ExtUp, 0, walking: false);
-        extDown = BuildPose(AimKind.ExtDown, 0, walking: false);
+            walk[i] = BuildPose(AimKind.HoseFwd, i, true);
+        hoseFwd = BuildPose(AimKind.HoseFwd, 0, false);
+        hoseUp = BuildPose(AimKind.HoseUp, 0, false);
+        hoseDown = BuildPose(AimKind.HoseDown, 0, false);
+        extFwd = BuildPose(AimKind.ExtFwd, 0, false);
+        extUp = BuildPose(AimKind.ExtUp, 0, false);
+        extDown = BuildPose(AimKind.ExtDown, 0, false);
         collapse = BuildCollapse();
         stream = BuildStream();
         fog = BuildFog();
@@ -98,218 +109,234 @@ public static class FirefighterPixelArt
 
     static Sprite BuildPose(AimKind kind, int walkPhase, bool walking)
     {
-        int w = CanvasW, h = CanvasH;
+        int w = CW, h = CH;
         var px = new Color[w * h];
         Fill(px, w, h, new Color(0, 0, 0, 0));
 
-        // Walk offsets: 0 idle-ish, 1–4 stride
-        int[] frontLeg = { 0, 3, 5, 2, -2 };
-        int[] backLeg = { 0, -2, -4, 1, 3 };
+        int[] frontLeg = { 0, 6, 10, 4, -4 };
+        int[] backLeg = { 0, -4, -8, 2, 6 };
         int fl = walking ? frontLeg[walkPhase % 5] : 0;
         int bl = walking ? backLeg[walkPhase % 5] : 0;
-        int bob = walking && (walkPhase == 1 || walkPhase == 3) ? 1 : 0;
+        int bob = walking && (walkPhase == 1 || walkPhase == 3) ? 2 : 0;
+        int baseY = 4 + bob;
 
-        int baseY = 2 + bob;
         bool hose = kind <= AimKind.HoseDown;
         int aim = kind == AimKind.HoseUp || kind == AimKind.ExtUp ? 1
             : (kind == AimKind.HoseDown || kind == AimKind.ExtDown ? -1 : 0);
 
-        // --- Legs / boots ---
-        DrawBoot(px, w, h, 22 + bl, baseY, true);
-        DrawBoot(px, w, h, 34 + fl, baseY, false);
-        DrawLeg(px, w, h, 24 + bl, baseY + 5, OliveDark, OliveMid);
-        DrawLeg(px, w, h, 35 + fl, baseY + 5, OliveMid, Olive);
-        // Shin reflective bands
-        HStripe(px, w, h, 24 + bl, baseY + 10, 7, StripeY, StripeG);
-        HStripe(px, w, h, 35 + fl, baseY + 10, 7, StripeY, StripeG);
+        // Legs
+        DrawBoot(px, w, h, 44 + bl, baseY, true);
+        DrawBoot(px, w, h, 68 + fl, baseY, false);
+        DrawLeg(px, w, h, 48 + bl, baseY + 10, OliveDark, OliveMid, true);
+        DrawLeg(px, w, h, 70 + fl, baseY + 10, OliveMid, Olive, false);
 
-        // --- Torso bunker coat ---
-        int ty = baseY + 18;
-        DrawCoat(px, w, h, 20, ty);
+        int ty = baseY + 36;
+        DrawCoat(px, w, h, 40, ty);
+        DrawTank(px, w, h, 18, ty + 4);
 
-        // --- SCBA yellow tank (back / left) ---
-        DrawTank(px, w, h, 10, ty + 2);
-
-        // Hose trailing from tank (always when hose tool)
         if (hose)
         {
-            RectO(px, w, h, 12, ty - 2, 14, 3, Hose, HoseDark);
-            RectO(px, w, h, 8, ty + 8, 5, 3, HoseDark, Outline);
+            // Trailing supply hose
+            ThickLine(px, w, h, 22, ty + 2, 48, ty - 2, 5, HoseDark, Hose);
+            RectO(px, w, h, 14, ty + 16, 10, 6, HoseMid, Outline);
         }
 
-        // --- Head: mask + red helmet ---
-        int hy = ty + 18;
-        DrawHead(px, w, h, 26, hy);
+        int hy = ty + 38;
+        DrawHead(px, w, h, 52, hy);
 
-        // --- Arms + tool ---
-        int armY = ty + 6 + aim * 3;
-        DrawArm(px, w, h, 36, armY, aim);
+        int armY = ty + 12 + aim * 6;
+        DrawArm(px, w, h, 72, armY, aim);
 
         if (hose)
-            DrawHoseNozzle(px, w, h, 42, armY + 1 + aim * 2, aim);
+            DrawHoseNozzle(px, w, h, 88, armY + 2 + aim * 4, aim);
         else
-            DrawExtinguisher(px, w, h, 40, armY - 4 + aim * 2, aim);
+            DrawExtinguisher(px, w, h, 84, armY - 8 + aim * 4, aim);
 
-        return ToSprite(px, w, h, "PixelFF_" + kind + "_w" + walkPhase, Ppu, new Vector2(0.48f, 0.04f));
+        return ToSprite(px, w, h, "PixelFF_" + kind + "_w" + walkPhase, Ppu, new Vector2(0.48f, 0.03f));
     }
 
     static void DrawBoot(Color[] px, int w, int h, int x, int y, bool rear)
     {
-        RectO(px, w, h, x, y, 9, 5, Boot, Outline);
-        Rect(px, w, h, x + 1, y + 3, 6, 1, BootHi);
+        RectO(px, w, h, x, y, 18, 10, Boot, Outline);
+        Rect(px, w, h, x + 2, y + 6, 12, 2, BootHi);
+        Rect(px, w, h, x + 2, y + 1, 10, 3, BootHi);
         if (!rear)
-            Rect(px, w, h, x + 6, y, 4, 3, Boot); // toe
+            RectO(px, w, h, x + 14, y, 8, 6, Boot, Outline); // toe
+        // Sole
+        Rect(px, w, h, x + 1, y, 16, 2, Outline);
     }
 
-    static void DrawLeg(Color[] px, int w, int h, int x, int y, Color shade, Color lit)
+    static void DrawLeg(Color[] px, int w, int h, int x, int y, Color shade, Color lit, bool rear)
     {
-        RectO(px, w, h, x, y, 8, 14, shade, Outline);
-        Rect(px, w, h, x + 1, y + 1, 3, 12, lit);
-        Rect(px, w, h, x + 5, y + 2, 2, 10, OliveDark);
+        RectO(px, w, h, x, y, 16, 28, shade, Outline);
+        Rect(px, w, h, x + 2, y + 2, 6, 24, lit);
+        Rect(px, w, h, x + 10, y + 4, 4, 20, OliveDeep);
+        // Knee pad hint
+        RectO(px, w, h, x + 3, y + 10, 10, 6, OliveMid, Outline);
+        DualStripe(px, w, h, x + 2, y + 18, 12);
+        if (!rear)
+            Rect(px, w, h, x + 4, y + 2, 3, 8, OliveHi);
     }
 
     static void DrawCoat(Color[] px, int w, int h, int x, int y)
     {
-        RectO(px, w, h, x, y, 22, 20, Olive, Outline);
-        Rect(px, w, h, x + 1, y + 1, 8, 17, OliveHi);      // shoulder highlight
-        Rect(px, w, h, x + 14, y + 2, 7, 16, OliveMid);     // front shade
-        Rect(px, w, h, x + 2, y + 16, 18, 3, OliveDark);     // waist shadow
-        // Dual reflective stripes (yellow + grey)
-        HStripe(px, w, h, x + 1, y + 6, 20, StripeY, StripeG);
-        HStripe(px, w, h, x + 1, y + 12, 20, StripeY, StripeG);
-        // Collar
-        RectO(px, w, h, x + 6, y + 17, 12, 3, OliveDark, Outline);
+        RectO(px, w, h, x, y, 44, 40, Olive, Outline);
+        // Volume shading
+        Rect(px, w, h, x + 2, y + 2, 16, 34, OliveHi);
+        Rect(px, w, h, x + 28, y + 4, 14, 32, OliveMid);
+        Rect(px, w, h, x + 4, y + 32, 36, 6, OliveDark);
+        // Pocket flaps
+        RectO(px, w, h, x + 6, y + 8, 12, 8, OliveMid, Outline);
+        RectO(px, w, h, x + 26, y + 8, 12, 8, OliveDark, Outline);
+        DualStripe(px, w, h, x + 2, y + 14, 40);
+        DualStripe(px, w, h, x + 2, y + 24, 40);
+        // Collar / zipper
+        RectO(px, w, h, x + 14, y + 34, 18, 6, OliveDark, Outline);
+        Rect(px, w, h, x + 20, y + 4, 3, 30, OliveDeep);
+        // Shoulder seam
+        Rect(px, w, h, x + 2, y + 36, 40, 2, OliveHi);
     }
 
     static void DrawTank(Color[] px, int w, int h, int x, int y)
     {
-        RectO(px, w, h, x, y, 10, 18, TankMid, Outline);
-        Rect(px, w, h, x + 1, y + 1, 4, 16, TankHi);
-        Rect(px, w, h, x + 6, y + 2, 3, 14, TankDark);
-        // Straps
-        Rect(px, w, h, x + 9, y + 4, 3, 2, OliveDark);
-        Rect(px, w, h, x + 9, y + 12, 3, 2, OliveDark);
-        // Valve / regulator
-        RectO(px, w, h, x + 2, y + 16, 6, 4, Nozzle, Outline);
-        Rect(px, w, h, x + 3, y + 17, 4, 2, NozzleDark);
-        // Breathing tube toward mask
-        Rect(px, w, h, x + 7, y + 14, 8, 2, Mask);
-        Rect(px, w, h, x + 14, y + 12, 2, 4, Mask);
+        RectO(px, w, h, x, y, 20, 36, TankMid, Outline);
+        Rect(px, w, h, x + 2, y + 2, 8, 32, TankHi);
+        Rect(px, w, h, x + 12, y + 4, 6, 28, TankDark);
+        // Cylinder bands
+        Rect(px, w, h, x + 1, y + 10, 18, 2, TankDark);
+        Rect(px, w, h, x + 1, y + 22, 18, 2, TankDark);
+        // Harness straps
+        RectO(px, w, h, x + 18, y + 8, 8, 4, OliveDark, Outline);
+        RectO(px, w, h, x + 18, y + 24, 8, 4, OliveDark, Outline);
+        // Valve / first stage
+        RectO(px, w, h, x + 4, y + 32, 12, 8, Nozzle, Outline);
+        Rect(px, w, h, x + 6, y + 34, 8, 4, NozzleDark);
+        Rect(px, w, h, x + 8, y + 36, 4, 3, NozzleHi);
+        // Breathing tube to mask
+        ThickLine(px, w, h, x + 14, y + 28, x + 42, y + 36, 3, Mask, MaskMid);
+        RectO(px, w, h, x + 40, y + 34, 6, 6, MaskMid, Outline);
     }
 
     static void DrawHead(Color[] px, int w, int h, int x, int y)
     {
-        // Mask / SCBA facepiece
-        RectO(px, w, h, x + 2, y, 14, 10, Mask, Outline);
-        Rect(px, w, h, x + 4, y + 2, 8, 5, MaskLens);
-        Rect(px, w, h, x + 5, y + 3, 3, 2, new Color(0.4f, 0.55f, 0.6f, 0.7f)); // lens glint
-        // Helmet shell
-        RectO(px, w, h, x, y + 6, 18, 12, HelmetMid, Outline);
-        Rect(px, w, h, x + 1, y + 8, 10, 8, Helmet);
-        Rect(px, w, h, x + 1, y + 14, 14, 3, HelmetHi);
-        Rect(px, w, h, x + 12, y + 7, 5, 9, HelmetDark);
+        // Facepiece
+        RectO(px, w, h, x + 4, y, 28, 20, Mask, Outline);
+        Rect(px, w, h, x + 6, y + 2, 10, 16, MaskMid);
+        RectO(px, w, h, x + 10, y + 4, 16, 10, MaskLens, Outline);
+        Rect(px, w, h, x + 12, y + 6, 5, 4, LensGlint);
+        Rect(px, w, h, x + 20, y + 8, 3, 2, LensGlint);
+        // Side straps
+        Rect(px, w, h, x + 2, y + 8, 4, 8, MaskMid);
+        // Helmet
+        RectO(px, w, h, x, y + 12, 36, 24, HelmetMid, Outline);
+        Rect(px, w, h, x + 2, y + 16, 20, 16, Helmet);
+        Rect(px, w, h, x + 2, y + 28, 28, 6, HelmetHi);
+        Rect(px, w, h, x + 24, y + 14, 10, 18, HelmetDark);
         // Brim
-        RectO(px, w, h, x - 2, y + 6, 22, 3, HelmetDark, Outline);
-        // Crest / badge
-        RectO(px, w, h, x + 6, y + 15, 6, 5, Crest, Outline);
-        Rect(px, w, h, x + 7, y + 16, 4, 3, StripeY);
+        RectO(px, w, h, x - 4, y + 12, 44, 6, HelmetDark, Outline);
+        Rect(px, w, h, x - 2, y + 14, 40, 2, HelmetMid);
+        // Crest badge
+        RectO(px, w, h, x + 12, y + 30, 12, 10, Crest, Outline);
+        Rect(px, w, h, x + 14, y + 32, 8, 6, CrestDark);
+        Rect(px, w, h, x + 16, y + 34, 4, 3, StripeY);
     }
 
     static void DrawArm(Color[] px, int w, int h, int x, int y, int aim)
     {
-        int dy = aim * 2;
-        RectO(px, w, h, x, y + dy, 12, 6, OliveMid, Outline);
-        Rect(px, w, h, x + 1, y + 1 + dy, 5, 4, OliveHi);
-        HStripe(px, w, h, x + 1, y + 2 + dy, 10, StripeY, StripeG);
+        int dy = aim * 4;
+        RectO(px, w, h, x, y + dy, 24, 12, OliveMid, Outline);
+        Rect(px, w, h, x + 2, y + 2 + dy, 10, 8, OliveHi);
+        Rect(px, w, h, x + 14, y + 3 + dy, 8, 7, OliveDark);
+        DualStripe(px, w, h, x + 2, y + 4 + dy, 20);
+        // Elbow
+        RectO(px, w, h, x + 8, y + 2 + dy, 8, 8, Olive, Outline);
         // Glove
-        RectO(px, w, h, x + 10, y - 1 + dy, 7, 8, Glove, Outline);
-        Rect(px, w, h, x + 11, y + dy, 4, 5, BootHi);
+        RectO(px, w, h, x + 20, y - 2 + dy, 14, 16, Glove, Outline);
+        Rect(px, w, h, x + 22, y + dy, 8, 10, GloveHi);
+        Rect(px, w, h, x + 28, y + 2 + dy, 4, 8, Boot); // fingers mass
     }
 
     static void DrawHoseNozzle(Color[] px, int w, int h, int x, int y, int aim)
     {
-        int dy = aim * 3;
-        // Hose segment in hands
-        RectO(px, w, h, x - 6, y + 1 + dy, 10, 4, Hose, Outline);
-        Rect(px, w, h, x - 5, y + 2 + dy, 8, 2, HoseDark);
-        // Nozzle body
-        RectO(px, w, h, x + 2, y + dy, 10, 7, Nozzle, Outline);
-        Rect(px, w, h, x + 3, y + 1 + dy, 6, 5, NozzleDark);
-        Rect(px, w, h, x + 10, y + 2 + dy, 4, 3, WaterCore); // tip drip
-        // Angle hint for up/down
+        int dy = aim * 6;
+        RectO(px, w, h, x - 12, y + 2 + dy, 20, 8, Hose, Outline);
+        Rect(px, w, h, x - 10, y + 4 + dy, 16, 4, HoseMid);
+        Rect(px, w, h, x - 8, y + 3 + dy, 4, 6, HoseDark); // rib
+        Rect(px, w, h, x - 2, y + 3 + dy, 4, 6, HoseDark);
+        // Nozzle
+        RectO(px, w, h, x + 6, y + dy, 20, 14, Nozzle, Outline);
+        Rect(px, w, h, x + 8, y + 2 + dy, 12, 10, NozzleDark);
+        Rect(px, w, h, x + 10, y + 4 + dy, 6, 4, NozzleHi);
+        RectO(px, w, h, x + 22, y + 4 + dy, 8, 6, NozzleDark, Outline);
+        Rect(px, w, h, x + 28, y + 5 + dy, 6, 4, WaterCore);
         if (aim > 0)
-            Rect(px, w, h, x + 8, y + 6 + dy, 5, 3, Nozzle);
+            RectO(px, w, h, x + 18, y + 12 + dy, 10, 6, Nozzle, Outline);
         else if (aim < 0)
-            Rect(px, w, h, x + 8, y - 2 + dy, 5, 3, Nozzle);
+            RectO(px, w, h, x + 18, y - 4 + dy, 10, 6, Nozzle, Outline);
     }
 
     static void DrawExtinguisher(Color[] px, int w, int h, int x, int y, int aim)
     {
-        int dy = aim * 2;
-        RectO(px, w, h, x, y + dy, 9, 18, ExtRed, Outline);
-        Rect(px, w, h, x + 1, y + 1 + dy, 3, 16, new Color(1f, 0.35f, 0.28f));
-        Rect(px, w, h, x + 6, y + 2 + dy, 2, 14, ExtDark);
-        RectO(px, w, h, x + 1, y + 7 + dy, 7, 5, ExtLabel, Outline);
-        Rect(px, w, h, x + 2, y + 9 + dy, 5, 2, Outline); // "A" bar
-        // Handle + hose
-        RectO(px, w, h, x + 2, y + 16 + dy, 5, 4, Nozzle, Outline);
-        RectO(px, w, h, x + 6, y + 14 + dy, 8, 3, NozzleDark, Outline);
-        Rect(px, w, h, x + 12, y + 13 + dy + aim, 4, 3, FogWhite);
+        int dy = aim * 4;
+        RectO(px, w, h, x, y + dy, 18, 36, ExtRed, Outline);
+        Rect(px, w, h, x + 2, y + 2 + dy, 6, 32, new Color(1f, 0.38f, 0.30f));
+        Rect(px, w, h, x + 12, y + 4 + dy, 4, 28, ExtDark);
+        RectO(px, w, h, x + 2, y + 14 + dy, 14, 10, ExtLabel, Outline);
+        Rect(px, w, h, x + 4, y + 17 + dy, 10, 4, Outline);
+        Rect(px, w, h, x + 6, y + 18 + dy, 6, 2, ExtMid); // A mark
+        // Valve / handle / horn
+        RectO(px, w, h, x + 4, y + 32 + dy, 10, 8, Nozzle, Outline);
+        RectO(px, w, h, x + 12, y + 28 + dy, 16, 6, NozzleDark, Outline);
+        Rect(px, w, h, x + 26, y + 26 + dy + aim * 2, 8, 6, FogWhite);
     }
 
     static Sprite BuildCollapse()
     {
-        int w = 72, h = 48;
+        int w = 160, h = 96;
         var px = new Color[w * h];
         Fill(px, w, h, new Color(0, 0, 0, 0));
 
-        // Hands on ground
-        RectO(px, w, h, 14, 2, 10, 6, Glove, Outline);
-        RectO(px, w, h, 42, 2, 10, 6, Glove, Outline);
-        // Knees / shins
-        RectO(px, w, h, 18, 4, 12, 10, OliveDark, Outline);
-        RectO(px, w, h, 38, 4, 12, 10, OliveDark, Outline);
-        HStripe(px, w, h, 19, 8, 10, StripeY, StripeG);
-        HStripe(px, w, h, 39, 8, 10, StripeY, StripeG);
-        // Hunched torso
-        RectO(px, w, h, 20, 12, 28, 14, Olive, Outline);
-        Rect(px, w, h, 21, 13, 10, 11, OliveHi);
-        HStripe(px, w, h, 21, 16, 26, StripeY, StripeG);
-        HStripe(px, w, h, 21, 21, 26, StripeY, StripeG);
-        // Tank on side/back
-        RectO(px, w, h, 12, 14, 10, 14, TankMid, Outline);
-        Rect(px, w, h, 13, 15, 4, 12, TankHi);
-        // Bowed head + helmet
-        RectO(px, w, h, 28, 22, 16, 12, HelmetMid, Outline);
-        Rect(px, w, h, 29, 24, 10, 8, Helmet);
-        RectO(px, w, h, 30, 20, 12, 6, Mask, Outline);
-        RectO(px, w, h, 32, 30, 6, 4, Crest, Outline);
+        RectO(px, w, h, 28, 4, 20, 12, Glove, Outline);
+        RectO(px, w, h, 100, 4, 20, 12, Glove, Outline);
+        RectO(px, w, h, 36, 8, 24, 20, OliveDark, Outline);
+        RectO(px, w, h, 88, 8, 24, 20, OliveDark, Outline);
+        DualStripe(px, w, h, 38, 16, 20);
+        DualStripe(px, w, h, 90, 16, 20);
+        RectO(px, w, h, 44, 24, 56, 28, Olive, Outline);
+        Rect(px, w, h, 46, 26, 20, 22, OliveHi);
+        DualStripe(px, w, h, 46, 32, 52);
+        DualStripe(px, w, h, 46, 42, 52);
+        RectO(px, w, h, 24, 28, 20, 28, TankMid, Outline);
+        Rect(px, w, h, 26, 30, 8, 24, TankHi);
+        RectO(px, w, h, 60, 44, 32, 24, HelmetMid, Outline);
+        Rect(px, w, h, 62, 48, 20, 16, Helmet);
+        RectO(px, w, h, 64, 40, 24, 12, Mask, Outline);
+        RectO(px, w, h, 70, 60, 12, 8, Crest, Outline);
 
-        return ToSprite(px, w, h, "PixelFF_Collapse", Ppu, new Vector2(0.5f, 0.06f));
+        return ToSprite(px, w, h, "PixelFF_Collapse", Ppu, new Vector2(0.5f, 0.05f));
     }
 
     static Sprite BuildStream()
     {
-        const int w = 80, h = 20;
+        const int w = 160, h = 36;
         var px = new Color[w * h];
         Fill(px, w, h, new Color(0, 0, 0, 0));
         int cy = h / 2;
         for (int x = 0; x < w; x++)
         {
             float t = x / (float)(w - 1);
-            int half = Mathf.Max(1, Mathf.RoundToInt(Mathf.Lerp(1.2f, 4.2f, Mathf.Pow(t, 0.65f))));
-            for (int y = cy - half - 1; y <= cy + half + 1; y++)
+            int half = Mathf.Max(1, Mathf.RoundToInt(Mathf.Lerp(2f, 8f, Mathf.Pow(t, 0.6f))));
+            for (int y = cy - half - 2; y <= cy + half + 2; y++)
             {
                 if (y < 0 || y >= h) continue;
                 float ny = Mathf.Abs(y - cy) / (float)Mathf.Max(1, half);
-                Color c = ny > 0.85f ? WaterEdge : (ny > 0.4f ? WaterMid : WaterCore);
-                c.a *= Mathf.Lerp(1f, 0.25f, t) * (1f - ny * 0.35f);
-                // Frothy tip
-                if (t > 0.75f && ny < 0.7f)
-                    c = Color.Lerp(c, WaterEdge, (t - 0.75f) * 3f);
-                // Droplet gaps
-                if (t > 0.5f && ((x + y * 3) % 7) == 0)
-                    c.a *= 0.35f;
+                Color c = ny > 0.9f ? WaterEdge : (ny > 0.45f ? WaterMid : WaterCore);
+                if (t > 0.7f && ny < 0.75f)
+                    c = Color.Lerp(c, WaterWhite, (t - 0.7f) * 2.2f);
+                c.a *= Mathf.Lerp(1f, 0.2f, t) * (1f - ny * 0.4f);
+                if (t > 0.45f && ((x + y * 3) % 9) == 0) c.a *= 0.3f;
+                // Core bright line
+                if (ny < 0.2f) c = Color.Lerp(c, WaterWhite, 0.35f);
                 px[y * w + x] = c;
             }
         }
@@ -318,23 +345,23 @@ public static class FirefighterPixelArt
 
     static Sprite BuildFog()
     {
-        const int w = 72, h = 48;
+        const int w = 144, h = 88;
         var px = new Color[w * h];
         Fill(px, w, h, new Color(0, 0, 0, 0));
         int cy = h / 2;
         for (int x = 0; x < w; x++)
         {
             float t = x / (float)(w - 1);
-            int half = Mathf.RoundToInt(Mathf.Lerp(2f, h * 0.48f, Mathf.Sqrt(t)));
+            int half = Mathf.RoundToInt(Mathf.Lerp(3f, h * 0.48f, Mathf.Sqrt(t)));
             for (int y = cy - half; y <= cy + half; y++)
             {
                 if (y < 0 || y >= h) continue;
                 float ny = Mathf.Abs(y - cy) / (float)Mathf.Max(1, half);
-                // Soft cone with billow noise
-                float billow = 0.5f + 0.5f * Mathf.Sin(x * 0.35f + y * 0.22f);
-                Color c = Color.Lerp(FogBlue, FogWhite, ny * 0.6f + billow * 0.3f);
-                c.a *= Mathf.Lerp(0.75f, 0.12f, t) * (1f - ny * 0.55f) * Mathf.Lerp(0.7f, 1f, billow);
-                if (((x * 3 + y * 5) % 6) == 0) c.a *= 0.4f;
+                float billow = 0.5f + 0.5f * Mathf.Sin(x * 0.22f + y * 0.16f);
+                float billow2 = 0.5f + 0.5f * Mathf.Sin(x * 0.11f - y * 0.19f + 1.7f);
+                Color c = Color.Lerp(FogBlue, FogWhite, ny * 0.5f + billow * 0.35f);
+                c.a *= Mathf.Lerp(0.8f, 0.1f, t) * (1f - ny * 0.5f) * Mathf.Lerp(0.55f, 1f, billow * billow2);
+                if (((x * 2 + y * 5) % 7) == 0) c.a *= 0.35f;
                 px[y * w + x] = c;
             }
         }
@@ -343,34 +370,49 @@ public static class FirefighterPixelArt
 
     static Sprite BuildPlume()
     {
-        const int w = 40, h = 24;
+        const int w = 72, h = 40;
         var px = new Color[w * h];
         Fill(px, w, h, new Color(0, 0, 0, 0));
-        Color powder = new Color(0.94f, 0.94f, 0.96f, 0.85f);
-        Color edge = new Color(0.8f, 0.82f, 0.88f, 0.35f);
+        Color powder = new Color(0.95f, 0.95f, 0.97f, 0.88f);
+        Color edge = new Color(0.78f, 0.80f, 0.86f, 0.35f);
         int cy = h / 2;
         for (int x = 0; x < w; x++)
         {
             float t = x / (float)(w - 1);
-            int half = Mathf.RoundToInt(Mathf.Lerp(1.5f, h * 0.42f, Mathf.Sqrt(t)));
+            int half = Mathf.RoundToInt(Mathf.Lerp(2f, h * 0.45f, Mathf.Sqrt(t)));
             for (int y = cy - half; y <= cy + half; y++)
             {
                 if (y < 0 || y >= h) continue;
                 float ny = Mathf.Abs(y - cy) / (float)Mathf.Max(1, half);
                 Color c = ny > 0.65f ? edge : powder;
-                c.a *= Mathf.Lerp(0.95f, 0.15f, t);
+                c.a *= Mathf.Lerp(0.95f, 0.12f, t);
+                if (((x + y) % 5) == 0) c.a *= 0.5f;
                 px[y * w + x] = c;
             }
         }
         return ToSprite(px, w, h, "PixelExtPlume", Ppu, new Vector2(0f, 0.5f));
     }
 
-    // --- Drawing helpers ---
-
-    static void HStripe(Color[] px, int w, int h, int x, int y, int len, Color a, Color b)
+    static void DualStripe(Color[] px, int w, int h, int x, int y, int len)
     {
-        Rect(px, w, h, x, y, len, 1, a);
-        Rect(px, w, h, x, y + 1, len, 1, b);
+        Rect(px, w, h, x, y, len, 2, StripeY);
+        Rect(px, w, h, x, y + 2, len, 1, StripeY2);
+        Rect(px, w, h, x, y + 3, len, 2, StripeG);
+        Rect(px, w, h, x, y + 5, len, 1, StripeG2);
+    }
+
+    static void ThickLine(Color[] px, int w, int h, int x0, int y0, int x1, int y1, int thickness, Color edge, Color core)
+    {
+        int steps = Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0), 1);
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = i / (float)steps;
+            int x = Mathf.RoundToInt(Mathf.Lerp(x0, x1, t));
+            int y = Mathf.RoundToInt(Mathf.Lerp(y0, y1, t));
+            Rect(px, w, h, x - thickness / 2, y - thickness / 2, thickness, thickness, edge);
+            if (thickness > 2)
+                Rect(px, w, h, x - thickness / 4, y - thickness / 4, Mathf.Max(1, thickness / 2), Mathf.Max(1, thickness / 2), core);
+        }
     }
 
     static void Fill(Color[] px, int w, int h, Color c)
@@ -391,7 +433,6 @@ public static class FirefighterPixelArt
         }
     }
 
-    /// <summary>Filled rect with 1px outline.</summary>
     static void RectO(Color[] px, int w, int h, int x, int y, int rw, int rh, Color fill, Color outline)
     {
         Rect(px, w, h, x, y, rw, rh, outline);

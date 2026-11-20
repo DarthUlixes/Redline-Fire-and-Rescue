@@ -10,7 +10,7 @@ public class FirefighterVisualController : MonoBehaviour
     [SerializeField] FirefighterController movement;
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] float walkFps = 9f;
-    [SerializeField] float visualScale = 1.05f;
+    [SerializeField] float visualScale = FirefighterPixelArt.RecommendedVisualScale;
 
     SpriteRenderer sr;
     float walkTimer;
