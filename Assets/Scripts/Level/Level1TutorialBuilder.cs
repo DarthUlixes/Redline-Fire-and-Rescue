@@ -226,7 +226,8 @@ public class Level1TutorialBuilder : MonoBehaviour
         rb.gravityScale = 3.2f;
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
-        float visScale = 1.15f;
+        // Match polished 64×72 @ 40ppu sprites (BodyColliderSize ≈ 0.78×1.78 at scale 1).
+        float visScale = 1.05f;
         var bodySize = FirefighterPixelArt.BodyColliderSize;
         var col = root.AddComponent<CapsuleCollider2D>();
         col.direction = CapsuleDirection2D.Vertical;
@@ -242,9 +243,9 @@ public class Level1TutorialBuilder : MonoBehaviour
         var movement = root.AddComponent<FirefighterController>();
         movement.SetVisual(visual.transform);
         movement.JumpEnabled = false;
-        // Feet at ground: pivot is near feet; capsule centered on torso.
-        float bodyH = bodySize.y * visScale * 0.95f;
-        float bodyW = bodySize.x * visScale * 0.9f;
+        // Inset slightly from silhouette; feet pivot → capsule center above transform.
+        float bodyH = bodySize.y * visScale * 0.92f;
+        float bodyW = bodySize.x * visScale * 0.88f;
         movement.ConfigureBodyCollider(bodyW, bodyH, bodyH * 0.5f);
 
         var equipment = root.AddComponent<EquipmentSystem>();
