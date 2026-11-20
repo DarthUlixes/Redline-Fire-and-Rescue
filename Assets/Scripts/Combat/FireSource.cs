@@ -232,6 +232,42 @@ public class FireSource : MonoBehaviour
         return HeatOutput * falloff;
     }
 
+    /// <summary>
+    /// Distance → ambient °C target for Level 1 (smooth bands, not teleports).
+    /// Spawn corridor ~20–30°C; mid hose → Entrando/Medio; near barrel → Alto;
+    /// on/inside flames → Peligro (&gt;260°C). Intensity scales the peak.
+    /// </summary>
+    public float AmbientCelsiusAt(Vector2 worldPos, float baselineCelsius = 24f)
+    {
+        if (IsExtinguished)
+            return baselineCelsius;
+
+        Vector2 core = (Vector2)transform.position + new Vector2(0f, 0.7f);
+        float dist = Vector2.Distance(worldPos, core);
+        float n = Mathf.Clamp01(NormalizedIntensity);
+
+        // Level1: spawn≈21u Seguro; ~8–12 Entrando; ~4–7 Medio; ~2.5–3.5 Alto; ≤2 Peligro (&gt;260).
+        float cFull = DistanceToCelsiusCurve(dist);
+        return Mathf.Lerp(baselineCelsius, cFull, Mathf.Lerp(0.35f, 1f, n));
+    }
+
+    static float DistanceToCelsiusCurve(float dist)
+    {
+        // Piecewise lerp (distance → °C). Peligro &gt;260 near flames; peak ~320–340 at core.
+        float[] d = { 0f, 1.0f, 2.0f, 3.2f, 5.0f, 8.0f, 12.0f, 18.0f, 22.0f };
+        float[] c = { 340f, 300f, 270f, 220f, 160f, 100f, 55f, 32f, 24f };
+        if (dist <= d[0]) return c[0];
+        for (int i = 1; i < d.Length; i++)
+        {
+            if (dist <= d[i])
+            {
+                float t = Mathf.InverseLerp(d[i - 1], d[i], dist);
+                return Mathf.Lerp(c[i - 1], c[i], t);
+            }
+        }
+        return c[c.Length - 1];
+    }
+
     bool IsCorrectAgent(ToolKind tool)
     {
         switch (fireClass)

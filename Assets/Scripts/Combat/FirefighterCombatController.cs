@@ -79,7 +79,7 @@ public class FirefighterCombatController : MonoBehaviour
         oxygen.OnLowOxygen += () => ShowFeedback(Fb("LOW O2 WARNING", "O2 BAJO"), 1.5f);
         heat.OnHeatMax += () => ShowFeedback(
             heat.IsCelsiusMode
-                ? Fb("HEAT FATAL", $"CALOR FATAL ({heat.FatalCelsius:0}°C) — DERROTA")
+                ? Fb("HEAT FATAL", $"PELIGRO ({heat.PeligroThreshold:0}°C+) — DERROTA")
                 : Fb("HEAT MAX — STUNNED", "CALOR MÁX — ATURDIDO"),
             2.5f);
 
@@ -112,8 +112,9 @@ public class FirefighterCombatController : MonoBehaviour
                 truck.EndSupply();
         }
 
-        // Scan fires for heat / smoke
+        // Scan fires for heat / smoke / distance ambient °C
         float heatGain = 0f;
+        float ambientTarget = heat.IsCelsiusMode ? heat.BaselineCelsius : 0f;
         bool inSmoke = false;
         var fires = FindObjectsOfType<FireSource>();
         for (int i = 0; i < fires.Length; i++)
@@ -121,32 +122,46 @@ public class FirefighterCombatController : MonoBehaviour
             heatGain += fires[i].HeatAt(pos);
             if (fires[i].IsInsideSmoke(pos))
                 inSmoke = true;
+            if (heat.IsCelsiusMode)
+                ambientTarget = Mathf.Max(ambientTarget, fires[i].AmbientCelsiusAt(pos, heat.BaselineCelsius));
         }
 
-        bool wantUse = equipment.IsUsing && !supplying && !heat.IsStunned && !oxygen.Failed;
+        bool wantUse = equipment.IsUsing && !supplying && !heat.IsStunned && !oxygen.Failed && !heat.Failed;
         IsSpraying = false;
 
-        float fogCool = 0f;
-        if (wantUse && equipment.ActiveTool == ToolKind.Hose && nozzle.IsFog)
+        // Niebla cools ambient °C strongly; chorro only a little.
+        float coolCelsius = 0f;
+        if (wantUse && equipment.ActiveTool == ToolKind.Hose)
         {
-            // Fog cooling only when aiming near fire
+            bool nearFire = false;
             for (int i = 0; i < fires.Length; i++)
             {
-                if (Vector2.Distance(pos, fires[i].transform.position) <= nozzle.Range + 0.5f && !fires[i].IsExtinguished)
+                if (!fires[i].IsExtinguished &&
+                    Vector2.Distance(pos, fires[i].transform.position) <= nozzle.Range + 0.75f)
                 {
-                    fogCool = nozzle.CoolingPerSecond;
+                    nearFire = true;
                     break;
                 }
             }
+
+            if (nearFire || heat.IsCelsiusMode)
+            {
+                if (nozzle.IsFog)
+                    coolCelsius = Mathf.Max(nozzle.CoolingPerSecond * 3.2f, 70f); // clear °C drop
+                else
+                    coolCelsius = 12f; // chorro: weak cooling
+            }
         }
 
-        // Celsius mode: FireSource HeatAt returns abstract units — scale into °C/s for Level 1.
-        float heatInput = heat.IsCelsiusMode ? heatGain * 0.55f : heatGain;
-        heat.Tick(dt, heatInput, fogCool);
+        if (heat.IsCelsiusMode)
+            heat.TickDistanceAmbient(dt, ambientTarget, coolCelsius);
+        else
+            heat.Tick(dt, heatGain, coolCelsius);
+
         if (!heat.IsStunned)
             heat.ClearFailAfterStun();
 
-        oxygen.Tick(dt, inSmoke || heatGain > 1f, wantUse);
+        oxygen.Tick(dt, inSmoke || heatGain > 1f || (heat.IsCelsiusMode && heat.CurrentZone >= HeatSystem.Zone.Medio), wantUse);
 
         bool defeated = oxygen.Failed || heat.Failed;
         if (movement != null)

@@ -18,7 +18,8 @@ public class NozzleSystem : MonoBehaviour
     [SerializeField] float fogRange = 3.2f;
     [SerializeField] float fogWaterMul = 0.75f;
     [SerializeField] float fogStrength = 28f;
-    [SerializeField] float fogCooling = 22f; // heat reduction while spraying near fire
+    // Base cooling units; Level 1 distance ambient multiplies this for °C drop (niebla >> chorro).
+    [SerializeField] float fogCooling = 28f;
 
     // Demo
     bool useDemoInput;

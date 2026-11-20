@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Combat HUD: O2, heat (°C on Level 1), water, tools, objective.
-/// Tutorial dialogue lives in TutorialDirector — keep this bar-only.
+/// Combat HUD: O2, ambient °C + zone, suit HP, water, tools.
+/// Tutorial dialogue stays in TutorialDirector.
 /// </summary>
 public class CombatHUD : MonoBehaviour
 {
@@ -33,15 +33,22 @@ public class CombatHUD : MonoBehaviour
         GUI.skin.label.fontSize = 16;
         GUI.skin.box.fontSize = 14;
 
-        GUILayout.BeginArea(new Rect(pad, pad, 300f, 120f));
+        GUILayout.BeginArea(new Rect(pad, pad, 320f, 150f));
         GUILayout.Box($"O2  {Bar(o2.Normalized)}  {Mathf.RoundToInt(o2.Oxygen)}%");
         if (o2.IsLow) GUILayout.Label(spanish ? "O2 BAJO" : "LOW O2");
 
         if (heat.IsCelsiusMode)
         {
             float t = heat.Celsius;
-            GUILayout.Box($"°C  {Bar(heat.Normalized)}  {t:0.0}°C  (máx {heat.FatalCelsius:0}°C)");
-            if (heat.Failed) GUILayout.Label(spanish ? "CALOR FATAL" : "HEAT FATAL");
+            string zone = spanish ? heat.ZoneLabelSpanish : heat.CurrentZone.ToString();
+            GUILayout.Box($"°C  {Bar(heat.Normalized)}  {t:0}°C  · {zone}");
+            GUILayout.Box(spanish
+                ? $"Traje  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%"
+                : $"Suit  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%");
+            if (heat.CurrentZone >= HeatSystem.Zone.Peligro)
+                GUILayout.Label(spanish ? $"PELIGRO >{heat.PeligroThreshold:0}°C — RETIRA" : "DANGER — RETREAT");
+            else if (heat.Failed)
+                GUILayout.Label(spanish ? "CALOR FATAL" : "HEAT FATAL");
         }
         else
         {
@@ -70,19 +77,19 @@ public class CombatHUD : MonoBehaviour
         GUILayout.BeginHorizontal();
         for (int i = 0; i < eq.Tools.Length; i++)
         {
-            var t = eq.Tools[i];
+            var tool = eq.Tools[i];
             string mark = i == eq.ActiveIndex ? ">" : " ";
-            string charge = t.infiniteWhileSupplied
+            string charge = tool.infiniteWhileSupplied
                 ? (truck != null ? $"{truck.Liters:0}L" : (spanish ? "mang." : "hose"))
-                : $"{t.charge:0}";
-            GUILayout.Box($"{mark}[{i + 1}] {t.displayName}\n{charge}", GUILayout.Width(95f), GUILayout.Height(54f));
+                : $"{tool.charge:0}";
+            GUILayout.Box($"{mark}[{i + 1}] {tool.displayName}\n{charge}", GUILayout.Width(95f), GUILayout.Height(54f));
         }
         GUILayout.EndHorizontal();
         if (eq.ActiveTool == ToolKind.Hose)
         {
             GUILayout.Label(spanish
-                ? $"Boquilla: {nozzle.ModeLabel}  · Espacio=chorro  · Espacio+W/S=apuntar"
-                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S aim");
+                ? $"Boquilla: {nozzle.ModeLabel}  · Espacio  · Espacio+W/S  · Niebla enfría °C"
+                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S  · Fog cools °C");
         }
         else if (spanish)
         {

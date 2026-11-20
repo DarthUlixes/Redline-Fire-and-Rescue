@@ -106,9 +106,9 @@ public class Level1TutorialBuilder : MonoBehaviour
         oxygen.ConfigureRates(0.175f, 2.25f, 1.25f, 28f);
         oxygen.ResetOxygen(100f);
 
-        // Heat as °C; fatal ~55°C = permanent lose (see HeatSystem comment).
+        // Distance ambient °C: corridor 20–30 with drift; Peligro >260°C (see HeatSystem).
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureCelsiusFatal(26f, 55f, coolPerSec: 3.5f, permanentLose: true);
+        heat.ConfigureDistanceAmbient(20f, 30f, center: 24f, risePerSec: 95f, fallPerSec: 60f, permanentLose: true);
 
         var cam = Camera.main;
         if (cam == null)
@@ -137,6 +137,11 @@ public class Level1TutorialBuilder : MonoBehaviour
         var combat = player.GetComponent<FirefighterCombatController>();
         combat.SetHoseAimEnabled(true);
         hud.Bind(combat, useSpanish: true);
+
+        var fxGo = new GameObject("HeatAmbientFx");
+        fxGo.transform.SetParent(transform, false);
+        var fx = fxGo.AddComponent<HeatAmbientFx>();
+        fx.Bind(combat);
 
         var directorGo = new GameObject("TutorialDirector");
         directorGo.transform.SetParent(transform, false);

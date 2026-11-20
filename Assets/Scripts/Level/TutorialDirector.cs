@@ -218,8 +218,8 @@ public class TutorialDirector : MonoBehaviour
                 {
                     dialogueTitle = "Apaga el fuego";
                     dialogueBody = choseHose
-                        ? "Camina al barril. Mantén Espacio. Si el °C llega al límite o el O2 se acaba, pierdes."
-                        : "Camina al barril con Ext A. Mantén Espacio hasta apagar.";
+                        ? "Camina al barril. El °C sube al acercarte (Peligro >260°C). Niebla enfría. Si el traje o el O2 fallan, pierdes."
+                        : "Camina al barril con Ext A. Vigila °C (>260 = Peligro) y O2.";
                 }
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = true;
                 break;
@@ -241,7 +241,9 @@ public class TutorialDirector : MonoBehaviour
                 if (combat?.Oxygen != null && combat.Oxygen.Failed)
                     reason = "O2 vacío — sin aire no puedes seguir.";
                 else if (combat?.Heat != null && combat.Heat.Failed)
-                    reason = $"Calor intolerable ({combat.Heat.FatalCelsius:0}°C) — exposición fatal.";
+                    reason = combat.Heat.SuitHp <= 0.01f
+                        ? $"Peligro (>{combat.Heat.PeligroThreshold:0}°C) — el traje no aguantó."
+                        : $"Peligro térmico (>{combat.Heat.PeligroThreshold:0}°C) — retira o usa niebla.";
                 dialogueBody = reason + "\nReinicia el nivel para intentarlo de nuevo.";
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 if (!endLogged)
