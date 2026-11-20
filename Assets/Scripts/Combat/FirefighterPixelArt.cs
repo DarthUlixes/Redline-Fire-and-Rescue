@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Procedural firefighter in Jorge’s yellow-suit style (chunky retro, thick outlines).
-/// Style ref only: firefighter-style-yellow.png — never loaded as gameplay atlas.
-/// Canvas 128×144; cel 2-tone + highlights. JPG sheet unused.
+/// TEMPORARY stand-in firefighter (procedural yellow-suit). Do not keep redesigning —
+/// Jorge will supply the real character sprite sheet later; then wire poses/hitboxes.
+/// Style PNG/JPG never loaded as gameplay atlas.
 /// </summary>
 public static class FirefighterPixelArt
 {

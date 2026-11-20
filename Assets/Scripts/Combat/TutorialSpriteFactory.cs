@@ -12,7 +12,6 @@ public static class TutorialSpriteFactory
     static Sprite s_HoseIcon;
     static Sprite s_ExtAIcon;
     static Sprite s_Hydrant;
-    static Sprite s_Truck;
     static Sprite s_FloorTile;
     static Sprite s_WallPanel;
     static Sprite s_Window;
@@ -28,7 +27,8 @@ public static class TutorialSpriteFactory
     public static Sprite HoseIcon => s_HoseIcon != null ? s_HoseIcon : (s_HoseIcon = BuildHoseIcon());
     public static Sprite ExtAIcon => s_ExtAIcon != null ? s_ExtAIcon : (s_ExtAIcon = BuildExtAIcon());
     public static Sprite Hydrant => s_Hydrant != null ? s_Hydrant : (s_Hydrant = BuildHydrant());
-    public static Sprite Truck => s_Truck != null ? s_Truck : (s_Truck = BuildTruck());
+    /// <summary>Delegates to <see cref="FireTruckPixelArt"/> (maroon/white style prop).</summary>
+    public static Sprite Truck => FireTruckPixelArt.Side;
     public static Sprite FloorTile => s_FloorTile != null ? s_FloorTile : (s_FloorTile = BuildFloorTile());
     public static Sprite WallPanel => s_WallPanel != null ? s_WallPanel : (s_WallPanel = BuildWallPanel());
     public static Sprite Window => s_Window != null ? s_Window : (s_Window = BuildWindow());
@@ -208,21 +208,6 @@ public static class TutorialSpriteFactory
         Rect(px, w, h, 8, 18, 4, 6, new Color(0.75f, 0.2f, 0.15f));
         Rect(px, w, h, 5, 0, 10, 3, new Color(0.35f, 0.35f, 0.38f));
         return ToSprite(px, w, h, "TutorialHydrant", 20f);
-    }
-
-    static Sprite BuildTruck()
-    {
-        const int w = 48, h = 28;
-        var px = new Color[w * h];
-        Fill(px, w, h, new Color(0, 0, 0, 0));
-        Color red = new Color(0.85f, 0.12f, 0.1f);
-        Rect(px, w, h, 4, 6, 36, 14, red);
-        Rect(px, w, h, 28, 12, 14, 10, new Color(0.75f, 0.1f, 0.08f));
-        Rect(px, w, h, 32, 14, 8, 6, new Color(0.45f, 0.7f, 0.9f, 0.85f));
-        Rect(px, w, h, 8, 2, 6, 6, new Color(0.12f, 0.12f, 0.14f));
-        Rect(px, w, h, 30, 2, 6, 6, new Color(0.12f, 0.12f, 0.14f));
-        Rect(px, w, h, 6, 18, 22, 2, new Color(0.9f, 0.75f, 0.2f));
-        return ToSprite(px, w, h, "TutorialTruck", 24f);
     }
 
     static Sprite BuildFloorTile()

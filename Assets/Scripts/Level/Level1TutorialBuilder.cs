@@ -46,16 +46,21 @@ public class Level1TutorialBuilder : MonoBehaviour
         BuildRoomBackground();
         BuildSolidGroundAndWalls();
 
-        // Truck + hydrant near spawn (left side of long runway)
-        var truckGo = CreateSprite("Truck", new Vector3(0.6f, 0.85f, 0f), new Vector3(3.6f, 2.1f, 1f),
-            TutorialSpriteFactory.Truck, Color.white);
-        truckGo.GetComponent<SpriteRenderer>().sortingOrder = 4;
+        // Maroon/white pixel fire truck near spawn (scenic + TruckWaterSystem). Wheels on floor.
+        var truckSize = FireTruckPixelArt.WorldSize;
+        var truckGo = CreateSprite("Truck", new Vector3(0.2f, GroundTopY, 0f), Vector3.one,
+            FireTruckPixelArt.Side, Color.white);
+        var truckSr = truckGo.GetComponent<SpriteRenderer>();
+        truckSr.sortingOrder = 4;
         var truckCol = truckGo.AddComponent<BoxCollider2D>();
         truckCol.isTrigger = true;
+        truckCol.size = new Vector2(truckSize.x * 0.92f, truckSize.y * 0.75f);
+        truckCol.offset = new Vector2(0f, truckSize.y * 0.42f);
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.0f, 0.7f, 0f), new Vector3(1.1f, 1.5f, 1f),
+        // Hydrant slightly forward of truck so supply still works near spawn.
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.15f, 0.7f, 0f), new Vector3(1.1f, 1.5f, 1f),
             TutorialSpriteFactory.Hydrant, Color.white);
         hydrantGo.GetComponent<SpriteRenderer>().sortingOrder = 5;
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
