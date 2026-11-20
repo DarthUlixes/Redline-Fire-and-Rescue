@@ -193,7 +193,8 @@ public class GreyboxFireCombatProofDriver : MonoBehaviour
     }
 
     /// <summary>
-    /// Full Game-view grab (includes OnGUI HUD). Camera.Render alone skips IMGUI.
+    /// Camera RT grab (same path as movement proof). Avoids UnityEngine.ScreenCaptureModule,
+    /// which is not referenced in this project's Assembly-CSharp compile and caused CS0103.
     /// </summary>
     static IEnumerator SaveShot(string fileName)
     {
@@ -201,27 +202,24 @@ public class GreyboxFireCombatProofDriver : MonoBehaviour
         yield return new WaitForEndOfFrame();
         try
         {
-            Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
-            if (tex == null)
-            {
-                // Fallback: camera RT only (no HUD)
-                var cam = Camera.main;
-                if (cam == null) throw new System.Exception("no main camera");
-                int w = 1280;
-                int h = 720;
-                var rt = new RenderTexture(w, h, 24);
-                var prev = cam.targetTexture;
-                var prevActive = RenderTexture.active;
-                cam.targetTexture = rt;
-                cam.Render();
-                RenderTexture.active = rt;
-                tex = new Texture2D(w, h, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-                tex.Apply();
-                cam.targetTexture = prev;
-                RenderTexture.active = prevActive;
-                Object.Destroy(rt);
-            }
+            var cam = Camera.main;
+            if (cam == null)
+                throw new System.Exception("no main camera");
+
+            int w = 1280;
+            int h = 720;
+            var rt = new RenderTexture(w, h, 24);
+            var prev = cam.targetTexture;
+            var prevActive = RenderTexture.active;
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            cam.targetTexture = prev;
+            RenderTexture.active = prevActive;
+            Object.Destroy(rt);
 
             byte[] bytes = tex.EncodeToPNG();
             if (bytes == null || bytes.Length == 0)
