@@ -24,7 +24,7 @@ public static class Level1TutorialSetup
         var cam = camGo.AddComponent<Camera>();
         cam.orthographic = true;
         cam.orthographicSize = 5.2f;
-        cam.backgroundColor = new Color(0.18f, 0.2f, 0.24f, 1f);
+        cam.backgroundColor = new Color(0.55f, 0.58f, 0.62f, 1f);
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(6f, 2.3f, -10f);
         camGo.AddComponent<AudioListener>();

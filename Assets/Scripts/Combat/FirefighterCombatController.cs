@@ -20,12 +20,15 @@ public class FirefighterCombatController : MonoBehaviour
     [SerializeField] float hoseBaseWaterPerSec = 28f;
     [SerializeField] float extinguisherConsumePerSec = 12f;
     [SerializeField] Transform sprayVisual;
+    [SerializeField] Transform heldToolVisual;
 
     SpriteRenderer sprayRenderer;
+    SpriteRenderer heldToolRenderer;
     string lastFeedback = "";
     float feedbackTimer;
     bool demoInteract;
     bool useDemoInteract;
+    ToolKind lastHeldTool = (ToolKind)(-1);
 
     public EquipmentSystem Equipment => equipment;
     public NozzleSystem Nozzle => nozzle;
@@ -67,12 +70,14 @@ public class FirefighterCombatController : MonoBehaviour
         heat.OnHeatMax += () => ShowFeedback("HEAT MAX — STUNNED", 2f);
 
         EnsureSprayVisual();
+        EnsureHeldToolVisual();
     }
 
     void Update()
     {
         float dt = Time.deltaTime;
         Vector2 pos = transform.position;
+        UpdateHeldToolVisual();
 
         // Hydrant supply
         bool interact = useDemoInteract
@@ -262,13 +267,61 @@ public class FirefighterCombatController : MonoBehaviour
 
         var go = new GameObject("SprayVisual");
         go.transform.SetParent(transform, false);
-        go.transform.localPosition = new Vector3(0.6f, 0.35f, 0f);
+        go.transform.localPosition = new Vector3(0.85f, 0.4f, 0f);
         sprayVisual = go.transform;
         sprayRenderer = go.AddComponent<SpriteRenderer>();
-        sprayRenderer.sprite = GreyboxSpriteUtil.White;
-        sprayRenderer.color = new Color(0.55f, 0.8f, 1f, 0.65f);
+        sprayRenderer.sprite = TutorialSpriteFactory.StraightStream;
+        sprayRenderer.color = Color.white;
         sprayRenderer.sortingOrder = 12;
         go.SetActive(false);
+    }
+
+    void EnsureHeldToolVisual()
+    {
+        if (heldToolVisual != null)
+        {
+            heldToolRenderer = heldToolVisual.GetComponent<SpriteRenderer>();
+            return;
+        }
+
+        var go = new GameObject("HeldTool");
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0.55f, 0.28f, 0f);
+        heldToolVisual = go.transform;
+        heldToolRenderer = go.AddComponent<SpriteRenderer>();
+        heldToolRenderer.sprite = TutorialSpriteFactory.HeldHose;
+        heldToolRenderer.color = Color.white;
+        heldToolRenderer.sortingOrder = 11;
+    }
+
+    void UpdateHeldToolVisual()
+    {
+        if (heldToolVisual == null || heldToolRenderer == null || equipment == null)
+            return;
+
+        float facing = movement != null ? movement.Facing : 1f;
+        var tool = equipment.ActiveTool;
+
+        if (tool != lastHeldTool)
+        {
+            lastHeldTool = tool;
+            if (tool == ToolKind.Hose)
+            {
+                heldToolRenderer.sprite = TutorialSpriteFactory.HeldHose;
+                heldToolVisual.localScale = new Vector3(1.15f, 1.15f, 1f);
+            }
+            else
+            {
+                // Ext A/B/C — show cylinder (storyboard Ext A look for tutorial)
+                heldToolRenderer.sprite = TutorialSpriteFactory.HeldExtA;
+                heldToolVisual.localScale = new Vector3(1.05f, 1.05f, 1f);
+            }
+        }
+
+        // Mirror with facing (sprites authored facing +X)
+        float sx = Mathf.Abs(heldToolVisual.localScale.x) * facing;
+        heldToolVisual.localScale = new Vector3(sx, heldToolVisual.localScale.y, 1f);
+        heldToolVisual.localPosition = new Vector3(facing * 0.55f, 0.28f, 0f);
     }
 
     void UpdateSprayVisual(bool on)
@@ -278,22 +331,39 @@ public class FirefighterCombatController : MonoBehaviour
         if (!on) return;
 
         float facing = movement != null ? movement.Facing : 1f;
-        float len = equipment.ActiveTool == ToolKind.Hose ? nozzle.Range * 0.55f : 1.2f;
-        float thick = equipment.ActiveTool == ToolKind.Hose && nozzle.IsFog ? 1.1f : 0.25f;
-        sprayVisual.localPosition = new Vector3(facing * (0.4f + len * 0.5f), 0.35f, 0f);
-        sprayVisual.localScale = new Vector3(len, thick, 1f);
-        if (sprayRenderer != null)
+        var tool = equipment.ActiveTool;
+
+        // Pivot-at-nozzle sprites: place at hand, scale along aim axis.
+        sprayVisual.localPosition = new Vector3(facing * 0.95f, 0.42f, 0f);
+        float sx = facing >= 0f ? 1f : -1f;
+
+        if (tool == ToolKind.Hose)
         {
-            if (equipment.ActiveTool == ToolKind.Hose)
-                sprayRenderer.color = nozzle.IsFog
-                    ? new Color(0.75f, 0.88f, 1f, 0.45f)
-                    : new Color(0.45f, 0.75f, 1f, 0.75f);
-            else if (equipment.ActiveTool == ToolKind.ExtA)
-                sprayRenderer.color = new Color(0.9f, 0.9f, 0.95f, 0.7f);
-            else if (equipment.ActiveTool == ToolKind.ExtB)
-                sprayRenderer.color = new Color(0.95f, 0.85f, 0.35f, 0.7f);
+            if (nozzle.IsFog)
+            {
+                sprayRenderer.sprite = TutorialSpriteFactory.FogCone;
+                // Shorter reach, wider cone silhouette
+                sprayVisual.localScale = new Vector3(sx * (nozzle.Range * 0.42f), 1.35f, 1f);
+                sprayRenderer.color = new Color(1f, 1f, 1f, 0.9f);
+            }
             else
-                sprayRenderer.color = new Color(0.85f, 0.95f, 1f, 0.55f);
+            {
+                sprayRenderer.sprite = TutorialSpriteFactory.StraightStream;
+                sprayVisual.localScale = new Vector3(sx * (nozzle.Range * 0.5f), 0.85f, 1f);
+                sprayRenderer.color = new Color(1f, 1f, 1f, 0.95f);
+            }
+        }
+        else
+        {
+            // Extinguisher short plume
+            sprayRenderer.sprite = TutorialSpriteFactory.ExtPlume;
+            sprayVisual.localScale = new Vector3(sx * 1.35f, 1.1f, 1f);
+            if (tool == ToolKind.ExtA)
+                sprayRenderer.color = new Color(0.95f, 0.95f, 1f, 0.9f);
+            else if (tool == ToolKind.ExtB)
+                sprayRenderer.color = new Color(1f, 0.92f, 0.55f, 0.9f);
+            else
+                sprayRenderer.color = new Color(0.9f, 0.95f, 1f, 0.85f);
         }
     }
 }

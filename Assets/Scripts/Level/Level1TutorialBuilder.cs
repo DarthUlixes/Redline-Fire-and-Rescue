@@ -59,15 +59,37 @@ public class Level1TutorialBuilder : MonoBehaviour
         var hydrant = hydrantGo.AddComponent<HydrantInteractable>();
         hydrant.BindTruck(water);
 
-        // Single Class A fire only
-        var fireGo = CreateSprite("Fire_ClassA", new Vector3(11.5f, 1.15f, 0f), new Vector3(2.2f, 2.6f, 1f),
+        // Single Class A fire: trash/drum object + flame (storyboard burnable)
+        var fireGo = new GameObject("Fire_ClassA");
+        fireGo.transform.SetParent(transform, false);
+        fireGo.transform.position = new Vector3(11.5f, 1.05f, 0f);
+
+        var barrel = CreateSprite("Barrel", Vector3.zero, new Vector3(1.55f, 1.7f, 1f),
+            TutorialSpriteFactory.FireBarrel, Color.white);
+        barrel.transform.SetParent(fireGo.transform, false);
+        barrel.transform.localPosition = new Vector3(0f, 0f, 0f);
+        barrel.GetComponent<SpriteRenderer>().sortingOrder = 7;
+
+        var flame = CreateSprite("Flame", Vector3.zero, new Vector3(1.5f, 1.85f, 1f),
             TutorialSpriteFactory.Fire, Color.white);
-        fireGo.GetComponent<SpriteRenderer>().sortingOrder = 8;
+        flame.transform.SetParent(fireGo.transform, false);
+        flame.transform.localPosition = new Vector3(0.05f, 1.15f, 0f);
+        var flameSr = flame.GetComponent<SpriteRenderer>();
+        flameSr.sortingOrder = 9;
+        flameSr.color = new Color(1f, 0.55f, 0.15f);
+
         var fCol = fireGo.AddComponent<BoxCollider2D>();
         fCol.isTrigger = true;
-        fCol.size = Vector2.one;
+        fCol.size = new Vector2(1.4f, 2.4f);
+        fCol.offset = new Vector2(0f, 0.7f);
+
         var fire = fireGo.AddComponent<FireSource>();
-        fire.Configure(FireClass.A, 70f, "CLASE A\nsólidos → manguera / Ext A", new Color(1f, 0.45f, 0.1f));
+        // RequireComponent adds a root SpriteRenderer — hide it; flame is bound separately.
+        var rootSr = fireGo.GetComponent<SpriteRenderer>();
+        if (rootSr != null)
+            rootSr.enabled = false;
+        fire.BindFlameVisual(flame.transform, flameSr);
+        fire.Configure(FireClass.A, 70f, "CLASE A\nsólidos → manguera / Ext A", new Color(1f, 0.55f, 0.15f));
         fire.SetIntensity(70f);
         fire.ConfigureHazard(2.8f, 2.2f, 14f); // soft heat/smoke for tutorial
 
@@ -101,7 +123,8 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         cam.orthographic = true;
         cam.orthographicSize = 5.2f;
-        cam.backgroundColor = new Color(0.18f, 0.2f, 0.24f, 1f);
+        // Light interior/exterior wash (storyboard notebook vibe, not full menu rebuild)
+        cam.backgroundColor = new Color(0.55f, 0.58f, 0.62f, 1f);
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(player.transform.position.x, 2.3f, -10f);
 
@@ -135,7 +158,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         {
             float x = -1f + i * 1.6f;
             var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), new Vector3(1.6f, 6.5f, 1f),
-                TutorialSpriteFactory.WallPanel, new Color(0.85f, 0.82f, 0.76f));
+                TutorialSpriteFactory.WallPanel, new Color(0.92f, 0.88f, 0.8f));
             var sr = panel.GetComponent<SpriteRenderer>();
             sr.sortingOrder = -5;
             sr.drawMode = SpriteDrawMode.Tiled;
@@ -180,7 +203,7 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         var visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        visual.transform.localScale = new Vector3(1.35f, 1.55f, 1f);
+        visual.transform.localScale = new Vector3(1.45f, 1.55f, 1f);
         var sr = visual.AddComponent<SpriteRenderer>();
         sr.sprite = TutorialSpriteFactory.Firefighter;
         sr.color = Color.white;
@@ -188,8 +211,8 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         var movement = root.AddComponent<FirefighterController>();
         movement.SetVisual(visual.transform);
-        // Firefighter sprite has its own proportions (not the greybox 0.7×1.6 quad).
-        visual.transform.localScale = new Vector3(1.35f, 1.55f, 1f);
+        // Side-view turnout silhouette (storyboard combat pose); not greybox quad.
+        visual.transform.localScale = new Vector3(1.45f, 1.55f, 1f);
 
         var equipment = root.AddComponent<EquipmentSystem>();
         equipment.AllowUse = false; // TutorialDirector unlocks on Attack step

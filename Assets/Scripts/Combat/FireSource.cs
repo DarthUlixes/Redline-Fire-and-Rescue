@@ -16,10 +16,12 @@ public class FireSource : MonoBehaviour
 
     SpriteRenderer spriteRenderer;
     Transform flameVisual;
+    SpriteRenderer flameRenderer;
     TextMesh label;
     float flashTimer;
     Color baseColor;
     Vector3 baseScale;
+    Vector3 flameBaseScale = Vector3.one;
 
     public FireClass Class => fireClass;
     public float Intensity => intensity;
@@ -37,9 +39,24 @@ public class FireSource : MonoBehaviour
         intensity = max;
         labelText = labelOverride;
         baseColor = color;
-        if (spriteRenderer != null)
+        if (flameRenderer != null)
+            flameRenderer.color = color;
+        else if (spriteRenderer != null)
             spriteRenderer.color = color;
         RefreshLabel();
+    }
+
+    /// <summary>
+    /// Bind a flame child so intensity pulse scales the flame only (barrel/object stays put).
+    /// </summary>
+    public void BindFlameVisual(Transform flame, SpriteRenderer flameSr)
+    {
+        flameVisual = flame;
+        flameRenderer = flameSr;
+        if (flame != null)
+            flameBaseScale = flame.localScale;
+        if (flameSr != null)
+            baseColor = flameSr.color;
     }
 
     /// <summary>Tune hazard radii / heat output (soft for tutorials).</summary>
@@ -58,10 +75,16 @@ public class FireSource : MonoBehaviour
     void Awake()
     {
         spriteRenderer = GetComponent<SpriteRenderer>();
-        baseColor = spriteRenderer.color;
+        if (flameRenderer == null)
+            flameRenderer = spriteRenderer;
+        if (flameRenderer != null)
+            baseColor = flameRenderer.color;
         baseScale = transform.localScale;
 
-        flameVisual = transform;
+        if (flameVisual == null)
+            flameVisual = transform;
+        if (flameVisual == transform)
+            flameBaseScale = baseScale;
         EnsureLabel();
     }
 
@@ -70,7 +93,21 @@ public class FireSource : MonoBehaviour
         float n = maxIntensity <= 0f ? 0f : intensity / maxIntensity; // may exceed 1 when overburning
         float nVis = Mathf.Clamp(n, 0f, 1.35f);
         float pulse = 1f + Mathf.Sin(Time.time * (4f + nVis * 6f)) * 0.06f * Mathf.Clamp01(nVis);
-        transform.localScale = baseScale * Mathf.Lerp(0.15f, 1f, Mathf.Clamp01(nVis)) * pulse * Mathf.Max(1f, nVis);
+        float scaleMul = Mathf.Lerp(0.15f, 1f, Mathf.Clamp01(nVis)) * pulse * Mathf.Max(1f, nVis);
+
+        if (flameVisual != null && flameVisual != transform)
+        {
+            // Barrel/root stays; only flame breathes with intensity.
+            flameVisual.localScale = flameBaseScale * scaleMul;
+            if (IsExtinguished)
+                flameVisual.gameObject.SetActive(false);
+            else if (!flameVisual.gameObject.activeSelf)
+                flameVisual.gameObject.SetActive(true);
+        }
+        else
+        {
+            transform.localScale = baseScale * scaleMul;
+        }
 
         Color c = baseColor;
         if (flashTimer > 0f)
@@ -82,7 +119,10 @@ public class FireSource : MonoBehaviour
         if (IsExtinguished)
             c = new Color(0.25f, 0.25f, 0.28f, 0.85f);
 
-        spriteRenderer.color = c;
+        if (flameRenderer != null)
+            flameRenderer.color = c;
+        else if (spriteRenderer != null)
+            spriteRenderer.color = c;
 
         if (label != null)
             label.color = IsExtinguished ? new Color(0.6f, 0.9f, 0.6f) : Color.white;
@@ -175,7 +215,8 @@ public class FireSource : MonoBehaviour
         if (label != null) return;
         var go = new GameObject("Label");
         go.transform.SetParent(transform, false);
-        go.transform.localPosition = new Vector3(0f, 0.75f, 0f);
+        // Above barrel+flame stack (or simple flame root in greybox).
+        go.transform.localPosition = new Vector3(0f, 2.05f, 0f);
         go.transform.localScale = new Vector3(
             1f / Mathf.Max(0.01f, transform.localScale.x),
             1f / Mathf.Max(0.01f, transform.localScale.y),
