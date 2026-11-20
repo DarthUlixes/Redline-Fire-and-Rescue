@@ -447,8 +447,8 @@ public class FirefighterCombatController : MonoBehaviour
         float facing = movement != null ? movement.Facing : 1f;
         var tool = equipment.ActiveTool;
 
-        // Nozzle attach point on larger body silhouette.
-        sprayVisual.localPosition = new Vector3(facing * 1.35f, 1.05f + aimPitch * 0.55f, 0f);
+        // Nozzle attach on yellow-suit silhouette (arm + mitt forward of torso).
+        sprayVisual.localPosition = new Vector3(facing * 1.45f, 1.10f + aimPitch * 0.55f, 0f);
         float sx = facing >= 0f ? 1f : -1f;
         float angleDeg = tool == ToolKind.Hose ? Mathf.Atan2(aimPitch, 1f) * Mathf.Rad2Deg : 0f;
         sprayVisual.localRotation = Quaternion.Euler(0f, 0f, facing >= 0f ? angleDeg : -angleDeg);

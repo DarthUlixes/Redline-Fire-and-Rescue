@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Drives firefighter SpriteRenderer from procedural <see cref="FirefighterPixelArt"/> poses.
-/// Never loads the concept JPG sheet.
+/// Drives firefighter SpriteRenderer from procedural <see cref="FirefighterPixelArt"/> poses
+/// (yellow-suit chunky style). Never loads concept PNG/JPG as gameplay atlas.
 /// </summary>
 [RequireComponent(typeof(SpriteRenderer))]
 public class FirefighterVisualController : MonoBehaviour

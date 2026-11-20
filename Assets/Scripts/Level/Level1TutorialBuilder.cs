@@ -226,7 +226,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         rb.gravityScale = 3.2f;
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
-        // Large dense sprites 128×144 @ 46ppu; BodyColliderSize ≈ 1.15×2.85 at scale 1.
+        // Yellow-suit chunky sprites 128×144 @ 46ppu; BodyColliderSize ≈ 1.28×2.90 (SCBA bulk).
         float visScale = FirefighterPixelArt.RecommendedVisualScale;
         var bodySize = FirefighterPixelArt.BodyColliderSize;
         var col = root.AddComponent<CapsuleCollider2D>();
