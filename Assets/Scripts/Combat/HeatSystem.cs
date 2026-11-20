@@ -184,8 +184,8 @@ public class HeatSystem : MonoBehaviour
         ambientNoiseTimer -= dt;
         if (ambientNoiseTimer <= 0f)
         {
-            ambientNoiseTimer = Random.Range(1.2f, 2.8f);
-            ambientNoise = Random.Range(-2.5f, 2.5f);
+            ambientNoiseTimer = UnityEngine.Random.Range(1.2f, 2.8f);
+            ambientNoise = UnityEngine.Random.Range(-2.5f, 2.5f);
         }
 
         float ambientWobble = ambientCenter + ambientNoise;
