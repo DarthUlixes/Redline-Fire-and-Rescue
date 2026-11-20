@@ -92,32 +92,23 @@ public class Level1TutorialBuilder : MonoBehaviour
         if (rootSr != null)
             rootSr.enabled = false;
         fire.BindFlameVisual(flame.transform, flameSr);
-        fire.Configure(FireClass.A, 100f, "CLASE A\nsólidos → manguera / Ext A\nchorro o niebla",
-            new Color(1f, 0.55f, 0.15f));
+        fire.Configure(FireClass.A, 100f, "CLASE A", new Color(1f, 0.55f, 0.15f));
         fire.SetIntensity(100f);
-        // Noticeable heat/smoke near the barrel (HUD O2/CALOR move); fog still recoverable.
         fire.ConfigureHazard(4.2f, 3.4f, 28f);
-        fire.ConfigureRegen(12f, 0.85f); // stop spraying → fire grows back
+        fire.ConfigureRegen(12f, 0.85f);
 
-        // Hints near spawn
-        CreateSprite("Hint_Hose", new Vector3(PlayerSpawn.x - 0.4f, 3.4f, 0f), new Vector3(1.1f, 1.1f, 1f),
-            TutorialSpriteFactory.HoseIcon, Color.white).GetComponent<SpriteRenderer>().sortingOrder = 15;
-        CreateSprite("Hint_ExtA", new Vector3(PlayerSpawn.x + 0.9f, 3.4f, 0f), new Vector3(1.1f, 1.1f, 1f),
-            TutorialSpriteFactory.ExtAIcon, Color.white).GetComponent<SpriteRenderer>().sortingOrder = 15;
-        CreateWorldLabel(transform, "[1] Manguera  [2] Ext A  · Espacio · W/S apunta",
-            new Vector3(PlayerSpawn.x + 0.3f, 4.15f, 0f), new Color(1f, 0.92f, 0.7f));
-        CreateWorldLabel(transform, "→ fuego Clase A más adelante →",
-            new Vector3(12f, 2.6f, 0f), new Color(1f, 0.7f, 0.35f), 0.12f, 42);
+        // Tutorial copy lives in TutorialDirector dialogue boxes — no floating world clutter.
 
         var player = CreateFirefighter(PlayerSpawn, water, hydrant);
 
-        // Heat/O2 visibly react near fire; fog + retreat still teachable.
+        // O2: ~50% slower than prior Level1 baseline (0.35 / 4.5 / 1.25 → half drains).
         var oxygen = player.GetComponent<OxygenSystem>();
-        oxygen.ConfigureRates(0.35f, 4.5f, 1.25f, 28f);
+        oxygen.ConfigureRates(0.175f, 2.25f, 1.25f, 28f);
         oxygen.ResetOxygen(100f);
+
+        // Heat as °C; fatal ~55°C = permanent lose (see HeatSystem comment).
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureRates(5.5f, 1.2f);
-        heat.ResetHeat();
+        heat.ConfigureCelsiusFatal(26f, 55f, coolPerSec: 3.5f, permanentLose: true);
 
         var cam = Camera.main;
         if (cam == null)
@@ -151,16 +142,6 @@ public class Level1TutorialBuilder : MonoBehaviour
         directorGo.transform.SetParent(transform, false);
         var director = directorGo.AddComponent<TutorialDirector>();
         director.Bind(combat, fire);
-
-        CreateWorldLabel(transform, "NIVEL 1 TUTORIAL", new Vector3(14f, 5.35f, 0f),
-            new Color(1f, 0.95f, 0.55f), 0.28f, 72);
-        CreateWorldLabel(transform, "Clase A · mapa largo · regeneración", new Vector3(14f, 4.55f, 0f),
-            new Color(0.95f, 0.9f, 0.75f));
-
-        // Huge screen-space banner so Play is unmistakable vs greybox combat.
-        var bannerGo = new GameObject("Nivel1Banner");
-        bannerGo.transform.SetParent(transform, false);
-        bannerGo.AddComponent<Level1TutorialBanner>();
     }
 
     void BuildSolidGroundAndWalls()
@@ -245,21 +226,20 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         var visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        visual.transform.localScale = new Vector3(1.45f, 1.55f, 1f);
+        visual.transform.localScale = new Vector3(1.7f, 1.7f, 1f);
         var sr = visual.AddComponent<SpriteRenderer>();
-        sr.sprite = TutorialSpriteFactory.Firefighter;
+        sr.sprite = FirefighterSpriteSheet.Ready
+            ? (FirefighterSpriteSheet.WalkFrame(0) ?? TutorialSpriteFactory.Firefighter)
+            : TutorialSpriteFactory.Firefighter;
         sr.color = Color.white;
         sr.sortingOrder = 10;
 
         var movement = root.AddComponent<FirefighterController>();
         movement.SetVisual(visual.transform);
-        // Space is spray on Level 1 — do not also jump.
         movement.JumpEnabled = false;
-        // Side-view turnout silhouette (storyboard combat pose); not greybox quad.
-        visual.transform.localScale = new Vector3(1.45f, 1.55f, 1f);
 
         var equipment = root.AddComponent<EquipmentSystem>();
-        equipment.AllowUse = false; // TutorialDirector unlocks on Attack step
+        equipment.AllowUse = false;
         equipment.SetUseSpaceToFire(true);
         equipment.ApplySpanishDisplayNames();
         var nozzle = root.AddComponent<NozzleSystem>();
@@ -269,6 +249,10 @@ public class Level1TutorialBuilder : MonoBehaviour
         var combat = root.AddComponent<FirefighterCombatController>();
         combat.Bind(water, hydrant);
         combat.SetSpanishFeedback(true);
+        combat.SetHoseAimEnabled(true);
+
+        var visCtrl = visual.AddComponent<FirefighterVisualController>();
+        visCtrl.Bind(movement, combat);
 
         var fall = root.AddComponent<FallRespawn2D>();
         fall.Configure(position, voidY: -6f);
@@ -305,24 +289,3 @@ public class Level1TutorialBuilder : MonoBehaviour
     }
 }
 
-/// <summary>Huge on-screen banner so Jorge can tell Level 1 apart from greybox combat.</summary>
-public class Level1TutorialBanner : MonoBehaviour
-{
-    void OnGUI()
-    {
-        float w = Mathf.Min(920f, Screen.width - 24f);
-        float h = 72f;
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 8f, w, h);
-        var style = new GUIStyle(GUI.skin.box)
-        {
-            fontSize = 42,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter,
-            normal = { textColor = new Color(1f, 0.95f, 0.35f) }
-        };
-        Color prev = GUI.color;
-        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.88f);
-        GUI.Box(rect, "NIVEL 1 TUTORIAL", style);
-        GUI.color = prev;
-    }
-}

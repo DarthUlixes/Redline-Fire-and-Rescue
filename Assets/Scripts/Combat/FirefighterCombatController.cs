@@ -75,9 +75,13 @@ public class FirefighterCombatController : MonoBehaviour
         if (oxygen == null) oxygen = GetComponent<OxygenSystem>();
         if (heat == null) heat = GetComponent<HeatSystem>();
 
-        oxygen.OnOxygenEmpty += () => ShowFeedback(Fb("O2 EMPTY — RETREAT", "O2 VACÍO — RETIRADA"), 2.5f);
+        oxygen.OnOxygenEmpty += () => ShowFeedback(Fb("O2 EMPTY — RETREAT", "O2 VACÍO — DERROTA"), 2.5f);
         oxygen.OnLowOxygen += () => ShowFeedback(Fb("LOW O2 WARNING", "O2 BAJO"), 1.5f);
-        heat.OnHeatMax += () => ShowFeedback(Fb("HEAT MAX — STUNNED", "CALOR MÁX — ATURDIDO"), 2f);
+        heat.OnHeatMax += () => ShowFeedback(
+            heat.IsCelsiusMode
+                ? Fb("HEAT FATAL", $"CALOR FATAL ({heat.FatalCelsius:0}°C) — DERROTA")
+                : Fb("HEAT MAX — STUNNED", "CALOR MÁX — ATURDIDO"),
+            2.5f);
 
         EnsureSprayVisual();
         EnsureHeldToolVisual();
@@ -136,19 +140,22 @@ public class FirefighterCombatController : MonoBehaviour
             }
         }
 
-        heat.Tick(dt, heatGain, fogCool);
+        // Celsius mode: FireSource HeatAt returns abstract units — scale into °C/s for Level 1.
+        float heatInput = heat.IsCelsiusMode ? heatGain * 0.55f : heatGain;
+        heat.Tick(dt, heatInput, fogCool);
         if (!heat.IsStunned)
             heat.ClearFailAfterStun();
 
         oxygen.Tick(dt, inSmoke || heatGain > 1f, wantUse);
 
+        bool defeated = oxygen.Failed || heat.Failed;
         if (movement != null)
-            movement.MovementLocked = heat.IsStunned || oxygen.Failed;
+            movement.MovementLocked = defeated || heat.IsStunned;
 
-        if (wantUse)
+        if (wantUse && !defeated)
             TrySpray(fires, dt);
 
-        UpdateSprayVisual(wantUse && IsSpraying);
+        UpdateSprayVisual(wantUse && IsSpraying && !defeated);
 
         if (feedbackTimer > 0f)
             feedbackTimer -= dt;
@@ -156,24 +163,26 @@ public class FirefighterCombatController : MonoBehaviour
 
     void UpdateHoseAim(float dt)
     {
-        if (!hoseAimEnabled)
+        // Space alone = forward. Aim up/down ONLY while holding Space + W/S (or ↑/↓).
+        // Gate on Space key (not AllowUse) so tutorial Aim step can practice without spraying.
+        bool holdingSpray = hoseAimEnabled
+            ? Input.GetKey(KeyCode.Space)
+            : (equipment != null && equipment.IsUsing);
+        if (!hoseAimEnabled || !holdingSpray)
         {
             aimPitch = 0f;
             return;
         }
 
-        if (equipment == null || equipment.ActiveTool != ToolKind.Hose)
-            return;
-
-        float v = Input.GetAxisRaw("Vertical");
-        if (Mathf.Abs(v) < 0.01f)
-        {
-            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) v = 1f;
-            else if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) v = -1f;
-        }
+        float v = 0f;
+        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) v = 1f;
+        else if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) v = -1f;
+        // Do not use raw Vertical alone — avoids changing aim while walking without Space.
 
         if (Mathf.Abs(v) > 0.01f)
-            aimPitch = Mathf.Clamp(aimPitch + v * 1.8f * dt, -0.85f, 0.85f);
+            aimPitch = Mathf.Clamp(aimPitch + v * 2.4f * dt, -0.85f, 0.85f);
+        else
+            aimPitch = Mathf.MoveTowards(aimPitch, 0f, 2.8f * dt); // release W/S → return forward while still spraying
     }
 
     public Vector2 GetAimDirection()
@@ -262,7 +271,7 @@ public class FirefighterCombatController : MonoBehaviour
         {
             LastAgentResult = AgentResult.OutOfRange;
             if (tool == ToolKind.Hose && Time.frameCount % 45 == 0)
-                ShowFeedback(Fb("AIM AT THE FIRE (W/S)", "APUNTA AL FUEGO (W/S · ↑↓)"), 0.7f);
+                ShowFeedback(Fb("AIM: Space+W/S", "APUNTA: Espacio + W/S"), 0.7f);
             return;
         }
 
@@ -363,6 +372,14 @@ public class FirefighterCombatController : MonoBehaviour
         if (heldToolVisual == null || heldToolRenderer == null || equipment == null)
             return;
 
+        // Sheet poses already include hose/extinguisher — hide overlay when sheet is ready.
+        if (FirefighterSpriteSheet.Ready)
+        {
+            heldToolVisual.gameObject.SetActive(false);
+            return;
+        }
+
+        heldToolVisual.gameObject.SetActive(true);
         float facing = movement != null ? movement.Facing : 1f;
         var tool = equipment.ActiveTool;
 
@@ -376,13 +393,11 @@ public class FirefighterCombatController : MonoBehaviour
             }
             else
             {
-                // Ext A/B/C — show cylinder (storyboard Ext A look for tutorial)
                 heldToolRenderer.sprite = TutorialSpriteFactory.HeldExtA;
                 heldToolVisual.localScale = new Vector3(1.05f, 1.05f, 1f);
             }
         }
 
-        // Mirror with facing (sprites authored facing +X)
         float sx = Mathf.Abs(heldToolVisual.localScale.x) * facing;
         heldToolVisual.localScale = new Vector3(sx, heldToolVisual.localScale.y, 1f);
         heldToolVisual.localPosition = new Vector3(facing * 0.55f, 0.28f, 0f);
@@ -401,40 +416,38 @@ public class FirefighterCombatController : MonoBehaviour
         float facing = movement != null ? movement.Facing : 1f;
         var tool = equipment.ActiveTool;
 
-        // Pivot-at-nozzle sprites: place at hand, rotate with aim pitch.
-        sprayVisual.localPosition = new Vector3(facing * 0.95f, 0.42f, 0f);
+        sprayVisual.localPosition = new Vector3(facing * 0.95f, 0.42f + aimPitch * 0.35f, 0f);
         float sx = facing >= 0f ? 1f : -1f;
-        float angleDeg = 0f;
-        if (tool == ToolKind.Hose)
-            angleDeg = Mathf.Atan2(aimPitch, 1f) * Mathf.Rad2Deg;
-        // Flip rotation when facing left so pitch still maps up/down visually.
+        float angleDeg = tool == ToolKind.Hose ? Mathf.Atan2(aimPitch, 1f) * Mathf.Rad2Deg : 0f;
         sprayVisual.localRotation = Quaternion.Euler(0f, 0f, facing >= 0f ? angleDeg : -angleDeg);
 
+        bool sheetFx = FirefighterSpriteSheet.Ready;
         if (tool == ToolKind.Hose)
         {
             if (nozzle.IsFog)
             {
-                sprayRenderer.sprite = TutorialSpriteFactory.FogCone;
+                sprayRenderer.sprite = sheetFx
+                    ? (FirefighterSpriteSheet.WaterFog ?? TutorialSpriteFactory.FogCone)
+                    : TutorialSpriteFactory.FogCone;
                 sprayVisual.localScale = new Vector3(sx * (nozzle.Range * 0.42f), 1.35f, 1f);
-                sprayRenderer.color = new Color(1f, 1f, 1f, 0.9f);
+                sprayRenderer.color = Color.white;
             }
             else
             {
-                sprayRenderer.sprite = TutorialSpriteFactory.StraightStream;
+                sprayRenderer.sprite = sheetFx
+                    ? (FirefighterSpriteSheet.WaterStream ?? TutorialSpriteFactory.StraightStream)
+                    : TutorialSpriteFactory.StraightStream;
                 sprayVisual.localScale = new Vector3(sx * (nozzle.Range * 0.5f), 0.85f, 1f);
-                sprayRenderer.color = new Color(1f, 1f, 1f, 0.95f);
+                sprayRenderer.color = Color.white;
             }
         }
         else
         {
-            sprayRenderer.sprite = TutorialSpriteFactory.ExtPlume;
+            sprayRenderer.sprite = sheetFx
+                ? (FirefighterSpriteSheet.WaterFog ?? TutorialSpriteFactory.ExtPlume)
+                : TutorialSpriteFactory.ExtPlume;
             sprayVisual.localScale = new Vector3(sx * 1.35f, 1.1f, 1f);
-            if (tool == ToolKind.ExtA)
-                sprayRenderer.color = new Color(0.95f, 0.95f, 1f, 0.9f);
-            else if (tool == ToolKind.ExtB)
-                sprayRenderer.color = new Color(1f, 0.92f, 0.55f, 0.9f);
-            else
-                sprayRenderer.color = new Color(0.9f, 0.95f, 1f, 0.85f);
+            sprayRenderer.color = Color.white;
         }
     }
 }

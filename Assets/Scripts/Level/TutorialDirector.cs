@@ -1,9 +1,8 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 1 guided tutorial state machine.
-/// Steps gate advance until the required action happens; spray blocked until Attack.
-/// Each phase has a short dwell so Jorge can read Spanish prompts before advancing.
+/// Level 1 tutorial: Spanish dialogue boxes (not world clutter) + win/lose restart.
 /// </summary>
 public class TutorialDirector : MonoBehaviour
 {
@@ -13,27 +12,26 @@ public class TutorialDirector : MonoBehaviour
         ConfigureNozzle = 1,
         AimHose = 2,
         AttackFire = 3,
-        Success = 4
+        Success = 4,
+        Defeat = 5
     }
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource targetFire;
-    [SerializeField] float promptPulseHz = 1.1f;
-    [SerializeField] float minStepSeconds = 2.8f;
+    [SerializeField] float minStepSeconds = 1.6f;
 
     Step step = Step.SelectTool;
-    string promptTitle = "";
-    string promptBody = "";
+    string dialogueTitle = "";
+    string dialogueBody = "";
     bool choseHose;
     float stepEnterTime;
-    bool successLogged;
     bool aimDemoDone;
     float peakAimAbs;
+    bool endLogged;
 
     public Step CurrentStep => step;
     public bool IsComplete => step == Step.Success;
-    public string PromptTitle => promptTitle;
-    public string PromptBody => promptBody;
+    public bool IsDefeat => step == Step.Defeat;
 
     public void Bind(FirefighterCombatController c, FireSource fire)
     {
@@ -67,21 +65,28 @@ public class TutorialDirector : MonoBehaviour
     {
         if (combat == null) return;
 
+        if (step != Step.Success && step != Step.Defeat)
+        {
+            if (combat.Oxygen != null && combat.Oxygen.Failed)
+            {
+                EnterStep(Step.Defeat);
+                return;
+            }
+            if (combat.Heat != null && combat.Heat.Failed)
+            {
+                EnterStep(Step.Defeat);
+                return;
+            }
+        }
+
         switch (step)
         {
-            case Step.SelectTool:
-                TickSelectTool();
-                break;
-            case Step.ConfigureNozzle:
-                TickConfigureNozzle();
-                break;
-            case Step.AimHose:
-                TickAimHose();
-                break;
-            case Step.AttackFire:
-                TickAttack();
-                break;
+            case Step.SelectTool: TickSelectTool(); break;
+            case Step.ConfigureNozzle: TickConfigureNozzle(); break;
+            case Step.AimHose: TickAimHose(); break;
+            case Step.AttackFire: TickAttack(); break;
             case Step.Success:
+            case Step.Defeat:
                 if (combat.Equipment != null)
                     combat.Equipment.AllowUse = false;
                 break;
@@ -92,30 +97,22 @@ public class TutorialDirector : MonoBehaviour
     {
         if (combat.Equipment != null)
             combat.Equipment.AllowUse = false;
-
-        if (!CanAdvance)
-            return;
+        if (!CanAdvance) return;
 
         bool press1 = Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
         bool press2 = Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
-        if (!press1 && !press2)
-            return;
+        if (!press1 && !press2) return;
 
         choseHose = press1;
-        if (press1)
-            combat.Equipment.Select(ToolKind.Hose);
-        else
-            combat.Equipment.Select(ToolKind.ExtA);
+        if (press1) combat.Equipment.Select(ToolKind.Hose);
+        else combat.Equipment.Select(ToolKind.ExtA);
 
         if (choseHose)
             EnterStep(Step.ConfigureNozzle);
         else
         {
-            promptTitle = "Extintor A listo";
-            promptBody =
-                "El Ext A no usa boquilla.\n" +
-                "Camina hacia el barril (más a la derecha).\n" +
-                "Cerca del fuego suben CALOR y baja O2 — mantén Espacio hasta apagar.";
+            dialogueTitle = "Extintor A";
+            dialogueBody = "El Ext A no usa boquilla. Camina hacia el barril, acércate y mantén Espacio hasta apagar.";
             EnterStep(Step.AttackFire);
         }
     }
@@ -124,11 +121,8 @@ public class TutorialDirector : MonoBehaviour
     {
         if (combat.Equipment != null)
             combat.Equipment.AllowUse = false;
+        if (!CanAdvance) return;
 
-        if (!CanAdvance)
-            return;
-
-        // Teaching: fog cools heat before you close on the fire.
         if (Input.GetKeyDown(KeyCode.E) || Input.mouseScrollDelta.y < -0.01f)
         {
             combat.Nozzle.SetMode(NozzleMode.Fog);
@@ -136,7 +130,7 @@ public class TutorialDirector : MonoBehaviour
             return;
         }
 
-        if (Time.time - stepEnterTime > minStepSeconds && combat.Nozzle.IsFog)
+        if (combat.Nozzle.IsFog)
             EnterStep(Step.AimHose);
     }
 
@@ -145,16 +139,15 @@ public class TutorialDirector : MonoBehaviour
         if (combat.Equipment != null)
             combat.Equipment.AllowUse = false;
 
-        peakAimAbs = Mathf.Max(peakAimAbs, Mathf.Abs(combat.AimPitch));
-        if (peakAimAbs >= 0.25f)
+        // Practice: hold Space + W/S (aim only while Space is held).
+        if (Input.GetKey(KeyCode.Space))
+            peakAimAbs = Mathf.Max(peakAimAbs, Mathf.Abs(combat.AimPitch));
+        if (peakAimAbs >= 0.2f)
             aimDemoDone = true;
 
-        // Also accept Enter / Space tap after dwell once they've moved aim a bit, or after longer wait
-        bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                       Input.GetKeyDown(KeyCode.Space);
-        bool longWait = Time.time - stepEnterTime >= minStepSeconds + 4f;
-
-        if (CanAdvance && (aimDemoDone && confirm || aimDemoDone && Time.time - stepEnterTime >= minStepSeconds + 1.5f || longWait))
+        bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+        bool longWait = Time.time - stepEnterTime >= minStepSeconds + 5f;
+        if (CanAdvance && ((aimDemoDone && (confirm || Time.time - stepEnterTime >= minStepSeconds + 1.2f)) || longWait))
             EnterStep(Step.AttackFire);
     }
 
@@ -166,33 +159,15 @@ public class TutorialDirector : MonoBehaviour
         var tool = combat.Equipment.ActiveTool;
         if (tool != ToolKind.Hose && tool != ToolKind.ExtA)
         {
-            promptTitle = "Herramienta incorrecta";
-            promptBody = "Clase A → manguera (1) o Ext A (2).\nAgua/Ext A apagan sólidos. Ext B/C no sirven aquí.";
+            dialogueTitle = "Herramienta incorrecta";
+            dialogueBody = "Clase A → manguera (1) o Ext A (2).";
         }
-        else if (choseHose && combat.Equipment.ActiveTool == ToolKind.Hose)
+        else if (choseHose)
         {
-            promptTitle = "Apaga el fuego — no sueltes";
-            if (combat.Nozzle.IsFog)
-            {
-                promptBody =
-                    "Niebla: enfría tu CALOR y apaga (un poco más lento).\n" +
-                    "Apunta con W/S · ↑↓ · mantén Espacio.\n" +
-                    "Si paras antes de apagarlo, el fuego SE REGENERA.";
-            }
-            else
-            {
-                promptBody =
-                    "Chorro: más alcance y más daño · casi no enfría.\n" +
-                    "Q = chorro · E = niebla. Apunta W/S · mantén Espacio.\n" +
-                    "Si paras antes, el fuego vuelve a crecer.";
-            }
-        }
-        else
-        {
-            promptTitle = "Apaga el fuego — Ext A";
-            promptBody =
-                "Acércate y mantén Espacio.\n" +
-                "Cerca: sube CALOR y baja O2. Si paras, el fuego regenera.";
+            dialogueTitle = "Ataque sostenido";
+            dialogueBody = combat.Nozzle.IsFog
+                ? "Niebla enfría °C y apaga. Espacio = frente · Espacio+W/S apunta. Si paras, el fuego regenera. Vigila O2 y °C."
+                : "Chorro alcanza más. Espacio = frente · Espacio+W/S apunta. Si paras, regenera. Vigila O2 y °C.";
         }
 
         if (targetFire != null && targetFire.IsExtinguished)
@@ -209,63 +184,70 @@ public class TutorialDirector : MonoBehaviour
         switch (next)
         {
             case Step.SelectTool:
-                promptTitle = "Paso 1 — Elige herramienta";
-                promptBody =
-                    "Lee con calma.\n" +
-                    "Presiona 1 (Manguera) o 2 (Ext A).\n" +
-                    "Este nivel: solo fuego Clase A (sólidos).\n" +
-                    "Clase B/C vendrán después — el agua ahí puede empeorar o electrocutar.";
-                if (combat != null && combat.Equipment != null)
-                    combat.Equipment.AllowUse = false;
+                dialogueTitle = "Nivel 1 — Clase A";
+                dialogueBody =
+                    "Elige herramienta: 1 Manguera · 2 Ext A.\n" +
+                    "Solo hay fuego de sólidos (Clase A).\n" +
+                    "Presiona 1 o 2 para continuar.";
+                if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
 
             case Step.ConfigureNozzle:
-                promptTitle = "Paso 2 — Boquilla (Clase A)";
-                promptBody =
-                    "Clase A acepta agua en CHORRO y NIEBLA.\n" +
-                    "· Chorro (Q): más alcance / apaga más rápido · casi no enfría.\n" +
-                    "· Niebla (E): enfría el CALOR al acercarte · apaga un poco más lento.\n" +
-                    "Presiona E para NIEBLA y continúa.";
-                if (combat != null && combat.Nozzle != null)
-                    combat.Nozzle.SetMode(NozzleMode.Straight);
+                dialogueTitle = "Boquilla";
+                dialogueBody =
+                    "Clase A acepta chorro y niebla.\n" +
+                    "Q = chorro (más alcance) · E = niebla (enfría °C).\n" +
+                    "Presiona E para niebla.";
+                if (combat?.Nozzle != null) combat.Nozzle.SetMode(NozzleMode.Straight);
                 break;
 
             case Step.AimHose:
                 aimDemoDone = false;
                 peakAimAbs = 0f;
-                promptTitle = "Paso 3 — Apunta la manguera";
-                promptBody =
-                    "W / S o ↑ / ↓ inclinan el chorro.\n" +
-                    "Prueba subir y bajar la trayectoria.\n" +
-                    "Luego pulsa Espacio o Enter para seguir al ataque.";
-                if (combat != null && combat.Equipment != null)
-                    combat.Equipment.AllowUse = false;
+                dialogueTitle = "Apuntar";
+                dialogueBody =
+                    "Espacio solo = chorro al frente.\n" +
+                    "Espacio + W/↑ = arriba · Espacio + S/↓ = abajo.\n" +
+                    "Prueba apuntar; luego Enter para atacar.";
+                if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
 
             case Step.AttackFire:
-                if (string.IsNullOrEmpty(promptTitle) || promptTitle.StartsWith("Paso"))
+                if (string.IsNullOrEmpty(dialogueTitle) || dialogueTitle.StartsWith("Nivel") ||
+                    dialogueTitle.StartsWith("Boquilla") || dialogueTitle.StartsWith("Apuntar"))
                 {
-                    promptTitle = "Paso 4 — Ataque sostenido";
-                    promptBody = choseHose
-                        ? "Camina hacia el barril (mapa largo a la derecha).\nCerca: CALOR↑ O2↓. Apunta y mantén Espacio hasta 0%.\nSi sueltas, el fuego regenera."
-                        : "Camina al barril. Ext A + Espacio hasta apagar.\nCerca: CALOR↑ O2↓. Si paras, regenera.";
+                    dialogueTitle = "Apaga el fuego";
+                    dialogueBody = choseHose
+                        ? "Camina al barril. Mantén Espacio. Si el °C llega al límite o el O2 se acaba, pierdes."
+                        : "Camina al barril con Ext A. Mantén Espacio hasta apagar.";
                 }
-                if (combat != null && combat.Equipment != null)
-                    combat.Equipment.AllowUse = true;
+                if (combat?.Equipment != null) combat.Equipment.AllowUse = true;
                 break;
 
             case Step.Success:
-                promptTitle = "¡Fuego extinguido!";
-                promptBody =
-                    "Bien. Clase A → manguera o Ext A.\n" +
-                    "Niebla enfría · chorro alcanza. Ataque sostenido vence la regeneración.\n" +
-                    "Recuerda: otro tipo de fuego → otro agente (B/C).";
-                if (combat != null && combat.Equipment != null)
-                    combat.Equipment.AllowUse = false;
-                if (!successLogged)
+                dialogueTitle = "¡Fuego extinguido!";
+                dialogueBody = "Tutorial completo. Puedes reiniciar el nivel para practicar otra vez.";
+                if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
+                if (!endLogged)
                 {
-                    successLogged = true;
-                    Debug.Log("[Redline] Level 1 tutorial SUCCESS — Class A extinguished.");
+                    endLogged = true;
+                    Debug.Log("[Redline] Level 1 SUCCESS");
+                }
+                break;
+
+            case Step.Defeat:
+                dialogueTitle = "Derrota";
+                string reason = "Misión fallida.";
+                if (combat?.Oxygen != null && combat.Oxygen.Failed)
+                    reason = "O2 vacío — sin aire no puedes seguir.";
+                else if (combat?.Heat != null && combat.Heat.Failed)
+                    reason = $"Calor intolerable ({combat.Heat.FatalCelsius:0}°C) — exposición fatal.";
+                dialogueBody = reason + "\nReinicia el nivel para intentarlo de nuevo.";
+                if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
+                if (!endLogged)
+                {
+                    endLogged = true;
+                    Debug.Log("[Redline] Level 1 DEFEAT");
                 }
                 break;
         }
@@ -273,67 +255,105 @@ public class TutorialDirector : MonoBehaviour
 
     void OnGUI()
     {
-        if (string.IsNullOrEmpty(promptTitle))
+        if (step == Step.Success || step == Step.Defeat)
+        {
+            DrawEndScreen();
+            return;
+        }
+
+        if (string.IsNullOrEmpty(dialogueTitle))
             return;
 
-        float pulse = 0.88f + 0.12f * Mathf.Sin(Time.unscaledTime * promptPulseHz * Mathf.PI * 2f);
-        float boxW = Mathf.Min(640f, Screen.width - 32f);
-        float boxH = step == Step.Success ? 130f : 128f;
-        var rect = new Rect(Screen.width * 0.5f - boxW * 0.5f, 88f, boxW, boxH);
+        float w = Mathf.Min(560f, Screen.width - 40f);
+        float h = 148f;
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height - h - 28f, w, h);
 
-        var boxStyle = new GUIStyle(GUI.skin.box)
-        {
-            fontSize = 17,
-            alignment = TextAnchor.UpperCenter,
-            wordWrap = true,
-            padding = new RectOffset(12, 12, 10, 10)
-        };
+        GUI.color = new Color(0.06f, 0.08f, 0.1f, 0.92f);
+        GUI.Box(rect, GUIContent.none);
+        GUI.color = Color.white;
+
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 20,
+            fontSize = 18,
             fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.UpperCenter,
+            alignment = TextAnchor.UpperLeft,
             wordWrap = true
         };
         var bodyStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 14,
-            alignment = TextAnchor.UpperCenter,
+            alignment = TextAnchor.UpperLeft,
             wordWrap = true
         };
 
-        Color prev = GUI.color;
-        GUI.color = new Color(0.08f, 0.1f, 0.12f, 0.86f * pulse);
-        GUI.Box(rect, GUIContent.none, boxStyle);
-        GUI.color = step == Step.Success
-            ? new Color(0.55f, 0.95f, 0.6f)
-            : new Color(1f, 0.92f, 0.55f);
-        GUI.Label(new Rect(rect.x + 8f, rect.y + 6f, rect.width - 16f, 26f), promptTitle, titleStyle);
-        GUI.color = Color.white;
-        GUI.Label(new Rect(rect.x + 14f, rect.y + 34f, rect.width - 28f, rect.height - 42f), promptBody, bodyStyle);
-        GUI.color = prev;
+        GUI.Label(new Rect(rect.x + 16f, rect.y + 10f, rect.width - 32f, 26f), dialogueTitle, titleStyle);
+        GUI.Label(new Rect(rect.x + 16f, rect.y + 38f, rect.width - 32f, 70f), dialogueBody, bodyStyle);
 
-        string dots = step switch
+        string footer = step switch
         {
             Step.SelectTool => "● ○ ○ ○",
             Step.ConfigureNozzle => "○ ● ○ ○",
             Step.AimHose => "○ ○ ● ○",
             Step.AttackFire => "○ ○ ○ ●",
-            _ => "✓ ✓ ✓ ✓"
+            _ => ""
         };
-        GUI.Label(new Rect(rect.x, rect.yMax + 4f, rect.width, 22f), dots, bodyStyle);
+        var foot = new GUIStyle(bodyStyle) { fontSize = 12, alignment = TextAnchor.LowerRight };
+        GUI.Label(new Rect(rect.x + 16f, rect.yMax - 28f, rect.width - 32f, 20f), footer, foot);
 
-        if (!CanAdvance && step != Step.Success)
+        if (!CanAdvance)
         {
             float left = minStepSeconds - (Time.time - stepEnterTime);
             if (left > 0.05f)
             {
-                var waitStyle = new GUIStyle(bodyStyle) { fontSize = 12 };
-                GUI.color = new Color(0.85f, 0.85f, 0.8f, 0.9f);
-                GUI.Label(new Rect(rect.x, rect.yMax + 22f, rect.width, 18f),
-                    $"Lee el paso… ({left:0.0}s)", waitStyle);
-                GUI.color = prev;
+                var wait = new GUIStyle(bodyStyle) { fontSize = 11 };
+                GUI.Label(new Rect(rect.x + 16f, rect.yMax - 28f, 160f, 20f), $"… {left:0.0}s", wait);
             }
         }
+    }
+
+    void DrawEndScreen()
+    {
+        float w = Mathf.Min(480f, Screen.width - 48f);
+        float h = 200f;
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
+
+        GUI.color = new Color(0.04f, 0.05f, 0.07f, 0.94f);
+        GUI.Box(rect, GUIContent.none);
+        GUI.color = step == Step.Success
+            ? new Color(0.55f, 0.95f, 0.6f)
+            : new Color(1f, 0.55f, 0.45f);
+
+        var titleStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 26,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleCenter
+        };
+        var bodyStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 15,
+            alignment = TextAnchor.UpperCenter,
+            wordWrap = true
+        };
+
+        GUI.Label(new Rect(rect.x, rect.y + 18f, rect.width, 36f), dialogueTitle, titleStyle);
+        GUI.color = Color.white;
+        GUI.Label(new Rect(rect.x + 24f, rect.y + 60f, rect.width - 48f, 60f), dialogueBody, bodyStyle);
+
+        var btnRect = new Rect(rect.x + rect.width * 0.5f - 110f, rect.yMax - 64f, 220f, 40f);
+        var btnStyle = new GUIStyle(GUI.skin.button)
+        {
+            fontSize = 18,
+            fontStyle = FontStyle.Bold
+        };
+        if (GUI.Button(btnRect, "Reiniciar nivel", btnStyle))
+            RestartLevel();
+    }
+
+    public static void RestartLevel()
+    {
+        Time.timeScale = 1f;
+        string scene = SceneManager.GetActiveScene().name;
+        SceneManager.LoadScene(scene);
     }
 }
