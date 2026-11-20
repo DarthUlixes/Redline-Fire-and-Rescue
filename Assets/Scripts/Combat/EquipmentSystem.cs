@@ -1,0 +1,138 @@
+using UnityEngine;
+
+/// <summary>
+/// Equipment system: hose + extinguishers A/B/C.
+/// Owns hotkeys, active tool selection, and remaining charges.
+/// </summary>
+public class EquipmentSystem : MonoBehaviour
+{
+    [System.Serializable]
+    public class ToolState
+    {
+        public ToolKind kind;
+        public string displayName;
+        public float maxCharge = 100f;
+        public float charge = 100f;
+        public bool infiniteWhileSupplied; // hose draws from truck tank instead
+    }
+
+    [SerializeField] ToolState[] tools =
+    {
+        new ToolState { kind = ToolKind.Hose, displayName = "Hose", maxCharge = 100f, charge = 100f, infiniteWhileSupplied = true },
+        new ToolState { kind = ToolKind.ExtA, displayName = "Ext A", maxCharge = 40f, charge = 40f },
+        new ToolState { kind = ToolKind.ExtB, displayName = "Ext B", maxCharge = 40f, charge = 40f },
+        new ToolState { kind = ToolKind.ExtC, displayName = "Ext C", maxCharge = 40f, charge = 40f },
+    };
+
+    [SerializeField] int activeIndex;
+
+    // Demo override
+    bool useDemoInput;
+    int? demoSelectIndex;
+    bool demoUseHeld;
+
+    public ToolKind ActiveTool => tools[Mathf.Clamp(activeIndex, 0, tools.Length - 1)].kind;
+    public int ActiveIndex => activeIndex;
+    public ToolState[] Tools => tools;
+    public bool IsUsing { get; private set; }
+    public string ActiveDisplayName => tools[Mathf.Clamp(activeIndex, 0, tools.Length - 1)].displayName;
+
+    public float GetCharge(ToolKind kind)
+    {
+        for (int i = 0; i < tools.Length; i++)
+            if (tools[i].kind == kind)
+                return tools[i].charge;
+        return 0f;
+    }
+
+    public float GetMaxCharge(ToolKind kind)
+    {
+        for (int i = 0; i < tools.Length; i++)
+            if (tools[i].kind == kind)
+                return tools[i].maxCharge;
+        return 0f;
+    }
+
+    public void Select(int index)
+    {
+        if (index < 0 || index >= tools.Length) return;
+        activeIndex = index;
+    }
+
+    public void Select(ToolKind kind)
+    {
+        for (int i = 0; i < tools.Length; i++)
+        {
+            if (tools[i].kind == kind)
+            {
+                activeIndex = i;
+                return;
+            }
+        }
+    }
+
+    public void SetDemoInput(int? selectIndex, bool useHeld)
+    {
+        useDemoInput = true;
+        demoSelectIndex = selectIndex;
+        demoUseHeld = useHeld;
+    }
+
+    public void ClearDemoInput()
+    {
+        useDemoInput = false;
+        demoSelectIndex = null;
+        demoUseHeld = false;
+    }
+
+    void Update()
+    {
+        if (useDemoInput)
+        {
+            if (demoSelectIndex.HasValue)
+                Select(demoSelectIndex.Value);
+            IsUsing = demoUseHeld;
+            return;
+        }
+
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) Select(0);
+        if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) Select(1);
+        if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) Select(2);
+        if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) Select(3);
+
+        IsUsing = Input.GetButton("Fire1") || Input.GetMouseButton(0) || Input.GetKey(KeyCode.F);
+    }
+
+    /// <summary>
+    /// Try to spend charge for extinguishers. Hose returns true without spending (truck handles water).
+    /// </summary>
+    public bool TryConsume(float amount)
+    {
+        var tool = tools[activeIndex];
+        if (tool.infiniteWhileSupplied)
+            return true;
+
+        if (tool.charge <= 0f)
+            return false;
+
+        tool.charge = Mathf.Max(0f, tool.charge - amount);
+        return true;
+    }
+
+    public bool HasCharge()
+    {
+        var tool = tools[activeIndex];
+        if (tool.infiniteWhileSupplied)
+            return true;
+        return tool.charge > 0.01f;
+    }
+
+    public void RefillAll(float amount = 999f)
+    {
+        for (int i = 0; i < tools.Length; i++)
+        {
+            if (tools[i].infiniteWhileSupplied) continue;
+            tools[i].charge = Mathf.Min(tools[i].maxCharge, tools[i].charge + amount);
+        }
+    }
+}

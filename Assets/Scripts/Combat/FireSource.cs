@@ -1,0 +1,208 @@
+using UnityEngine;
+
+/// <summary>
+/// Class A/B/C fire source. Correct agent reduces intensity; wrong agent fails or worsens.
+/// </summary>
+[RequireComponent(typeof(SpriteRenderer))]
+public class FireSource : MonoBehaviour
+{
+    [SerializeField] FireClass fireClass = FireClass.A;
+    [SerializeField] float maxIntensity = 100f;
+    [SerializeField] float intensity = 100f;
+    [SerializeField] float heatRadius = 4.0f;
+    [SerializeField] float smokeRadius = 3.2f;
+    [SerializeField] float heatIntensity = 48f;
+    [SerializeField] string labelText = "CLASS A";
+
+    SpriteRenderer spriteRenderer;
+    Transform flameVisual;
+    TextMesh label;
+    float flashTimer;
+    Color baseColor;
+    Vector3 baseScale;
+
+    public FireClass Class => fireClass;
+    public float Intensity => intensity;
+    public float MaxIntensity => maxIntensity;
+    public float NormalizedIntensity => maxIntensity <= 0f ? 0f : intensity / maxIntensity;
+    public bool IsExtinguished => intensity <= 0.5f;
+    public float HeatRadius => heatRadius;
+    public float SmokeRadius => smokeRadius;
+    public float HeatOutput => heatIntensity * NormalizedIntensity;
+
+    public void Configure(FireClass cls, float max, string labelOverride, Color color)
+    {
+        fireClass = cls;
+        maxIntensity = max;
+        intensity = max;
+        labelText = labelOverride;
+        baseColor = color;
+        if (spriteRenderer != null)
+            spriteRenderer.color = color;
+        RefreshLabel();
+    }
+
+    public void SetIntensity(float value)
+    {
+        intensity = Mathf.Clamp(value, 0f, maxIntensity * 1.35f);
+    }
+
+    void Awake()
+    {
+        spriteRenderer = GetComponent<SpriteRenderer>();
+        baseColor = spriteRenderer.color;
+        baseScale = transform.localScale;
+
+        flameVisual = transform;
+        EnsureLabel();
+    }
+
+    void Update()
+    {
+        float n = maxIntensity <= 0f ? 0f : intensity / maxIntensity; // may exceed 1 when overburning
+        float nVis = Mathf.Clamp(n, 0f, 1.35f);
+        float pulse = 1f + Mathf.Sin(Time.time * (4f + nVis * 6f)) * 0.06f * Mathf.Clamp01(nVis);
+        transform.localScale = baseScale * Mathf.Lerp(0.15f, 1f, Mathf.Clamp01(nVis)) * pulse * Mathf.Max(1f, nVis);
+
+        Color c = baseColor;
+        if (flashTimer > 0f)
+        {
+            flashTimer -= Time.deltaTime;
+            c = Color.Lerp(baseColor, Color.white, flashTimer);
+        }
+
+        if (IsExtinguished)
+            c = new Color(0.25f, 0.25f, 0.28f, 0.85f);
+
+        spriteRenderer.color = c;
+
+        if (label != null)
+            label.color = IsExtinguished ? new Color(0.6f, 0.9f, 0.6f) : Color.white;
+    }
+
+    /// <summary>
+    /// Apply extinguishing agent. Returns true if the agent was correct and did work.
+    /// </summary>
+    public AgentResult ApplyAgent(ToolKind tool, NozzleMode nozzle, float strength, Vector2 fromWorld)
+    {
+        if (IsExtinguished)
+            return AgentResult.AlreadyOut;
+
+        float dist = Vector2.Distance(fromWorld, transform.position);
+        float reach = tool == ToolKind.Hose
+            ? (nozzle == NozzleMode.Straight ? 5.5f : 3.2f)
+            : 2.4f;
+
+        if (dist > reach)
+            return AgentResult.OutOfRange;
+
+        bool correct = IsCorrectAgent(tool);
+        if (!correct)
+        {
+            flashTimer = 0.35f;
+            switch (fireClass)
+            {
+                case FireClass.B when tool == ToolKind.Hose:
+                    // Water spreads flammable liquid fire — allow overburn past nominal max
+                    intensity = Mathf.Min(maxIntensity * 1.35f, intensity + Mathf.Max(8f, strength * 2.2f));
+                    baseScale *= 1.04f; // grow visual cue each hit
+                    return AgentResult.Worsened;
+                case FireClass.C when tool == ToolKind.Hose:
+                    return AgentResult.ShockHazard;
+                default:
+                    return AgentResult.WrongAgent;
+            }
+        }
+
+        float effectiveness = strength;
+        if (tool == ToolKind.Hose)
+        {
+            // Straight: better penetration on A; Fog: slightly less damage but cools player (elsewhere)
+            effectiveness *= nozzle == NozzleMode.Straight ? 1.15f : 0.85f;
+        }
+
+        intensity = Mathf.Max(0f, intensity - effectiveness);
+        flashTimer = 0.12f;
+        return IsExtinguished ? AgentResult.Extinguished : AgentResult.Effective;
+    }
+
+    public bool IsInsideHeat(Vector2 worldPos)
+    {
+        if (IsExtinguished) return false;
+        return Vector2.Distance(worldPos, transform.position) <= heatRadius * Mathf.Lerp(0.4f, 1f, NormalizedIntensity);
+    }
+
+    public bool IsInsideSmoke(Vector2 worldPos)
+    {
+        if (IsExtinguished) return false;
+        return Vector2.Distance(worldPos, transform.position) <= smokeRadius * Mathf.Lerp(0.5f, 1f, NormalizedIntensity);
+    }
+
+    public float HeatAt(Vector2 worldPos)
+    {
+        if (!IsInsideHeat(worldPos)) return 0f;
+        float dist = Vector2.Distance(worldPos, transform.position);
+        float r = heatRadius * Mathf.Lerp(0.4f, 1f, NormalizedIntensity);
+        float falloff = 1f - Mathf.Clamp01(dist / Mathf.Max(0.01f, r));
+        return HeatOutput * falloff;
+    }
+
+    bool IsCorrectAgent(ToolKind tool)
+    {
+        switch (fireClass)
+        {
+            case FireClass.A:
+                return tool == ToolKind.Hose || tool == ToolKind.ExtA;
+            case FireClass.B:
+                return tool == ToolKind.ExtB;
+            case FireClass.C:
+                return tool == ToolKind.ExtC;
+            default:
+                return false;
+        }
+    }
+
+    void EnsureLabel()
+    {
+        if (label != null) return;
+        var go = new GameObject("Label");
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0f, 0.75f, 0f);
+        go.transform.localScale = new Vector3(
+            1f / Mathf.Max(0.01f, transform.localScale.x),
+            1f / Mathf.Max(0.01f, transform.localScale.y),
+            1f);
+        label = go.AddComponent<TextMesh>();
+        label.anchor = TextAnchor.LowerCenter;
+        label.alignment = TextAlignment.Center;
+        label.characterSize = 0.12f;
+        label.fontSize = 48;
+        label.color = Color.white;
+        RefreshLabel();
+    }
+
+    void RefreshLabel()
+    {
+        if (label == null) return;
+        label.text = string.IsNullOrEmpty(labelText) ? ("CLASS " + fireClass) : labelText;
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = new Color(1f, 0.4f, 0.1f, 0.35f);
+        Gizmos.DrawWireSphere(transform.position, heatRadius);
+        Gizmos.color = new Color(0.4f, 0.4f, 0.5f, 0.35f);
+        Gizmos.DrawWireSphere(transform.position, smokeRadius);
+    }
+}
+
+public enum AgentResult
+{
+    Effective,
+    Extinguished,
+    AlreadyOut,
+    OutOfRange,
+    WrongAgent,
+    Worsened,
+    ShockHazard
+}

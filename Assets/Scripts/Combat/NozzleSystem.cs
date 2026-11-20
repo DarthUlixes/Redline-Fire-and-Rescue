@@ -1,0 +1,71 @@
+using UnityEngine;
+
+/// <summary>
+/// Nozzle subsystem (hose only): straight stream vs fog cone.
+/// Controls switch input, reach, water use multiplier, and cooling bonus for HeatSystem.
+/// </summary>
+public class NozzleSystem : MonoBehaviour
+{
+    [SerializeField] NozzleMode mode = NozzleMode.Straight;
+
+    [Header("Straight stream")]
+    [SerializeField] float straightRange = 5.5f;
+    [SerializeField] float straightWaterMul = 1.35f;
+    [SerializeField] float straightStrength = 42f;
+    [SerializeField] float straightCooling = 0f;
+
+    [Header("Fog cone")]
+    [SerializeField] float fogRange = 3.2f;
+    [SerializeField] float fogWaterMul = 0.75f;
+    [SerializeField] float fogStrength = 28f;
+    [SerializeField] float fogCooling = 22f; // heat reduction while spraying near fire
+
+    // Demo
+    bool useDemoInput;
+    NozzleMode? demoMode;
+
+    public NozzleMode Mode => mode;
+    public bool IsFog => mode == NozzleMode.Fog;
+    public float Range => mode == NozzleMode.Straight ? straightRange : fogRange;
+    public float WaterUseMultiplier => mode == NozzleMode.Straight ? straightWaterMul : fogWaterMul;
+    public float StrengthPerSecond => mode == NozzleMode.Straight ? straightStrength : fogStrength;
+    public float CoolingPerSecond => mode == NozzleMode.Straight ? straightCooling : fogCooling;
+    public string ModeLabel => mode == NozzleMode.Straight ? "STRAIGHT" : "FOG";
+
+    public void SetMode(NozzleMode next) => mode = next;
+
+    public void Toggle()
+    {
+        mode = mode == NozzleMode.Straight ? NozzleMode.Fog : NozzleMode.Straight;
+    }
+
+    public void SetDemoMode(NozzleMode? next)
+    {
+        useDemoInput = true;
+        demoMode = next;
+        if (next.HasValue)
+            mode = next.Value;
+    }
+
+    public void ClearDemoInput()
+    {
+        useDemoInput = false;
+        demoMode = null;
+    }
+
+    void Update()
+    {
+        if (useDemoInput)
+        {
+            if (demoMode.HasValue)
+                mode = demoMode.Value;
+            return;
+        }
+
+        float scroll = Input.mouseScrollDelta.y;
+        if (scroll > 0.01f || Input.GetKeyDown(KeyCode.Q))
+            mode = NozzleMode.Straight;
+        else if (scroll < -0.01f || Input.GetKeyDown(KeyCode.E))
+            mode = NozzleMode.Fog;
+    }
+}

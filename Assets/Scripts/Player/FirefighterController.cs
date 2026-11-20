@@ -54,7 +54,11 @@ public class FirefighterController : MonoBehaviour
     public bool IsGrounded => grounded;
     public bool IsCrouching => crouching;
     public bool IsClimbing => climbing;
+    public float Facing => facing;
     public Rigidbody2D Body => rb;
+
+    /// <summary>When true, movement Update still runs but combat systems own demo input elsewhere.</summary>
+    public bool MovementLocked { get; set; }
 
     public void SetVisual(Transform visualTransform)
     {
@@ -115,6 +119,13 @@ public class FirefighterController : MonoBehaviour
 
     void Update()
     {
+        if (MovementLocked)
+        {
+            if (!climbing)
+                rb.velocity = new Vector2(0f, rb.velocity.y);
+            return;
+        }
+
         float moveX;
         float moveY;
         bool jumpPressed;

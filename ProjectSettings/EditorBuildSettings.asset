@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/GreyboxFireCombat.unity
+    guid: 8f2c4a91b6e74d0e9a3c5d7e1f2a3b4c
+  - enabled: 1
     path: Assets/Scenes/GreyboxMovement.unity
     guid: 7c3a9e2f1b4d48f0a6e5d9c8b7a60123
   m_configObjects: {}
