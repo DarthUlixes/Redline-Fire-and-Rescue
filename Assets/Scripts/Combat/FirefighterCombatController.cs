@@ -447,13 +447,12 @@ public class FirefighterCombatController : MonoBehaviour
         float facing = movement != null ? movement.Facing : 1f;
         var tool = equipment.ActiveTool;
 
-        // Nozzle attach on yellow-suit silhouette (arm + mitt forward of torso).
-        sprayVisual.localPosition = new Vector3(facing * 1.45f, 1.10f + aimPitch * 0.55f, 0f);
+        // Nozzle attach matched to procedural stand-in silhouette.
+        sprayVisual.localPosition = new Vector3(facing * 0.95f, 0.55f + aimPitch * 0.4f, 0f);
         float sx = facing >= 0f ? 1f : -1f;
         float angleDeg = tool == ToolKind.Hose ? Mathf.Atan2(aimPitch, 1f) * Mathf.Rad2Deg : 0f;
         sprayVisual.localRotation = Quaternion.Euler(0f, 0f, facing >= 0f ? angleDeg : -angleDeg);
 
-        // Dense FX sprites are larger; scale so stream length ≈ nozzle range in world units.
         float len;
         float thick;
         if (tool == ToolKind.Hose)
@@ -461,32 +460,31 @@ public class FirefighterCombatController : MonoBehaviour
             if (nozzle.IsFog)
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterFog;
-                len = nozzle.Range * 0.55f;
-                thick = 1.85f;
+                len = nozzle.Range * 0.45f;
+                thick = 1.4f;
             }
             else
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
-                len = nozzle.Range * 0.62f;
-                thick = 0.85f;
+                len = nozzle.Range * 0.52f;
+                thick = 0.55f;
             }
         }
         else
         {
             sprayRenderer.sprite = FirefighterPixelArt.ExtPlume;
-            len = 1.9f;
-            thick = 1.15f;
+            len = 1.45f;
+            thick = 0.85f;
         }
 
         sprayVisual.localScale = new Vector3(sx * len, thick, 1f);
         sprayRenderer.color = Color.white;
 
-        // Hitbox matches visible spray volume (inset slightly from soft edges).
         if (sprayHitbox != null)
         {
             float absLen = Mathf.Abs(len);
-            sprayHitbox.size = new Vector2(absLen * 0.92f, thick * 0.5f);
-            sprayHitbox.offset = new Vector2(absLen * 0.46f, 0f);
+            sprayHitbox.size = new Vector2(absLen, thick * 0.55f);
+            sprayHitbox.offset = new Vector2(absLen * 0.5f, 0f);
         }
     }
 }

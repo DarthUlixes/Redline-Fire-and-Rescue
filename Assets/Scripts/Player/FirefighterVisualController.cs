@@ -1,16 +1,16 @@
 using UnityEngine;
 
 /// <summary>
-/// Drives firefighter SpriteRenderer from procedural <see cref="FirefighterPixelArt"/> poses
-/// (yellow-suit chunky style). Never loads concept PNG/JPG as gameplay atlas.
+/// Drives firefighter SpriteRenderer from procedural <see cref="FirefighterPixelArt"/> poses.
+/// Never loads the concept JPG sheet.
 /// </summary>
 [RequireComponent(typeof(SpriteRenderer))]
 public class FirefighterVisualController : MonoBehaviour
 {
     [SerializeField] FirefighterController movement;
     [SerializeField] FirefighterCombatController combat;
-    [SerializeField] float walkFps = 9f;
-    [SerializeField] float visualScale = FirefighterPixelArt.RecommendedVisualScale;
+    [SerializeField] float walkFps = 8f;
+    [SerializeField] float visualScale = 1.15f;
 
     SpriteRenderer sr;
     float walkTimer;
@@ -82,7 +82,7 @@ public class FirefighterVisualController : MonoBehaviour
             if (walkTimer >= 1f)
             {
                 walkTimer -= 1f;
-                walkFrame = (walkFrame + 1) % 5;
+                walkFrame = (walkFrame + 1) % 4;
             }
             sr.sprite = FirefighterPixelArt.Walk(walkFrame);
         }
