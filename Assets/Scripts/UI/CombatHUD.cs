@@ -11,6 +11,7 @@ public class CombatHUD : MonoBehaviour
     [SerializeField] Texture2D iconO2;
     [SerializeField] Texture2D iconTraje;
     [SerializeField] Texture2D iconAgua;
+    [SerializeField] Texture2D iconPsi;
     [SerializeField] Texture2D iconCalor;
 
     static readonly Color BlueUi = new Color(0.35f, 0.7f, 1f);
@@ -36,6 +37,7 @@ public class CombatHUD : MonoBehaviour
         if (iconO2 == null) iconO2 = Resources.Load<Texture2D>("HUD/icon-o2");
         if (iconTraje == null) iconTraje = Resources.Load<Texture2D>("HUD/icon-traje");
         if (iconAgua == null) iconAgua = Resources.Load<Texture2D>("HUD/icon-agua");
+        if (iconPsi == null) iconPsi = Resources.Load<Texture2D>("HUD/icon-psi");
         if (iconCalor == null) iconCalor = Resources.Load<Texture2D>("HUD/icon-calor");
     }
 
@@ -104,7 +106,7 @@ public class CombatHUD : MonoBehaviour
             DrawIconRow(iconAgua, spanish
                 ? $"AGUA  {truck.Liters:0} / {truck.MaxLiters:0} L"
                 : $"WATER  {truck.Liters:0} / {truck.MaxLiters:0} L", boxStyle, BlueUi);
-            DrawIconRow(iconAgua, $"PSI  {truck.Psi:0}", boxStyle, BlueUi);
+            DrawIconRow(iconPsi, $"PSI  {truck.Psi:0}", boxStyle, BlueUi);
             if (truck.IsSupplying)
             {
                 DrawIconRow(iconAgua, spanish
