@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Procedural FX + legacy body stand-in. Gameplay body uses <see cref="FirefighterSpriteSheet"/>.
-/// Keep Walk/Hose*/Ext*/Collapse only as fallback if the sheet fails to load.
-/// Spray: WaterStream / WaterFog / ExtPlume still used by combat.
+/// TEMPORARY stand-in firefighter (procedural yellow-suit). Do not keep redesigning —
+/// Jorge will supply the real character sprite sheet later; then wire poses/hitboxes.
+/// Style PNG/JPG never loaded as gameplay atlas.
 /// </summary>
 public static class FirefighterPixelArt
 {
