@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Combat HUD: O2 (blue % + icon), heat °C/zona by band color, Traje % + icon, water/PSI (blue).
-/// Icons: Resources/HUD (copies also under Assets/Art/UI). O2 stored as PNG (WebP converted).
+/// Combat HUD: O2 / Traje / Calor / Agua icons + colored text.
+/// Icons: Resources/HUD (also Assets/Art/UI).
 /// </summary>
 public class CombatHUD : MonoBehaviour
 {
@@ -10,6 +10,8 @@ public class CombatHUD : MonoBehaviour
     [SerializeField] bool spanish;
     [SerializeField] Texture2D iconO2;
     [SerializeField] Texture2D iconTraje;
+    [SerializeField] Texture2D iconAgua;
+    [SerializeField] Texture2D iconCalor;
 
     static readonly Color BlueUi = new Color(0.35f, 0.7f, 1f);
     static readonly Color GreenUi = new Color(0.35f, 0.9f, 0.4f);
@@ -33,6 +35,8 @@ public class CombatHUD : MonoBehaviour
     {
         if (iconO2 == null) iconO2 = Resources.Load<Texture2D>("HUD/icon-o2");
         if (iconTraje == null) iconTraje = Resources.Load<Texture2D>("HUD/icon-traje");
+        if (iconAgua == null) iconAgua = Resources.Load<Texture2D>("HUD/icon-agua");
+        if (iconCalor == null) iconCalor = Resources.Load<Texture2D>("HUD/icon-calor");
     }
 
     void OnGUI()
@@ -54,9 +58,8 @@ public class CombatHUD : MonoBehaviour
         var labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, richText = true };
         var boxStyle = new GUIStyle(GUI.skin.box) { fontSize = 14, richText = true, alignment = TextAnchor.MiddleLeft };
 
-        GUILayout.BeginArea(new Rect(pad, pad, 380f, 200f));
+        GUILayout.BeginArea(new Rect(pad, pad, 380f, 220f));
 
-        // O2 — blue + percentage + Jorge icon
         Color prev = GUI.color;
         GUI.color = BlueUi;
         DrawIconRow(iconO2, $"O2  {Bar(o2.Normalized)}  {Mathf.RoundToInt(o2.Oxygen)}%", boxStyle, BlueUi);
@@ -72,9 +75,7 @@ public class CombatHUD : MonoBehaviour
         {
             Color zc = ZoneColor(heat.CurrentZone);
             string zone = spanish ? heat.ZoneLabelSpanish : heat.CurrentZone.ToString();
-            GUI.color = zc;
-            GUILayout.Box($"°C  {Bar(heat.Normalized)}  {heat.Celsius:0}°C  · {zone}", boxStyle, GUILayout.Height(RowH));
-            GUI.color = prev;
+            DrawIconRow(iconCalor, $"°C  {Bar(heat.Normalized)}  {heat.Celsius:0}°C  · {zone}", boxStyle, zc);
 
             string suitLabel = spanish
                 ? $"Traje  {Bar(heat.SuitHpNormalized)}  {Mathf.RoundToInt(heat.SuitHp)}%"
@@ -90,29 +91,25 @@ public class CombatHUD : MonoBehaviour
         }
         else
         {
-            GUILayout.Box(spanish
+            DrawIconRow(iconCalor, spanish
                 ? $"CALOR {Bar(heat.Normalized)}  {Mathf.RoundToInt(heat.Heat)}%"
-                : $"HEAT {Bar(heat.Normalized)}  {Mathf.RoundToInt(heat.Heat)}%", boxStyle);
+                : $"HEAT {Bar(heat.Normalized)}  {Mathf.RoundToInt(heat.Heat)}%", boxStyle, Color.white);
             if (heat.IsStunned) GUILayout.Label(spanish ? "ATURDIDO" : "STUNNED", labelStyle);
         }
         GUILayout.EndArea();
 
-        GUILayout.BeginArea(new Rect(Screen.width - 300f - pad, pad, 300f, 110f));
+        GUILayout.BeginArea(new Rect(Screen.width - 340f - pad, pad, 340f, 140f));
         if (truck != null)
         {
-            GUI.color = BlueUi;
-            GUILayout.Box(spanish
+            DrawIconRow(iconAgua, spanish
                 ? $"AGUA  {truck.Liters:0} / {truck.MaxLiters:0} L"
-                : $"WATER  {truck.Liters:0} / {truck.MaxLiters:0} L", boxStyle);
-            GUILayout.Box($"PSI  {truck.Psi:0}", boxStyle);
-            GUI.color = prev;
+                : $"WATER  {truck.Liters:0} / {truck.MaxLiters:0} L", boxStyle, BlueUi);
+            DrawIconRow(iconAgua, $"PSI  {truck.Psi:0}", boxStyle, BlueUi);
             if (truck.IsSupplying)
             {
-                GUI.color = BlueUi;
-                GUILayout.Box(spanish
+                DrawIconRow(iconAgua, spanish
                     ? $"ABASTECIENDO  {Mathf.RoundToInt(truck.SupplyProgress * 100f)}%"
-                    : $"SUPPLYING  {Mathf.RoundToInt(truck.SupplyProgress * 100f)}%", boxStyle);
-                GUI.color = prev;
+                    : $"SUPPLYING  {Mathf.RoundToInt(truck.SupplyProgress * 100f)}%", boxStyle, BlueUi);
             }
         }
         GUILayout.EndArea();
