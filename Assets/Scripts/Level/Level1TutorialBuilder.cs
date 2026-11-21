@@ -233,9 +233,9 @@ public class Level1TutorialBuilder : MonoBehaviour
         rb.gravityScale = 3.2f;
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
 
-        // Yellow-suit chunky sprites 128×144 @ 46ppu; BodyColliderSize ≈ 1.28×2.90 (SCBA bulk).
-        float visScale = FirefighterPixelArt.RecommendedVisualScale;
-        var bodySize = FirefighterPixelArt.BodyColliderSize;
+        // Jorge locked sheet (FirefighterSpriteSheet) — hitboxes match standing cell proportions.
+        float visScale = FirefighterSpriteSheet.RecommendedVisualScale;
+        var bodySize = FirefighterSpriteSheet.BodyColliderSize;
         var col = root.AddComponent<CapsuleCollider2D>();
         col.direction = CapsuleDirection2D.Vertical;
 
@@ -243,7 +243,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         visual.transform.SetParent(root.transform, false);
         visual.transform.localScale = new Vector3(visScale, visScale, 1f);
         var sr = visual.AddComponent<SpriteRenderer>();
-        sr.sprite = FirefighterPixelArt.HoseForward;
+        sr.sprite = FirefighterSpriteSheet.HoseIdle;
         sr.color = Color.white;
         sr.sortingOrder = 10;
 
@@ -251,7 +251,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         movement.SetVisual(visual.transform);
         movement.JumpEnabled = false;
         float bodyH = bodySize.y * visScale * 0.90f;
-        float bodyW = bodySize.x * visScale * 0.85f;
+        float bodyW = bodySize.x * visScale * 0.82f;
         movement.ConfigureBodyCollider(bodyW, bodyH, bodyH * 0.5f);
 
         var equipment = root.AddComponent<EquipmentSystem>();
