@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 1 tutorial: Beatriz Spanish dialogue boxes (portrait + beats) + win/lose restart.
+/// Level 1 tutorial: Spanish dialogue boxes with speaker portraits (Beatriz / Dante) + win/lose restart.
 /// </summary>
 public class TutorialDirector : MonoBehaviour
 {
@@ -16,7 +16,15 @@ public class TutorialDirector : MonoBehaviour
         Defeat = 5
     }
 
-    const string SpeakerName = "Beatriz";
+    public enum DialogueSpeaker
+    {
+        None = 0,
+        Beatriz = 1,
+        Dante = 2
+    }
+
+    const string NameBeatriz = "Beatriz";
+    const string NameDante = "Dante";
 
     // Exact Level 1 literary lines (2ª entrega) — Beatriz.
     const string LineEquip =
@@ -35,11 +43,12 @@ public class TutorialDirector : MonoBehaviour
     [SerializeField] FireSource targetFire;
     [SerializeField] float minStepSeconds = 1.6f;
     [SerializeField] Texture2D beatrizPortrait;
+    [SerializeField] Texture2D dantePortrait;
 
     Step step = Step.SelectTool;
+    DialogueSpeaker speaker = DialogueSpeaker.None;
     string dialogueTitle = "";
     string dialogueBody = "";
-    bool showBeatrizPortrait;
     bool showSpaceTip;
     bool choseHose;
     float stepEnterTime;
@@ -51,6 +60,17 @@ public class TutorialDirector : MonoBehaviour
     public bool IsComplete => step == Step.Success;
     public bool IsDefeat => step == Step.Defeat;
 
+    Texture2D ActivePortrait =>
+        speaker switch
+        {
+            DialogueSpeaker.Beatriz => beatrizPortrait,
+            DialogueSpeaker.Dante => dantePortrait,
+            _ => null
+        };
+
+    bool HasCharacterPortrait =>
+        speaker == DialogueSpeaker.Beatriz || speaker == DialogueSpeaker.Dante;
+
     public void Bind(FirefighterCombatController c, FireSource fire)
     {
         combat = c;
@@ -61,6 +81,8 @@ public class TutorialDirector : MonoBehaviour
     {
         if (beatrizPortrait == null)
             beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
+        if (dantePortrait == null)
+            dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
     }
 
     void Start()
@@ -181,15 +203,12 @@ public class TutorialDirector : MonoBehaviour
         var tool = combat.Equipment.ActiveTool;
         if (tool != ToolKind.Hose && tool != ToolKind.ExtA)
         {
-            // System tip only — keep Beatriz literary lines intact when tool is correct.
-            showBeatrizPortrait = false;
-            showSpaceTip = false;
-            dialogueTitle = "Herramienta incorrecta";
-            dialogueBody = "Clase A → manguera [1] o Ext A [2].";
+            // System tip only — keep literary speaker lines intact when tool is correct.
+            SetSystemLine("Herramienta incorrecta", "Clase A → manguera [1] o Ext A [2].");
         }
-        else if (!showBeatrizPortrait || dialogueBody != LineAimAttack)
+        else if (speaker != DialogueSpeaker.Beatriz || dialogueBody != LineAimAttack)
         {
-            SetBeatrizLine(LineAimAttack, spaceTip: true);
+            SetDialogueLine(DialogueSpeaker.Beatriz, LineAimAttack, spaceTip: true);
         }
 
         if (targetFire != null && targetFire.IsExtinguished)
@@ -206,29 +225,29 @@ public class TutorialDirector : MonoBehaviour
         switch (next)
         {
             case Step.SelectTool:
-                SetBeatrizLine(LineEquip, spaceTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, LineEquip, spaceTip: false);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
 
             case Step.ConfigureNozzle:
-                SetBeatrizLine(LineNozzle, spaceTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, LineNozzle, spaceTip: false);
                 if (combat?.Nozzle != null) combat.Nozzle.SetMode(NozzleMode.Straight);
                 break;
 
             case Step.AimHose:
                 aimDemoDone = false;
                 peakAimAbs = 0f;
-                SetBeatrizLine(LineAimAttack, spaceTip: true);
+                SetDialogueLine(DialogueSpeaker.Beatriz, LineAimAttack, spaceTip: true);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
 
             case Step.AttackFire:
-                SetBeatrizLine(LineAimAttack, spaceTip: true);
+                SetDialogueLine(DialogueSpeaker.Beatriz, LineAimAttack, spaceTip: true);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = true;
                 break;
 
             case Step.Success:
-                SetBeatrizLine(LineWin, spaceTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, LineWin, spaceTip: false);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 if (!endLogged)
                 {
@@ -238,9 +257,6 @@ public class TutorialDirector : MonoBehaviour
                 break;
 
             case Step.Defeat:
-                showBeatrizPortrait = false;
-                showSpaceTip = false;
-                dialogueTitle = "Derrota";
                 string reason = "Misión fallida.";
                 if (combat?.Oxygen != null && combat.Oxygen.Failed)
                     reason = "O2 vacío — sin aire no puedes seguir.";
@@ -248,7 +264,7 @@ public class TutorialDirector : MonoBehaviour
                     reason = combat.Heat.SuitHp <= 0.01f
                         ? $"Peligro (>{combat.Heat.PeligroThreshold:0}°C) — el traje no aguantó."
                         : $"Peligro térmico (>{combat.Heat.PeligroThreshold:0}°C) — retira o usa niebla.";
-                dialogueBody = reason + "\nReinicia el nivel para intentarlo de nuevo.";
+                SetSystemLine("Derrota", reason + "\nReinicia el nivel para intentarlo de nuevo.");
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 if (!endLogged)
                 {
@@ -259,12 +275,29 @@ public class TutorialDirector : MonoBehaviour
         }
     }
 
-    void SetBeatrizLine(string body, bool spaceTip)
+    /// <summary>
+    /// Sets a character line and swaps portrait/name by speaker (Beatriz or Dante).
+    /// Level 1 currently uses Beatriz only; call with Dante for future 2ª entrega lines.
+    /// </summary>
+    void SetDialogueLine(DialogueSpeaker who, string body, bool spaceTip)
     {
-        dialogueTitle = SpeakerName;
+        speaker = who;
+        dialogueTitle = who switch
+        {
+            DialogueSpeaker.Beatriz => NameBeatriz,
+            DialogueSpeaker.Dante => NameDante,
+            _ => ""
+        };
         dialogueBody = body;
-        showBeatrizPortrait = true;
         showSpaceTip = spaceTip;
+    }
+
+    void SetSystemLine(string title, string body)
+    {
+        speaker = DialogueSpeaker.None;
+        dialogueTitle = title;
+        dialogueBody = body;
+        showSpaceTip = false;
     }
 
     void OnGUI()
@@ -283,7 +316,8 @@ public class TutorialDirector : MonoBehaviour
 
     void DrawDialogueBox()
     {
-        float portraitSize = showBeatrizPortrait && beatrizPortrait != null ? 96f : 0f;
+        var portrait = ActivePortrait;
+        float portraitSize = HasCharacterPortrait && portrait != null ? 96f : 0f;
         float pad = 16f;
         float w = Mathf.Min(640f, Screen.width - 40f);
         float h = showSpaceTip ? 168f : 148f;
@@ -299,7 +333,7 @@ public class TutorialDirector : MonoBehaviour
         if (portraitSize > 0f)
         {
             var pRect = new Rect(rect.x + pad, rect.y + pad, portraitSize, portraitSize);
-            GUI.DrawTexture(pRect, beatrizPortrait, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
             textLeft = pRect.xMax + 12f;
             textWidth = rect.xMax - pad - textLeft;
         }
@@ -354,10 +388,11 @@ public class TutorialDirector : MonoBehaviour
 
     void DrawEndScreen()
     {
-        bool beatrizWin = step == Step.Success && showBeatrizPortrait;
-        float portraitSize = beatrizWin && beatrizPortrait != null ? 100f : 0f;
+        bool characterEnd = step == Step.Success && HasCharacterPortrait;
+        var portrait = ActivePortrait;
+        float portraitSize = characterEnd && portrait != null ? 100f : 0f;
         float w = Mathf.Min(560f, Screen.width - 48f);
-        float h = beatrizWin ? 260f : 200f;
+        float h = characterEnd ? 260f : 200f;
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
 
         GUI.color = new Color(0.04f, 0.05f, 0.07f, 0.94f);
@@ -371,7 +406,7 @@ public class TutorialDirector : MonoBehaviour
         {
             var pRect = new Rect(rect.x + 24f, rect.y + 20f, portraitSize, portraitSize);
             GUI.color = Color.white;
-            GUI.DrawTexture(pRect, beatrizPortrait, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
             textLeft = pRect.xMax + 14f;
             textWidth = rect.xMax - 24f - textLeft;
             textTop = rect.y + 18f;
@@ -383,20 +418,20 @@ public class TutorialDirector : MonoBehaviour
 
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = beatrizWin ? 22 : 26,
+            fontSize = characterEnd ? 22 : 26,
             fontStyle = FontStyle.Bold,
-            alignment = beatrizWin ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter
+            alignment = characterEnd ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter
         };
         var bodyStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 15,
-            alignment = beatrizWin ? TextAnchor.UpperLeft : TextAnchor.UpperCenter,
+            alignment = characterEnd ? TextAnchor.UpperLeft : TextAnchor.UpperCenter,
             wordWrap = true
         };
 
         GUI.Label(new Rect(textLeft, textTop, textWidth, 32f), dialogueTitle, titleStyle);
         GUI.color = Color.white;
-        GUI.Label(new Rect(textLeft, textTop + 36f, textWidth, beatrizWin ? 110f : 60f), dialogueBody, bodyStyle);
+        GUI.Label(new Rect(textLeft, textTop + 36f, textWidth, characterEnd ? 110f : 60f), dialogueBody, bodyStyle);
 
         var btnRect = new Rect(rect.x + rect.width * 0.5f - 110f, rect.yMax - 64f, 220f, 40f);
         var btnStyle = new GUIStyle(GUI.skin.button)
