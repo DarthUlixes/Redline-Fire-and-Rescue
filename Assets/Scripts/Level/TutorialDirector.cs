@@ -57,6 +57,7 @@ public class TutorialDirector : MonoBehaviour
     [SerializeField] FireSource targetFire;
     [SerializeField] HydrantInteractable hydrant;
     [SerializeField] float minStepSeconds = 1.4f;
+    [SerializeField] float endDialogueHoldSeconds = 4f;
     [SerializeField] Texture2D beatrizPortrait;
     [SerializeField] Texture2D dantePortrait;
 
@@ -167,17 +168,17 @@ public class TutorialDirector : MonoBehaviour
             case Step.Defeat:
                 if (combat.Equipment != null)
                     combat.Equipment.AllowUse = false;
-                TickEndDismiss();
+                TickEndAutoDismiss();
                 break;
         }
     }
 
-    void TickEndDismiss()
+    void TickEndAutoDismiss()
     {
         if (endDialogueDismissed) return;
-        if (!CanAdvance) return;
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-            Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space))
+        // Last Beatriz line (Success) / defeat copy: show briefly, then auto-hide — no close button.
+        float hold = step == Step.Success ? endDialogueHoldSeconds : Mathf.Max(2.2f, minStepSeconds + 0.6f);
+        if (Time.time - stepEnterTime >= hold)
             DismissEndDialogue();
     }
 
@@ -468,7 +469,10 @@ public class TutorialDirector : MonoBehaviour
 
         if (step == Step.Success || step == Step.Defeat)
         {
-            DrawEndScreen();
+            // Last line shows in the compact dialogue panel, then auto-hides; restart is separate.
+            if (dialogueVisible && !string.IsNullOrEmpty(dialogueTitle))
+                DrawDialogueOverlay();
+            DrawRestartOnly();
             return;
         }
 
@@ -559,78 +563,15 @@ public class TutorialDirector : MonoBehaviour
         }
     }
 
-    void DrawEndScreen()
+    void DrawRestartOnly()
     {
-        GUI.depth = -80;
         var btnStyle = new GUIStyle(GUI.skin.button)
         {
             fontSize = 16,
             fontStyle = FontStyle.Bold
         };
-
-        // After dismiss: only restart — no stuck Beatriz panel.
-        if (endDialogueDismissed || !dialogueVisible || string.IsNullOrEmpty(dialogueTitle))
-        {
-            var btnOnly = new Rect(Screen.width * 0.5f - 110f, Screen.height * 0.5f - 20f, 220f, 40f);
-            if (GUI.Button(btnOnly, "Reiniciar nivel", btnStyle))
-                RestartLevel();
-            return;
-        }
-
-        bool characterEnd = HasCharacterPortrait;
-        var portrait = ActivePortrait;
-        float portraitSize = characterEnd && portrait != null ? 72f : 0f;
-        float w = Mathf.Min(480f, Screen.width - 80f);
-        float h = characterEnd ? 168f : 140f;
-        // Centered modest end card — not bottom overlay over tools.
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f - 20f, w, h);
-
-        GUI.color = new Color(0.04f, 0.05f, 0.07f, 0.94f);
-        GUI.Box(rect, GUIContent.none);
-
-        float textTop = rect.y + 12f;
-        float textLeft = rect.x + 14f;
-        float textWidth = rect.width - 28f;
-
-        if (portraitSize > 0f)
-        {
-            var pRect = new Rect(rect.x + 14f, rect.y + 14f, portraitSize, portraitSize);
-            GUI.color = Color.white;
-            GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
-            textLeft = pRect.xMax + 12f;
-            textWidth = rect.xMax - 14f - textLeft;
-        }
-
-        GUI.color = step == Step.Success
-            ? new Color(0.55f, 0.95f, 0.6f)
-            : new Color(1f, 0.55f, 0.45f);
-
-        var titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 18,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.UpperLeft
-        };
-        var bodyStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 13,
-            alignment = TextAnchor.UpperLeft,
-            wordWrap = true
-        };
-
-        GUI.Label(new Rect(textLeft, textTop, textWidth, 24f), dialogueTitle, titleStyle);
-        GUI.color = Color.white;
-        GUI.Label(new Rect(textLeft, textTop + 26f, textWidth, 70f), dialogueBody, bodyStyle);
-
-        var tip = new GUIStyle(bodyStyle) { fontSize = 11, fontStyle = FontStyle.Italic };
-        GUI.Label(new Rect(textLeft, rect.yMax - 52f, textWidth, 16f), "Enter = cerrar diálogo", tip);
-
-        var btnRect = new Rect(rect.x + rect.width * 0.5f - 100f, rect.yMax - 36f, 200f, 28f);
-        if (GUI.Button(btnRect, "Cerrar diálogo", btnStyle))
-            DismissEndDialogue();
-
-        var restartRect = new Rect(Screen.width * 0.5f - 110f, rect.yMax + 12f, 220f, 36f);
-        if (GUI.Button(restartRect, "Reiniciar nivel", btnStyle))
+        var btnOnly = new Rect(Screen.width * 0.5f - 110f, Screen.height * 0.5f - 20f, 220f, 40f);
+        if (GUI.Button(btnOnly, "Reiniciar nivel", btnStyle))
             RestartLevel();
     }
 
