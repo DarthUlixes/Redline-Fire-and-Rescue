@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 1 tutorial: Spanish dialogue boxes (not world clutter) + win/lose restart.
+/// Level 1 tutorial: Beatriz Spanish dialogue boxes (portrait + beats) + win/lose restart.
 /// </summary>
 public class TutorialDirector : MonoBehaviour
 {
@@ -16,13 +16,31 @@ public class TutorialDirector : MonoBehaviour
         Defeat = 5
     }
 
+    const string SpeakerName = "Beatriz";
+
+    // Exact Level 1 literary lines (2ª entrega) — Beatriz.
+    const string LineEquip =
+        "¡Bienvenido al turno, Dante! Antes de salir a servicio repasemos tu equipo. Presiona [1] para equipar tu manguera de alta presión y [2] para cambiar a tu extintor.";
+    const string LineNozzle =
+        "Usa las teclas [Q] y [E] para alternar la boquilla de tu manguera: el modo Chorro tiene largo alcance y potencia directa, mientras que el modo Cono o Niebla cubre un área amplia para enfriar el ambiente y protegerte del calor.";
+    const string LineAimAttack =
+        "Apunta hacia arriba o hacia abajo con [W] y [S]. Ahora apaga ese foco de incendio frente al camión.";
+    const string LineWin =
+        "¡Excelente trabajo! Acaba de entrar un reporte urgente: incendio en casa habitación. Sube a la unidad, vamos al Nivel 2.";
+
+    // Short playability tip (not a fifth Beatriz literary line): Space uses the tool.
+    const string SpaceTip = "Espacio = usar herramienta · Espacio+[W]/[S] apunta";
+
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource targetFire;
     [SerializeField] float minStepSeconds = 1.6f;
+    [SerializeField] Texture2D beatrizPortrait;
 
     Step step = Step.SelectTool;
     string dialogueTitle = "";
     string dialogueBody = "";
+    bool showBeatrizPortrait;
+    bool showSpaceTip;
     bool choseHose;
     float stepEnterTime;
     bool aimDemoDone;
@@ -37,6 +55,12 @@ public class TutorialDirector : MonoBehaviour
     {
         combat = c;
         targetFire = fire;
+    }
+
+    void Awake()
+    {
+        if (beatrizPortrait == null)
+            beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
     }
 
     void Start()
@@ -110,11 +134,8 @@ public class TutorialDirector : MonoBehaviour
         if (choseHose)
             EnterStep(Step.ConfigureNozzle);
         else
-        {
-            dialogueTitle = "Extintor A";
-            dialogueBody = "El Ext A no usa boquilla. Camina hacia el barril, acércate y mantén Espacio hasta apagar.";
+            // Ext A skips nozzle/aim beats; line 3 still covers "apaga ese foco".
             EnterStep(Step.AttackFire);
-        }
     }
 
     void TickConfigureNozzle()
@@ -123,15 +144,16 @@ public class TutorialDirector : MonoBehaviour
             combat.Equipment.AllowUse = false;
         if (!CanAdvance) return;
 
-        if (Input.GetKeyDown(KeyCode.E) || Input.mouseScrollDelta.y < -0.01f)
-        {
-            combat.Nozzle.SetMode(NozzleMode.Fog);
-            EnterStep(Step.AimHose);
-            return;
-        }
+        bool toggleQ = Input.GetKeyDown(KeyCode.Q) || Input.mouseScrollDelta.y > 0.01f;
+        bool toggleE = Input.GetKeyDown(KeyCode.E) || Input.mouseScrollDelta.y < -0.01f;
+        if (!toggleQ && !toggleE) return;
 
-        if (combat.Nozzle.IsFog)
-            EnterStep(Step.AimHose);
+        if (toggleE)
+            combat.Nozzle.SetMode(NozzleMode.Fog);
+        else
+            combat.Nozzle.SetMode(NozzleMode.Straight);
+
+        EnterStep(Step.AimHose);
     }
 
     void TickAimHose()
@@ -159,15 +181,15 @@ public class TutorialDirector : MonoBehaviour
         var tool = combat.Equipment.ActiveTool;
         if (tool != ToolKind.Hose && tool != ToolKind.ExtA)
         {
+            // System tip only — keep Beatriz literary lines intact when tool is correct.
+            showBeatrizPortrait = false;
+            showSpaceTip = false;
             dialogueTitle = "Herramienta incorrecta";
-            dialogueBody = "Clase A → manguera (1) o Ext A (2).";
+            dialogueBody = "Clase A → manguera [1] o Ext A [2].";
         }
-        else if (choseHose)
+        else if (!showBeatrizPortrait || dialogueBody != LineAimAttack)
         {
-            dialogueTitle = "Ataque sostenido";
-            dialogueBody = combat.Nozzle.IsFog
-                ? "Niebla enfría °C y apaga. Espacio = frente · Espacio+W/S apunta. Si paras, el fuego regenera. Vigila O2 y °C."
-                : "Chorro alcanza más. Espacio = frente · Espacio+W/S apunta. Si paras, regenera. Vigila O2 y °C.";
+            SetBeatrizLine(LineAimAttack, spaceTip: true);
         }
 
         if (targetFire != null && targetFire.IsExtinguished)
@@ -184,49 +206,29 @@ public class TutorialDirector : MonoBehaviour
         switch (next)
         {
             case Step.SelectTool:
-                dialogueTitle = "Nivel 1 — Clase A";
-                dialogueBody =
-                    "Elige herramienta: 1 Manguera · 2 Ext A.\n" +
-                    "Solo hay fuego de sólidos (Clase A).\n" +
-                    "Presiona 1 o 2 para continuar.";
+                SetBeatrizLine(LineEquip, spaceTip: false);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
 
             case Step.ConfigureNozzle:
-                dialogueTitle = "Boquilla";
-                dialogueBody =
-                    "Clase A acepta chorro y niebla.\n" +
-                    "Q = chorro (más alcance) · E = niebla (enfría °C).\n" +
-                    "Presiona E para niebla.";
+                SetBeatrizLine(LineNozzle, spaceTip: false);
                 if (combat?.Nozzle != null) combat.Nozzle.SetMode(NozzleMode.Straight);
                 break;
 
             case Step.AimHose:
                 aimDemoDone = false;
                 peakAimAbs = 0f;
-                dialogueTitle = "Apuntar";
-                dialogueBody =
-                    "Espacio solo = chorro al frente.\n" +
-                    "Espacio + W/↑ = arriba · Espacio + S/↓ = abajo.\n" +
-                    "Prueba apuntar; luego Enter para atacar.";
+                SetBeatrizLine(LineAimAttack, spaceTip: true);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
 
             case Step.AttackFire:
-                if (string.IsNullOrEmpty(dialogueTitle) || dialogueTitle.StartsWith("Nivel") ||
-                    dialogueTitle.StartsWith("Boquilla") || dialogueTitle.StartsWith("Apuntar"))
-                {
-                    dialogueTitle = "Apaga el fuego";
-                    dialogueBody = choseHose
-                        ? "Camina al barril. El °C sube al acercarte (Peligro >260°C). Niebla enfría. Si el traje o el O2 fallan, pierdes."
-                        : "Camina al barril con Ext A. Vigila °C (>260 = Peligro) y O2.";
-                }
+                SetBeatrizLine(LineAimAttack, spaceTip: true);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = true;
                 break;
 
             case Step.Success:
-                dialogueTitle = "¡Fuego extinguido!";
-                dialogueBody = "Tutorial completo. Puedes reiniciar el nivel para practicar otra vez.";
+                SetBeatrizLine(LineWin, spaceTip: false);
                 if (combat?.Equipment != null) combat.Equipment.AllowUse = false;
                 if (!endLogged)
                 {
@@ -236,6 +238,8 @@ public class TutorialDirector : MonoBehaviour
                 break;
 
             case Step.Defeat:
+                showBeatrizPortrait = false;
+                showSpaceTip = false;
                 dialogueTitle = "Derrota";
                 string reason = "Misión fallida.";
                 if (combat?.Oxygen != null && combat.Oxygen.Failed)
@@ -255,6 +259,14 @@ public class TutorialDirector : MonoBehaviour
         }
     }
 
+    void SetBeatrizLine(string body, bool spaceTip)
+    {
+        dialogueTitle = SpeakerName;
+        dialogueBody = body;
+        showBeatrizPortrait = true;
+        showSpaceTip = spaceTip;
+    }
+
     void OnGUI()
     {
         if (step == Step.Success || step == Step.Defeat)
@@ -266,13 +278,31 @@ public class TutorialDirector : MonoBehaviour
         if (string.IsNullOrEmpty(dialogueTitle))
             return;
 
-        float w = Mathf.Min(560f, Screen.width - 40f);
-        float h = 148f;
+        DrawDialogueBox();
+    }
+
+    void DrawDialogueBox()
+    {
+        float portraitSize = showBeatrizPortrait && beatrizPortrait != null ? 96f : 0f;
+        float pad = 16f;
+        float w = Mathf.Min(640f, Screen.width - 40f);
+        float h = showSpaceTip ? 168f : 148f;
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height - h - 28f, w, h);
 
         GUI.color = new Color(0.06f, 0.08f, 0.1f, 0.92f);
         GUI.Box(rect, GUIContent.none);
         GUI.color = Color.white;
+
+        float textLeft = rect.x + pad;
+        float textWidth = rect.width - pad * 2f;
+
+        if (portraitSize > 0f)
+        {
+            var pRect = new Rect(rect.x + pad, rect.y + pad, portraitSize, portraitSize);
+            GUI.DrawTexture(pRect, beatrizPortrait, ScaleMode.ScaleToFit, true);
+            textLeft = pRect.xMax + 12f;
+            textWidth = rect.xMax - pad - textLeft;
+        }
 
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
@@ -288,8 +318,9 @@ public class TutorialDirector : MonoBehaviour
             wordWrap = true
         };
 
-        GUI.Label(new Rect(rect.x + 16f, rect.y + 10f, rect.width - 32f, 26f), dialogueTitle, titleStyle);
-        GUI.Label(new Rect(rect.x + 16f, rect.y + 38f, rect.width - 32f, 70f), dialogueBody, bodyStyle);
+        GUI.Label(new Rect(textLeft, rect.y + 10f, textWidth, 26f), dialogueTitle, titleStyle);
+        float bodyH = showSpaceTip ? 78f : 88f;
+        GUI.Label(new Rect(textLeft, rect.y + 38f, textWidth, bodyH), dialogueBody, bodyStyle);
 
         string footer = step switch
         {
@@ -301,6 +332,14 @@ public class TutorialDirector : MonoBehaviour
         };
         var foot = new GUIStyle(bodyStyle) { fontSize = 12, alignment = TextAnchor.LowerRight };
         GUI.Label(new Rect(rect.x + 16f, rect.yMax - 28f, rect.width - 32f, 20f), footer, foot);
+
+        if (showSpaceTip)
+        {
+            var tip = new GUIStyle(bodyStyle) { fontSize = 12, fontStyle = FontStyle.Italic };
+            GUI.color = new Color(0.85f, 0.9f, 1f, 0.95f);
+            GUI.Label(new Rect(textLeft, rect.yMax - 48f, textWidth, 18f), SpaceTip, tip);
+            GUI.color = Color.white;
+        }
 
         if (!CanAdvance)
         {
@@ -315,32 +354,49 @@ public class TutorialDirector : MonoBehaviour
 
     void DrawEndScreen()
     {
-        float w = Mathf.Min(480f, Screen.width - 48f);
-        float h = 200f;
+        bool beatrizWin = step == Step.Success && showBeatrizPortrait;
+        float portraitSize = beatrizWin && beatrizPortrait != null ? 100f : 0f;
+        float w = Mathf.Min(560f, Screen.width - 48f);
+        float h = beatrizWin ? 260f : 200f;
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
 
         GUI.color = new Color(0.04f, 0.05f, 0.07f, 0.94f);
         GUI.Box(rect, GUIContent.none);
+
+        float textTop = rect.y + 18f;
+        float textLeft = rect.x + 24f;
+        float textWidth = rect.width - 48f;
+
+        if (portraitSize > 0f)
+        {
+            var pRect = new Rect(rect.x + 24f, rect.y + 20f, portraitSize, portraitSize);
+            GUI.color = Color.white;
+            GUI.DrawTexture(pRect, beatrizPortrait, ScaleMode.ScaleToFit, true);
+            textLeft = pRect.xMax + 14f;
+            textWidth = rect.xMax - 24f - textLeft;
+            textTop = rect.y + 18f;
+        }
+
         GUI.color = step == Step.Success
             ? new Color(0.55f, 0.95f, 0.6f)
             : new Color(1f, 0.55f, 0.45f);
 
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 26,
+            fontSize = beatrizWin ? 22 : 26,
             fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
+            alignment = beatrizWin ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter
         };
         var bodyStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 15,
-            alignment = TextAnchor.UpperCenter,
+            alignment = beatrizWin ? TextAnchor.UpperLeft : TextAnchor.UpperCenter,
             wordWrap = true
         };
 
-        GUI.Label(new Rect(rect.x, rect.y + 18f, rect.width, 36f), dialogueTitle, titleStyle);
+        GUI.Label(new Rect(textLeft, textTop, textWidth, 32f), dialogueTitle, titleStyle);
         GUI.color = Color.white;
-        GUI.Label(new Rect(rect.x + 24f, rect.y + 60f, rect.width - 48f, 60f), dialogueBody, bodyStyle);
+        GUI.Label(new Rect(textLeft, textTop + 36f, textWidth, beatrizWin ? 110f : 60f), dialogueBody, bodyStyle);
 
         var btnRect = new Rect(rect.x + rect.width * 0.5f - 110f, rect.yMax - 64f, 220f, 40f);
         var btnStyle = new GUIStyle(GUI.skin.button)
