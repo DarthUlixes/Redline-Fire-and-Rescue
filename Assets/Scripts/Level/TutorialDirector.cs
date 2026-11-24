@@ -73,6 +73,8 @@ public class TutorialDirector : MonoBehaviour
     bool endLogged;
     float hydrantLitersAtEnter;
     bool hydrantRefillDone;
+    bool dialogueVisible = true;
+    bool endDialogueDismissed;
 
     public Step CurrentStep => step;
     public bool IsComplete => step == Step.Success;
@@ -165,8 +167,34 @@ public class TutorialDirector : MonoBehaviour
             case Step.Defeat:
                 if (combat.Equipment != null)
                     combat.Equipment.AllowUse = false;
+                TickEndDismiss();
                 break;
         }
+    }
+
+    void TickEndDismiss()
+    {
+        if (endDialogueDismissed) return;
+        if (!CanAdvance) return;
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
+            Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space))
+            DismissEndDialogue();
+    }
+
+    void DismissEndDialogue()
+    {
+        endDialogueDismissed = true;
+        dialogueVisible = false;
+        ClearDialogue();
+    }
+
+    void ClearDialogue()
+    {
+        speaker = DialogueSpeaker.None;
+        dialogueTitle = "";
+        dialogueBody = "";
+        showSpaceTip = false;
+        showContinueTip = false;
     }
 
     static Step NextAfterExplain(Step s) => s switch
@@ -329,6 +357,8 @@ public class TutorialDirector : MonoBehaviour
         aimDemoDone = false;
         peakAimAbs = 0f;
         hydrantRefillDone = false;
+        endDialogueDismissed = false;
+        dialogueVisible = true;
 
         switch (next)
         {
@@ -433,13 +463,16 @@ public class TutorialDirector : MonoBehaviour
 
     void OnGUI()
     {
+        // Lower depth = drawn later / on top (IMGUI sort order).
+        GUI.depth = -80;
+
         if (step == Step.Success || step == Step.Defeat)
         {
             DrawEndScreen();
             return;
         }
 
-        if (string.IsNullOrEmpty(dialogueTitle))
+        if (!dialogueVisible || string.IsNullOrEmpty(dialogueTitle))
             return;
 
         DrawDialogueOverlay();
@@ -447,26 +480,22 @@ public class TutorialDirector : MonoBehaviour
 
     void DrawDialogueOverlay()
     {
-        // Dim backdrop so Beatriz panel reads as a clear overlay, not a corner tip.
-        GUI.color = new Color(0f, 0f, 0f, 0.35f);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
+        // Compact top panel — above tool HUD (bottom-left), no heavy fullscreen dim.
         var portrait = ActivePortrait;
-        float portraitSize = HasCharacterPortrait && portrait != null ? 128f : 0f;
-        float w = Mathf.Min(820f, Screen.width - 48f);
-        float h = 210f;
-        if (showSpaceTip || showContinueTip) h += 22f;
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height - h - 36f, w, h);
+        float portraitSize = HasCharacterPortrait && portrait != null ? 64f : 0f;
+        float w = Mathf.Min(520f, Screen.width - 280f); // leave room for top-right water/PSI HUD
+        float h = 108f;
+        if (showSpaceTip || showContinueTip) h += 16f;
+        // Top-center: clear of tool strip (bottom-left) and fire objective (bottom-right).
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
 
-        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.94f);
+        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
         GUI.Box(rect, GUIContent.none);
-        // Gold accent bar
         GUI.color = new Color(0.92f, 0.72f, 0.22f, 0.95f);
-        GUI.DrawTexture(new Rect(rect.x, rect.y, 6f, rect.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        float pad = 18f;
+        float pad = 10f;
         float textLeft = rect.x + pad;
         float textWidth = rect.width - pad * 2f;
 
@@ -474,26 +503,26 @@ public class TutorialDirector : MonoBehaviour
         {
             var pRect = new Rect(rect.x + pad, rect.y + pad, portraitSize, portraitSize);
             GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
-            textLeft = pRect.xMax + 16f;
+            textLeft = pRect.xMax + 10f;
             textWidth = rect.xMax - pad - textLeft;
         }
 
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 22,
+            fontSize = 15,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.UpperLeft,
             wordWrap = true
         };
         var bodyStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 17,
+            fontSize = 13,
             alignment = TextAnchor.UpperLeft,
             wordWrap = true
         };
 
-        GUI.Label(new Rect(textLeft, rect.y + 14f, textWidth, 28f), dialogueTitle, titleStyle);
-        GUI.Label(new Rect(textLeft, rect.y + 46f, textWidth, 110f), dialogueBody, bodyStyle);
+        GUI.Label(new Rect(textLeft, rect.y + 8f, textWidth, 20f), dialogueTitle, titleStyle);
+        GUI.Label(new Rect(textLeft, rect.y + 28f, textWidth, 58f), dialogueBody, bodyStyle);
 
         string footer = step switch
         {
@@ -507,15 +536,15 @@ public class TutorialDirector : MonoBehaviour
             Step.AttackFire => "○ ○ ○ ○ ○ ○ ○ ●",
             _ => ""
         };
-        var foot = new GUIStyle(bodyStyle) { fontSize = 12, alignment = TextAnchor.LowerRight };
-        GUI.Label(new Rect(rect.x + 16f, rect.yMax - 26f, rect.width - 32f, 18f), footer, foot);
+        var foot = new GUIStyle(bodyStyle) { fontSize = 10, alignment = TextAnchor.LowerRight };
+        GUI.Label(new Rect(rect.x + 10f, rect.yMax - 18f, rect.width - 20f, 14f), footer, foot);
 
         if (showSpaceTip || showContinueTip)
         {
-            var tip = new GUIStyle(bodyStyle) { fontSize = 13, fontStyle = FontStyle.Italic };
+            var tip = new GUIStyle(bodyStyle) { fontSize = 11, fontStyle = FontStyle.Italic };
             GUI.color = new Color(0.85f, 0.9f, 1f, 0.95f);
             string tipText = showContinueTip ? ContinueTip : SpaceTip;
-            GUI.Label(new Rect(textLeft, rect.yMax - 48f, textWidth, 20f), tipText, tip);
+            GUI.Label(new Rect(textLeft, rect.yMax - 34f, textWidth, 16f), tipText, tip);
             GUI.color = Color.white;
         }
 
@@ -524,38 +553,52 @@ public class TutorialDirector : MonoBehaviour
             float left = minStepSeconds - (Time.time - stepEnterTime);
             if (left > 0.05f)
             {
-                var wait = new GUIStyle(bodyStyle) { fontSize = 12 };
-                GUI.Label(new Rect(rect.x + 16f, rect.yMax - 26f, 160f, 18f), $"… {left:0.0}s", wait);
+                var wait = new GUIStyle(bodyStyle) { fontSize = 10 };
+                GUI.Label(new Rect(rect.x + 10f, rect.yMax - 18f, 100f, 14f), $"… {left:0.0}s", wait);
             }
         }
     }
 
     void DrawEndScreen()
     {
-        bool characterEnd = step == Step.Success && HasCharacterPortrait;
+        GUI.depth = -80;
+        var btnStyle = new GUIStyle(GUI.skin.button)
+        {
+            fontSize = 16,
+            fontStyle = FontStyle.Bold
+        };
+
+        // After dismiss: only restart — no stuck Beatriz panel.
+        if (endDialogueDismissed || !dialogueVisible || string.IsNullOrEmpty(dialogueTitle))
+        {
+            var btnOnly = new Rect(Screen.width * 0.5f - 110f, Screen.height * 0.5f - 20f, 220f, 40f);
+            if (GUI.Button(btnOnly, "Reiniciar nivel", btnStyle))
+                RestartLevel();
+            return;
+        }
+
+        bool characterEnd = HasCharacterPortrait;
         var portrait = ActivePortrait;
-        float portraitSize = characterEnd && portrait != null ? 110f : 0f;
-        float w = Mathf.Min(620f, Screen.width - 48f);
-        float h = characterEnd ? 280f : 200f;
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
+        float portraitSize = characterEnd && portrait != null ? 72f : 0f;
+        float w = Mathf.Min(480f, Screen.width - 80f);
+        float h = characterEnd ? 168f : 140f;
+        // Centered modest end card — not bottom overlay over tools.
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f - 20f, w, h);
 
-        GUI.color = new Color(0f, 0f, 0f, 0.45f);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-
-        GUI.color = new Color(0.04f, 0.05f, 0.07f, 0.96f);
+        GUI.color = new Color(0.04f, 0.05f, 0.07f, 0.94f);
         GUI.Box(rect, GUIContent.none);
 
-        float textTop = rect.y + 18f;
-        float textLeft = rect.x + 24f;
-        float textWidth = rect.width - 48f;
+        float textTop = rect.y + 12f;
+        float textLeft = rect.x + 14f;
+        float textWidth = rect.width - 28f;
 
         if (portraitSize > 0f)
         {
-            var pRect = new Rect(rect.x + 24f, rect.y + 20f, portraitSize, portraitSize);
+            var pRect = new Rect(rect.x + 14f, rect.y + 14f, portraitSize, portraitSize);
             GUI.color = Color.white;
             GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
-            textLeft = pRect.xMax + 14f;
-            textWidth = rect.xMax - 24f - textLeft;
+            textLeft = pRect.xMax + 12f;
+            textWidth = rect.xMax - 14f - textLeft;
         }
 
         GUI.color = step == Step.Success
@@ -564,28 +607,30 @@ public class TutorialDirector : MonoBehaviour
 
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = characterEnd ? 22 : 26,
+            fontSize = 18,
             fontStyle = FontStyle.Bold,
-            alignment = characterEnd ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter
+            alignment = TextAnchor.UpperLeft
         };
         var bodyStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 16,
-            alignment = characterEnd ? TextAnchor.UpperLeft : TextAnchor.UpperCenter,
+            fontSize = 13,
+            alignment = TextAnchor.UpperLeft,
             wordWrap = true
         };
 
-        GUI.Label(new Rect(textLeft, textTop, textWidth, 32f), dialogueTitle, titleStyle);
+        GUI.Label(new Rect(textLeft, textTop, textWidth, 24f), dialogueTitle, titleStyle);
         GUI.color = Color.white;
-        GUI.Label(new Rect(textLeft, textTop + 36f, textWidth, characterEnd ? 120f : 60f), dialogueBody, bodyStyle);
+        GUI.Label(new Rect(textLeft, textTop + 26f, textWidth, 70f), dialogueBody, bodyStyle);
 
-        var btnRect = new Rect(rect.x + rect.width * 0.5f - 110f, rect.yMax - 64f, 220f, 40f);
-        var btnStyle = new GUIStyle(GUI.skin.button)
-        {
-            fontSize = 18,
-            fontStyle = FontStyle.Bold
-        };
-        if (GUI.Button(btnRect, "Reiniciar nivel", btnStyle))
+        var tip = new GUIStyle(bodyStyle) { fontSize = 11, fontStyle = FontStyle.Italic };
+        GUI.Label(new Rect(textLeft, rect.yMax - 52f, textWidth, 16f), "Enter = cerrar diálogo", tip);
+
+        var btnRect = new Rect(rect.x + rect.width * 0.5f - 100f, rect.yMax - 36f, 200f, 28f);
+        if (GUI.Button(btnRect, "Cerrar diálogo", btnStyle))
+            DismissEndDialogue();
+
+        var restartRect = new Rect(Screen.width * 0.5f - 110f, rect.yMax + 12f, 220f, 36f);
+        if (GUI.Button(restartRect, "Reiniciar nivel", btnStyle))
             RestartLevel();
     }
 

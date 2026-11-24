@@ -61,9 +61,11 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Hydrant prop (keyed PNG) slightly forward of truck so supply works near spawn.
+        // Hydrant prop (keyed PNG) — 1/4 of prior 1.35 scale (×0.25).
+        const float hydrantScale = 1.35f * 0.25f; // 0.3375
         var hydrantSprite = LoadHydrantSprite();
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.15f, 0.55f, 0f), new Vector3(1.35f, 1.35f, 1f),
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.15f, 0.18f, 0f),
+            new Vector3(hydrantScale, hydrantScale, 1f),
             hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
         var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
         hydrantSr.sortingOrder = 5;
@@ -71,7 +73,9 @@ public class Level1TutorialBuilder : MonoBehaviour
             hydrantSr.sprite.texture.filterMode = FilterMode.Point;
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
         hCol.isTrigger = true;
-        hCol.size = new Vector2(2.2f, 1.6f);
+        // Local size scaled up so world interact radius stays usable at ×0.3375.
+        hCol.size = new Vector2(6.5f, 5.5f);
+        hCol.offset = new Vector2(0f, 1.2f);
         var hydrant = hydrantGo.AddComponent<HydrantInteractable>();
         hydrant.BindTruck(water);
         hydrant.SpanishLabels = true;
