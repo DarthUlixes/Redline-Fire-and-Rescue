@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Combat HUD: O2 / Traje / Calor / Agua icons + colored text.
+/// Combat HUD: O2 / Traje / Calor / Agua / PSI / tool slots 1–3 / incendios.
 /// Icons: Resources/HUD (also Assets/Art/UI).
 /// </summary>
 public class CombatHUD : MonoBehaviour
@@ -13,15 +13,22 @@ public class CombatHUD : MonoBehaviour
     [SerializeField] Texture2D iconAgua;
     [SerializeField] Texture2D iconPsi;
     [SerializeField] Texture2D iconCalor;
+    [SerializeField] Texture2D iconManguera;
+    [SerializeField] Texture2D iconExtintor;
+    [SerializeField] Texture2D iconHacha;
+    [SerializeField] Texture2D iconIncendios;
 
     static readonly Color BlueUi = new Color(0.35f, 0.7f, 1f);
     static readonly Color GreenUi = new Color(0.35f, 0.9f, 0.4f);
     static readonly Color YellowUi = new Color(1f, 0.9f, 0.25f);
     static readonly Color OrangeUi = new Color(1f, 0.55f, 0.15f);
     static readonly Color RedUi = new Color(1f, 0.28f, 0.22f);
+    static readonly Color ActiveToolBg = new Color(0.95f, 0.78f, 0.2f, 0.95f);
+    static readonly Color IdleToolBg = new Color(0.12f, 0.14f, 0.18f, 0.88f);
 
     const float IconSize = 28f;
     const float RowH = 34f;
+    const float ToolIconSize = 40f;
 
     public void Bind(FirefighterCombatController c, bool useSpanish = false)
     {
@@ -39,6 +46,10 @@ public class CombatHUD : MonoBehaviour
         if (iconAgua == null) iconAgua = Resources.Load<Texture2D>("HUD/icon-agua");
         if (iconPsi == null) iconPsi = Resources.Load<Texture2D>("HUD/icon-psi");
         if (iconCalor == null) iconCalor = Resources.Load<Texture2D>("HUD/icon-calor");
+        if (iconManguera == null) iconManguera = Resources.Load<Texture2D>("HUD/icon-manguera");
+        if (iconExtintor == null) iconExtintor = Resources.Load<Texture2D>("HUD/icon-extintor");
+        if (iconHacha == null) iconHacha = Resources.Load<Texture2D>("HUD/icon-hacha");
+        if (iconIncendios == null) iconIncendios = Resources.Load<Texture2D>("HUD/icon-incendios");
     }
 
     void OnGUI()
@@ -116,44 +127,100 @@ public class CombatHUD : MonoBehaviour
         }
         GUILayout.EndArea();
 
-        GUILayout.BeginArea(new Rect(pad, Screen.height - 120f, 440f, 110f));
-        GUILayout.BeginHorizontal();
-        for (int i = 0; i < eq.Tools.Length; i++)
-        {
-            var tool = eq.Tools[i];
-            string mark = i == eq.ActiveIndex ? ">" : " ";
-            string charge = tool.infiniteWhileSupplied
-                ? (truck != null ? $"{truck.Liters:0}L" : (spanish ? "mang." : "hose"))
-                : $"{tool.charge:0}";
-            GUILayout.Box($"{mark}[{i + 1}] {tool.displayName}\n{charge}", GUILayout.Width(95f), GUILayout.Height(54f));
-        }
-        GUILayout.EndHorizontal();
-        if (eq.ActiveTool == ToolKind.Hose)
-        {
-            GUILayout.Label(spanish
-                ? $"Boquilla: {nozzle.ModeLabel}  · Espacio  · Espacio+W/S  · Niebla enfría °C"
-                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S  · Fog cools °C", labelStyle);
-        }
-        else if (spanish)
-        {
-            GUILayout.Label("Espacio = usar herramienta", labelStyle);
-        }
-        GUILayout.EndArea();
-
-        int outCount = combat.CountExtinguished();
-        int total = Mathf.Max(1, combat.CountFires());
-        float pctOut = (1f - combat.TotalFireRemaining01()) * 100f;
-        GUILayout.BeginArea(new Rect(Screen.width - 280f - pad, Screen.height - 90f, 280f, 80f));
-        GUILayout.Box(spanish
-            ? $"OBJETIVO\nFuegos {outCount}/{total} · {pctOut:0}%"
-            : $"OBJECTIVE\nFires {outCount}/{total} · {pctOut:0}%");
-        GUILayout.EndArea();
+        DrawToolStrip(eq, nozzle, pad, labelStyle);
+        DrawFireObjective(pad, boxStyle);
 
         if (combat.HasFeedback)
         {
             var style = new GUIStyle(GUI.skin.box) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
             GUI.Box(new Rect(Screen.width * 0.5f - 230f, Screen.height - 160f, 460f, 40f), combat.LastFeedback, style);
         }
+    }
+
+    void DrawToolStrip(EquipmentSystem eq, NozzleSystem nozzle, float pad, GUIStyle labelStyle)
+    {
+        if (eq == null) return;
+
+        Texture2D[] icons = { iconManguera, iconExtintor, iconHacha };
+        string[] keys = { "1", "2", "3" };
+        int slots = Mathf.Min(3, eq.Tools.Length);
+
+        float stripW = slots * 92f + 20f;
+        GUILayout.BeginArea(new Rect(pad, Screen.height - 128f, stripW, 118f));
+        GUILayout.BeginHorizontal();
+        for (int i = 0; i < slots; i++)
+        {
+            bool active = i == eq.ActiveIndex;
+            var tool = eq.Tools[i];
+            string charge = tool.infiniteWhileSupplied
+                ? (combat.Truck != null ? $"{combat.Truck.Liters:0}L" : (spanish ? "mang." : "hose"))
+                : $"{tool.charge:0}";
+
+            Rect slot = GUILayoutUtility.GetRect(86f, 72f, GUILayout.Width(86f), GUILayout.Height(72f));
+            Color prev = GUI.color;
+            GUI.color = active ? ActiveToolBg : IdleToolBg;
+            GUI.Box(slot, GUIContent.none);
+            GUI.color = Color.white;
+
+            if (icons[i] != null)
+            {
+                float ix = slot.x + (slot.width - ToolIconSize) * 0.5f;
+                GUI.DrawTexture(new Rect(ix, slot.y + 6f, ToolIconSize, ToolIconSize), icons[i], ScaleMode.ScaleToFit, true);
+            }
+
+            var keyStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.UpperLeft
+            };
+            GUI.Label(new Rect(slot.x + 6f, slot.y + 4f, 24f, 18f), keys[i], keyStyle);
+
+            var nameStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                alignment = TextAnchor.LowerCenter,
+                wordWrap = true
+            };
+            string name = !string.IsNullOrEmpty(tool.displayName) ? tool.displayName : keys[i];
+            GUI.Label(new Rect(slot.x + 2f, slot.yMax - 28f, slot.width - 4f, 26f), $"{name}\n{charge}", nameStyle);
+            GUI.color = prev;
+        }
+        GUILayout.EndHorizontal();
+
+        if (eq.ActiveTool == ToolKind.Hose && nozzle != null)
+        {
+            GUILayout.Label(spanish
+                ? $"Boquilla: {nozzle.ModeLabel}  · Espacio  · Espacio+W/S"
+                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S", labelStyle);
+        }
+        else if (spanish)
+        {
+            GUILayout.Label("Espacio = usar herramienta", labelStyle);
+        }
+        GUILayout.EndArea();
+    }
+
+    void DrawFireObjective(float pad, GUIStyle boxStyle)
+    {
+        int outCount = combat.CountExtinguished();
+        int total = Mathf.Max(1, combat.CountFires());
+        float pctOut = (1f - combat.TotalFireRemaining01()) * 100f;
+        string text = spanish
+            ? $"INCENDIOS  {outCount}/{total}  · {pctOut:0}%"
+            : $"FIRES  {outCount}/{total}  · {pctOut:0}%";
+
+        float w = 300f;
+        var area = new Rect(Screen.width - w - pad, Screen.height - 90f, w, 70f);
+        GUI.BeginGroup(area);
+        GUI.color = new Color(0.1f, 0.12f, 0.15f, 0.9f);
+        GUI.Box(new Rect(0, 0, w, 64f), GUIContent.none);
+        GUI.color = Color.white;
+        if (iconIncendios != null)
+            GUI.DrawTexture(new Rect(10f, 12f, 40f, 40f), iconIncendios, ScaleMode.ScaleToFit, true);
+        var style = new GUIStyle(boxStyle) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
+        GUI.Label(new Rect(58f, 12f, w - 70f, 40f), text, style);
+        GUI.EndGroup();
     }
 
     static void DrawIconRow(Texture2D icon, string text, GUIStyle boxStyle, Color tint)

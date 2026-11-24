@@ -39,6 +39,9 @@ public class NozzleSystem : MonoBehaviour
         ? (SpanishLabels ? "CHORRO" : "STRAIGHT")
         : (SpanishLabels ? "NIEBLA" : "FOG");
 
+    /// <summary>When false, Q/E/scroll nozzle toggles are ignored (tutorial gating).</summary>
+    public bool AllowModeToggle { get; set; } = true;
+
     public void SetMode(NozzleMode next) => mode = next;
 
     public void Toggle()
@@ -68,6 +71,8 @@ public class NozzleSystem : MonoBehaviour
                 mode = demoMode.Value;
             return;
         }
+
+        if (!AllowModeToggle) return;
 
         float scroll = Input.mouseScrollDelta.y;
         if (scroll > 0.01f || Input.GetKeyDown(KeyCode.Q))

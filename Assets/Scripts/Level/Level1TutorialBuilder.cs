@@ -61,15 +61,21 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Hydrant slightly forward of truck so supply still works near spawn.
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.15f, 0.7f, 0f), new Vector3(1.1f, 1.5f, 1f),
-            TutorialSpriteFactory.Hydrant, Color.white);
-        hydrantGo.GetComponent<SpriteRenderer>().sortingOrder = 5;
+        // Hydrant prop (keyed PNG) slightly forward of truck so supply works near spawn.
+        var hydrantSprite = LoadHydrantSprite();
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.15f, 0.55f, 0f), new Vector3(1.35f, 1.35f, 1f),
+            hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
+        var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
+        hydrantSr.sortingOrder = 5;
+        if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
+            hydrantSr.sprite.texture.filterMode = FilterMode.Point;
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
         hCol.isTrigger = true;
-        hCol.size = new Vector2(2.2f, 1.4f);
+        hCol.size = new Vector2(2.2f, 1.6f);
         var hydrant = hydrantGo.AddComponent<HydrantInteractable>();
         hydrant.BindTruck(water);
+        hydrant.SpanishLabels = true;
+        hydrant.AllowInteract = false;
 
         // Class A fire far down the runway — walk time before engagement.
         var fireGo = new GameObject("Fire_ClassA");
@@ -154,7 +160,18 @@ public class Level1TutorialBuilder : MonoBehaviour
         var directorGo = new GameObject("TutorialDirector");
         directorGo.transform.SetParent(transform, false);
         var director = directorGo.AddComponent<TutorialDirector>();
-        director.Bind(combat, fire);
+        director.Bind(combat, fire, hydrant);
+    }
+
+    static Sprite LoadHydrantSprite()
+    {
+        var fromResources = Resources.Load<Sprite>("Props/Hidrante");
+        if (fromResources != null) return fromResources;
+
+        var tex = Resources.Load<Texture2D>("Props/Hidrante");
+        if (tex == null) return null;
+        tex.filterMode = FilterMode.Point;
+        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0f), 64f);
     }
 
     void BuildSolidGroundAndWalls()
@@ -256,10 +273,13 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         var equipment = root.AddComponent<EquipmentSystem>();
         equipment.AllowUse = false;
+        equipment.AllowHotkeys = false;
+        equipment.AllowedSelectMask = 0;
         equipment.SetUseSpaceToFire(true);
         equipment.ApplySpanishDisplayNames();
         var nozzle = root.AddComponent<NozzleSystem>();
         nozzle.SpanishLabels = true;
+        nozzle.AllowModeToggle = false;
         root.AddComponent<OxygenSystem>();
         root.AddComponent<HeatSystem>();
         var combat = root.AddComponent<FirefighterCombatController>();

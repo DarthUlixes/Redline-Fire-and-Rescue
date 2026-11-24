@@ -14,6 +14,12 @@ public class HydrantInteractable : MonoBehaviour
     public bool PlayerInRange => playerInRange;
     public TruckWaterSystem Truck => truck;
 
+    /// <summary>When false, supply cannot start (tutorial gating).</summary>
+    public bool AllowInteract { get; set; } = true;
+
+    /// <summary>Spanish world label for Level 1.</summary>
+    public bool SpanishLabels { get; set; }
+
     public void BindTruck(TruckWaterSystem water)
     {
         truck = water;
@@ -33,23 +39,30 @@ public class HydrantInteractable : MonoBehaviour
         label.characterSize = 0.11f;
         label.fontSize = 42;
         label.color = new Color(0.4f, 0.75f, 1f);
-        label.text = "HYDRANT\n[E] Hold";
+        label.text = SpanishLabels ? "HIDRANTE\n[E] Mantén" : "HYDRANT\n[E] Hold";
     }
 
     void Update()
     {
         if (label == null || truck == null) return;
+        if (!AllowInteract)
+        {
+            label.text = SpanishLabels ? "HIDRANTE" : "HYDRANT";
+            return;
+        }
         if (truck.IsSupplying)
-            label.text = $"SUPPLYING\n{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%";
+            label.text = SpanishLabels
+                ? $"ABASTECIENDO\n{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%"
+                : $"SUPPLYING\n{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%";
         else if (playerInRange)
-            label.text = "HYDRANT\n[E] Hold";
+            label.text = SpanishLabels ? "HIDRANTE\n[E] Mantén" : "HYDRANT\n[E] Hold";
         else
-            label.text = "HYDRANT";
+            label.text = SpanishLabels ? "HIDRANTE" : "HYDRANT";
     }
 
     public bool TryInteract(bool holdInteract)
     {
-        if (!playerInRange || truck == null) return false;
+        if (!AllowInteract || !playerInRange || truck == null) return false;
         if (holdInteract)
         {
             truck.BeginSupply();

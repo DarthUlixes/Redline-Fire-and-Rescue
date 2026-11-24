@@ -43,6 +43,15 @@ public class EquipmentSystem : MonoBehaviour
     /// <summary>When false, tool use (spray) is ignored — used by tutorial step gating.</summary>
     public bool AllowUse { get; set; } = true;
 
+    /// <summary>When false, number hotkeys are ignored (tutorial can still call Select).</summary>
+    public bool AllowHotkeys { get; set; } = true;
+
+    /// <summary>
+    /// Bitmask of tool indices selectable via hotkeys. -1 = all.
+    /// Bit 0 = key 1, bit 1 = key 2, etc.
+    /// </summary>
+    public int AllowedSelectMask { get; set; } = -1;
+
     /// <summary>Level 1: Space fires the active tool instead of left mouse / Fire1 / F.</summary>
     public void SetUseSpaceToFire(bool enabled) => useSpaceToFire = enabled;
 
@@ -54,11 +63,18 @@ public class EquipmentSystem : MonoBehaviour
             switch (tools[i].kind)
             {
                 case ToolKind.Hose: tools[i].displayName = "Manguera"; break;
-                case ToolKind.ExtA: tools[i].displayName = "Ext A"; break;
-                case ToolKind.ExtB: tools[i].displayName = "Ext B"; break;
+                case ToolKind.ExtA: tools[i].displayName = "Extintor"; break;
+                case ToolKind.ExtB: tools[i].displayName = "Hacha"; break;
                 case ToolKind.ExtC: tools[i].displayName = "Ext C"; break;
             }
         }
+    }
+
+    bool CanHotkeySelect(int index)
+    {
+        if (!AllowHotkeys) return false;
+        if (AllowedSelectMask < 0) return true;
+        return (AllowedSelectMask & (1 << index)) != 0;
     }
 
     public float GetCharge(ToolKind kind)
@@ -119,10 +135,10 @@ public class EquipmentSystem : MonoBehaviour
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) Select(0);
-        if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) Select(1);
-        if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) Select(2);
-        if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) Select(3);
+        if ((Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) && CanHotkeySelect(0)) Select(0);
+        if ((Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) && CanHotkeySelect(1)) Select(1);
+        if ((Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) && CanHotkeySelect(2)) Select(2);
+        if ((Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) && CanHotkeySelect(3)) Select(3);
 
         if (useSpaceToFire)
             IsUsing = AllowUse && Input.GetKey(KeyCode.Space);
