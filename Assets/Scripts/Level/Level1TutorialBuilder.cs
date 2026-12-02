@@ -28,7 +28,7 @@ public class Level1TutorialBuilder : MonoBehaviour
     // BoxCollider2D Size ≈ (6.5, 5.5), Offset ≈ (0, 2.4) in local units at hydrantScale.
     public const float HydrantX = 9.25f;
     /// <summary>World Y for hydrant feet / floor edge. Lower (negative) to sink onto the sidewalk.</summary>
-    public const float HydrantY = 0f; // seats opaque feet on GroundTopY after pad crop; Jorge edits Y here
+    public const float HydrantY = -1f; // Jorge: lower onto floor edge
     public const float HydrantScale = 1.35f * 0.25f; // 0.3375
 
     [SerializeField] bool buildOnAwake = true;
