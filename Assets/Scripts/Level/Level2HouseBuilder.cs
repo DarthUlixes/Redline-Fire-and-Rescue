@@ -7,18 +7,18 @@ using UnityEngine;
 public class Level2HouseBuilder : MonoBehaviour
 {
     // Extra spacing outdoor → entry door → room → boss door → boss.
-    const float DoorX = 34f;
-    const float BossDoorX = 70f;
-    const float GroundCenterX = 48f;
+    const float DoorX = 46f;
+    const float BossDoorX = 96f;
+    const float GroundCenterX = 62f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 124f;
+    const float GroundWidth = 155f;
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
     static readonly Vector3 TruckPos = new Vector3(0.6f, GroundTopY, 0f);
-    // Clear gap between truck and hydrant (was too tight at 5.2).
-    static readonly Vector3 HydrantPos = new Vector3(8.4f, GroundTopY, 0f);
-    const float BossFireX = 94f;
+    // Wide clear gap truck ↔ hydrant (was 8.4).
+    static readonly Vector3 HydrantPos = new Vector3(13.2f, GroundTopY, 0f);
+    const float BossFireX = 122f;
     // Short dresser top height — flames sit low so hose needs Space+S.
     const float DresserTopY = 0.72f;
 
@@ -43,24 +43,25 @@ public class Level2HouseBuilder : MonoBehaviour
         BuildGround();
 
         // Outdoor: axe dressers + low dresser-top small fire (aim Space+S).
-        CreateShortDresserObstacle("Dresser_YardA", 10.5f, axeHits: 1);
-        CreateShortDresserObstacle("Dresser_YardB", 17.5f, axeHits: 2);
-        var smallFire = CreateDresserFire("Fire_Small", 25.5f, 42f, 0.72f, "CLASE A · BAJO");
-        CreateShortDresserObstacle("Dresser_Porch", 30.0f, axeHits: 2);
+        // Space prompt only on the first dresser (teach); later ones are [3] only in label.
+        var firstDresser = CreateShortDresserObstacle("Dresser_YardA", 17.5f, axeHits: 1, spacePrompt: true);
+        CreateShortDresserObstacle("Dresser_YardB", 26.5f, axeHits: 2, spacePrompt: false);
+        var smallFire = CreateDresserFire("Fire_Small", 35.5f, 42f, 0.72f, "CLASE A · BAJO");
+        CreateShortDresserObstacle("Dresser_Porch", 41.5f, axeHits: 2, spacePrompt: false);
 
         // Entry door — opens when small fire is out.
         var door = CreateDoor(new Vector3(DoorX, 1.5f, 0f), smallFire);
         door.SetLockedHint("PUERTA BLOQUEADA\nApaga el foco de la entrada");
 
         // Interior spacing: dressers + mid fire + civilian.
-        CreateShortDresserObstacle("Dresser_Hall", 39.5f, axeHits: 2);
-        var midFire = CreateDresserFire("Fire_Mid", 47.0f, 90f, 0.78f, "CLASE A · BAJO");
-        CreateShortDresserObstacle("Dresser_Room", 53.5f, axeHits: 2);
+        CreateShortDresserObstacle("Dresser_Hall", 54.0f, axeHits: 2, spacePrompt: false);
+        var midFire = CreateDresserFire("Fire_Mid", 64.0f, 90f, 0.78f, "CLASE A · BAJO");
+        CreateShortDresserObstacle("Dresser_Room", 73.0f, axeHits: 2, spacePrompt: false);
 
-        var civilian = CreateCivilian(new Vector3(59.5f, 0.05f, 0f));
+        var civilian = CreateCivilian(new Vector3(81.0f, 0.05f, 0f));
         civilian.BindTruckTarget(new Vector3(TruckPos.x + 1.1f, 0.05f, 0f));
 
-        CreateShortDresserObstacle("Dresser_Back", 64.0f, axeHits: 3);
+        CreateShortDresserObstacle("Dresser_Back", 88.0f, axeHits: 3, spacePrompt: false);
 
         // Boss door — stays shut until OTHER fires (small + mid) are out.
         var bossDoor = CreateDoor(new Vector3(BossDoorX, 1.5f, 0f), null);
@@ -78,7 +79,7 @@ public class Level2HouseBuilder : MonoBehaviour
         sparks.Bind(bossFire);
 
         // Class B extinguisher — in the boss room past the last door (must pick up there).
-        var classBPickup = CreateClassBPickup(new Vector3(BossDoorX + 3.2f, GroundTopY + 0.35f, 0f));
+        var classBPickup = CreateClassBPickup(new Vector3(BossDoorX + 4.0f, GroundTopY + 0.35f, 0f));
 
         // Interior walls: reddish-white while mid/boss lit; white when both out.
         var tintGo = new GameObject("InteriorWallFireTint");
@@ -109,7 +110,7 @@ public class Level2HouseBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(100f, 4.5f));
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(130f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
@@ -146,7 +147,8 @@ public class Level2HouseBuilder : MonoBehaviour
 
         var directorGo = new GameObject("Level2Director");
         directorGo.transform.SetParent(transform, false);
-        directorGo.AddComponent<Level2Director>().Bind(combat, smallFire, midFire, bossFire, door, bossDoor, civilian, classBPickup);
+        directorGo.AddComponent<Level2Director>().Bind(
+            combat, smallFire, midFire, bossFire, door, bossDoor, civilian, classBPickup, firstDresser);
     }
 
     /// <returns>Interior wall renderers (for fire-lit tint).</returns>
@@ -245,11 +247,11 @@ public class Level2HouseBuilder : MonoBehaviour
         go.AddComponent<DestructibleObstacle>().Configure(axeHits);
     }
 
-    /// <summary>Physical short dresser — solid blocker + axe [3]+Space destroyable.</summary>
-    GameObject CreateShortDresserObstacle(string name, float x, int axeHits = 2)
+    /// <summary>Physical short dresser — solid blocker + axe destroyable.</summary>
+    GameObject CreateShortDresserObstacle(string name, float x, int axeHits = 2, bool spacePrompt = false)
     {
         var dresser = BuildShortDresserVisual(name, x, solidBlocker: true);
-        dresser.AddComponent<DestructibleObstacle>().Configure(axeHits);
+        dresser.AddComponent<DestructibleObstacle>().Configure(axeHits, spacePromptInLabel: spacePrompt);
         return dresser;
     }
 
@@ -272,15 +274,17 @@ public class Level2HouseBuilder : MonoBehaviour
         sr.size = size;
         sr.sortingOrder = 6;
 
-        // Drawer lines
-        var line = CreateSprite(name + "_Drawer", new Vector3(x, size.y * 0.55f, -0.01f), Vector3.one,
+        // Drawer / knob as children so axe destroy removes the whole prop.
+        var line = CreateSprite(name + "_Drawer", new Vector3(0f, size.y * 0.05f, -0.01f), Vector3.one,
             GreyboxSpriteUtil.White, new Color(0.32f, 0.2f, 0.1f, 0.85f));
+        line.transform.SetParent(go.transform, false);
         var lineSr = line.GetComponent<SpriteRenderer>();
         lineSr.drawMode = SpriteDrawMode.Tiled;
         lineSr.size = new Vector2(1.5f, 0.06f);
         lineSr.sortingOrder = 7;
-        var knob = CreateSprite(name + "_Knob", new Vector3(x + 0.55f, size.y * 0.55f, -0.02f),
+        var knob = CreateSprite(name + "_Knob", new Vector3(0.55f, size.y * 0.05f, -0.02f),
             new Vector3(0.12f, 0.12f, 1f), GreyboxSpriteUtil.White, new Color(0.75f, 0.65f, 0.35f));
+        knob.transform.SetParent(go.transform, false);
         knob.GetComponent<SpriteRenderer>().sortingOrder = 8;
         return go;
     }

@@ -26,9 +26,9 @@ public class Level2Director : MonoBehaviour
     }
 
     const string LineAxe =
-        "Hay obstáculos y escombros bloqueando el paso. Presiona [3] para equipar tu hacha y Espacio para romperlos.";
+        "Hay un obstáculo bloqueando el paso. Presiona [3] para equipar tu hacha y Espacio para romper ese primer mueble.";
     const string LineBossChem =
-        "Charco químico… Fuego Clase B. El agua lo empeora — necesito agente Tipo B, no chorro.";
+        "Charco químico… Fuego Clase B. ¿Qué hace solvente o gasolina en una casa habitación? Alguien lo guardó mal. El agua lo empeora — necesito agente Tipo B, no chorro.";
     const string LineBossFire =
         "…ssshh…";
     const string LineBossPickup =
@@ -45,6 +45,7 @@ public class Level2Director : MonoBehaviour
     [SerializeField] CivilianRescue civilian;
     [SerializeField] GameObject classBPickup;
     [SerializeField] ExtinguisherPickup classBPickupComp;
+    [SerializeField] DestructibleObstacle teachDresser;
     [SerializeField] Texture2D beatrizPortrait;
     [SerializeField] Texture2D dantePortrait;
     [SerializeField] Texture2D firePortrait;
@@ -66,7 +67,8 @@ public class Level2Director : MonoBehaviour
     bool classBTaken;
 
     public void Bind(FirefighterCombatController c, FireSource small, FireSource mid, FireSource boss,
-        FireGateDoor gate, FireGateDoor bossGate, CivilianRescue civ, GameObject classBPickupGo = null)
+        FireGateDoor gate, FireGateDoor bossGate, CivilianRescue civ, GameObject classBPickupGo = null,
+        GameObject firstDresserGo = null)
     {
         combat = c;
         smallFire = small;
@@ -78,6 +80,9 @@ public class Level2Director : MonoBehaviour
         classBPickup = classBPickupGo;
         classBPickupComp = classBPickupGo != null
             ? classBPickupGo.GetComponent<ExtinguisherPickup>()
+            : null;
+        teachDresser = firstDresserGo != null
+            ? firstDresserGo.GetComponent<DestructibleObstacle>()
             : null;
         // Pickup stays in the boss room — do not hide it.
     }
@@ -315,8 +320,9 @@ public class Level2Director : MonoBehaviour
             combat.Equipment.Select(ToolKind.ExtB);
             axeEquipped = true;
             combat.Equipment.AllowUse = true;
+            // Space HUD prompt only while teaching the first dresser.
             showAxeKeyPrompt = true;
-            body = "¡Bien! Ahora acércate a un obstáculo y pulsa Espacio para golpear con el hacha.";
+            body = "¡Bien! Acércate al primer mueble y pulsa Espacio para romperlo con el hacha.";
             GameplaySfx.NotifyBeatrizRadio(body);
         }
 
@@ -327,11 +333,17 @@ public class Level2Director : MonoBehaviour
             showAxeKeyPrompt = true;
         }
 
-        if (axeEquipped && !axeSwung && combat.IsSwingingAxe)
+        if (axeEquipped && combat.IsSwingingAxe)
             axeSwung = true;
 
-        if (axeEquipped && axeSwung && Time.time - phaseEnter > 0.6f)
+        // Advance only after the first dresser is fully broken (Space teach target).
+        bool firstCleared = teachDresser == null
+            ? (axeEquipped && axeSwung && Time.time - phaseEnter > 0.6f)
+            : teachDresser.IsDestroyed;
+
+        if (axeEquipped && firstCleared)
         {
+            showAxeKeyPrompt = false;
             UnlockFullCombat();
             Enter(Phase.ClearSmall);
         }
