@@ -228,6 +228,13 @@ public class CombatHUD : MonoBehaviour
 
             Rect slot = GUILayoutUtility.GetRect(86f, 72f, GUILayout.Width(86f), GUILayout.Height(72f));
             Color prev = GUI.color;
+            if (active)
+            {
+                // White outline on equipped tool card.
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(slot.x - 3f, slot.y - 3f, slot.width + 6f, slot.height + 6f),
+                    Texture2D.whiteTexture);
+            }
             GUI.color = active ? ActiveToolBg : IdleToolBg;
             GUI.Box(slot, GUIContent.none);
             GUI.color = Color.white;

@@ -165,8 +165,6 @@ public class FirefighterCombatController : MonoBehaviour
         oxygen.Tick(dt, inSmoke || heatGain > 1f || (heat.IsCelsiusMode && heat.CurrentZone >= HeatSystem.Zone.Medio), wantUse);
 
         bool defeated = oxygen.Failed || heat.Failed;
-        if (movement != null)
-            movement.MovementLocked = defeated || heat.IsStunned;
 
         if (wantUse && !defeated)
             TrySpray(fires, dt);
@@ -175,6 +173,10 @@ public class FirefighterCombatController : MonoBehaviour
 
         // Sync spray sprite + hitbox to the visible stream (overlap uses this next frame / cone same frame).
         UpdateSprayVisual(IsSpraying && !defeated);
+
+        // Plant feet while holding hose spray (Space); Niebla/Chorro both freeze walk.
+        if (movement != null)
+            movement.MovementLocked = defeated || heat.IsStunned || IsSpraying;
 
         if (feedbackTimer > 0f)
             feedbackTimer -= dt;
@@ -472,9 +474,9 @@ public class FirefighterCombatController : MonoBehaviour
             else
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
-                len = nozzle.Range * 0.62f;
-                // Chorro: thick Y so water fills the spray graphic (was hairline vs tall hitbox).
-                thick = 2.15f;
+                // Chorro: longer (full range), not thicker — undo Y bump.
+                len = nozzle.Range * 1.05f;
+                thick = 0.85f;
             }
         }
         else
@@ -498,12 +500,12 @@ public class FirefighterCombatController : MonoBehaviour
             }
             else if (tool == ToolKind.Hose)
             {
-                // Chorro: hitbox matches the thickened visual bounds (covers full fire when aimed).
+                // Chorro: hitbox matches the longer visual stream bounds.
                 float spriteH = sprayRenderer.sprite != null ? sprayRenderer.sprite.bounds.size.y : 1f;
                 float spriteW = sprayRenderer.sprite != null ? sprayRenderer.sprite.bounds.size.x : 1f;
                 float visH = spriteH * thick;
                 float visW = spriteW * absLen;
-                sprayHitbox.size = new Vector2(visW * 0.98f, visH * 0.96f);
+                sprayHitbox.size = new Vector2(visW * 0.98f, Mathf.Max(visH * 0.96f, 1.6f));
                 sprayHitbox.offset = new Vector2(visW * 0.49f, 0f);
             }
             else
