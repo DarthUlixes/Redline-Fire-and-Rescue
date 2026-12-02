@@ -39,7 +39,7 @@ public class Level2HouseBuilder : MonoBehaviour
             else DestroyImmediate(child);
         }
 
-        BuildBackdrop();
+        var interiorWalls = BuildBackdrop();
         BuildGround();
 
         // Outdoor: axe dressers + low dresser-top small fire (aim Space+S).
@@ -76,6 +76,11 @@ public class Level2HouseBuilder : MonoBehaviour
         sparkGo.transform.localPosition = new Vector3(0f, 1.8f, 0f);
         var sparks = sparkGo.AddComponent<SparkEmitter>();
         sparks.Bind(bossFire);
+
+        // Interior walls: reddish-white while mid/boss lit; white when both out.
+        var tintGo = new GameObject("InteriorWallFireTint");
+        tintGo.transform.SetParent(transform, false);
+        tintGo.AddComponent<InteriorWallFireTint>().Bind(interiorWalls, midFire, bossFire);
 
         var player = CreateFirefighter(PlayerSpawn);
         var oxygen = player.GetComponent<OxygenSystem>();
@@ -141,7 +146,8 @@ public class Level2HouseBuilder : MonoBehaviour
         directorGo.AddComponent<Level2Director>().Bind(combat, smallFire, midFire, bossFire, door, bossDoor, civilian);
     }
 
-    void BuildBackdrop()
+    /// <returns>Interior wall renderers (for fire-lit tint).</returns>
+    SpriteRenderer[] BuildBackdrop()
     {
         // Blue sky across the whole level (L1 SkyBand style).
         float skyW = GroundWidth + 24f;
@@ -158,15 +164,19 @@ public class Level2HouseBuilder : MonoBehaviour
         float interiorStart = DoorX - 0.4f;
         float interiorEnd = GroundCenterX + GroundWidth * 0.5f;
         int panels = Mathf.CeilToInt((interiorEnd - interiorStart) / 1.6f) + 2;
+        var walls = new SpriteRenderer[panels];
+        // Start reddish-white (indoor fires begin lit).
+        var litStart = new Color(1f, 0.78f, 0.72f, 1f);
         for (int i = 0; i < panels; i++)
         {
             float x = interiorStart + i * 1.6f;
             var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), Vector3.one,
-                TutorialSpriteFactory.WallPanel, new Color(0.86f, 0.78f, 0.68f));
+                TutorialSpriteFactory.WallPanel, litStart);
             var sr = panel.GetComponent<SpriteRenderer>();
             sr.sortingOrder = -5;
             sr.drawMode = SpriteDrawMode.Tiled;
             sr.size = new Vector2(1.6f, 7.2f);
+            walls[i] = sr;
         }
 
         // Soft house facade strip at the door so outdoor→indoor reads clearly.
@@ -176,6 +186,8 @@ public class Level2HouseBuilder : MonoBehaviour
         facadeSr.drawMode = SpriteDrawMode.Tiled;
         facadeSr.size = new Vector2(1.2f, 6.8f);
         facadeSr.sortingOrder = -4;
+
+        return walls;
     }
 
     void BuildGround()
