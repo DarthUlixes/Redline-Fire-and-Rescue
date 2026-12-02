@@ -27,6 +27,8 @@ public class MainMenuStationBackdrop : MonoBehaviour
     Transform grassTf;
     Transform grassUnderTf;
     Transform stationTf;
+    Transform clockHourTf;
+    Transform clockMinuteTf;
     Camera cam;
     float flagTimer;
     int flagFrame;
@@ -120,14 +122,37 @@ public class MainMenuStationBackdrop : MonoBehaviour
         stationTf = station.transform;
         list.Add(MakeLayer(stationTf, 0.22f));
 
-        // Mexico flag on station pole tip only (small; parented so it tracks scale/position).
-        // Pole tip in station sprite px ≈ (179, 142), pivot bottom-center, ppu 32.
+        // Mexico flag on station pole tip (2× prior size; same pole position).
         var flagGo = MakeSprite("Flag", FireStationMenuArt.MexicoFlagFrame(0),
             Vector3.zero, Vector3.one, Color.white, -8);
         flagGo.transform.SetParent(stationTf, false);
         flagGo.transform.localPosition = new Vector3((179f - 110f) / 32f, 142f / 32f, 0f);
-        flagGo.transform.localScale = Vector3.one * 0.22f; // world ≈ 0.39 — stays small on big station
+        flagGo.transform.localScale = Vector3.one * 0.44f;
         flagSr = flagGo.GetComponent<SpriteRenderer>();
+
+        // Live local-time clock hands on the tower face.
+        var clockCenter = FireStationMenuArt.StationClockCenterLocal;
+        var hourGo = MakeSprite("ClockHour", FireStationMenuArt.ClockHourHand,
+            Vector3.zero, Vector3.one, Color.white, -7);
+        hourGo.transform.SetParent(stationTf, false);
+        hourGo.transform.localPosition = new Vector3(clockCenter.x, clockCenter.y, 0f);
+        hourGo.transform.localScale = Vector3.one;
+        clockHourTf = hourGo.transform;
+
+        var minuteGo = MakeSprite("ClockMinute", FireStationMenuArt.ClockMinuteHand,
+            Vector3.zero, Vector3.one, Color.white, -6);
+        minuteGo.transform.SetParent(stationTf, false);
+        minuteGo.transform.localPosition = new Vector3(clockCenter.x, clockCenter.y, 0f);
+        minuteGo.transform.localScale = Vector3.one;
+        clockMinuteTf = minuteGo.transform;
+
+        var hubGo = MakeSprite("ClockHub", FireStationMenuArt.ClockHub,
+            Vector3.zero, Vector3.one, Color.white, -5);
+        hubGo.transform.SetParent(stationTf, false);
+        hubGo.transform.localPosition = new Vector3(clockCenter.x, clockCenter.y, 0f);
+        hubGo.transform.localScale = Vector3.one;
+
+        UpdateClockHands();
 
         // Grass / césped strip behind the curb (above road)
         var grass = MakeSprite("Grass", FireStationMenuArt.GrassStrip, new Vector3(0.9f, groundY, 0f),
@@ -303,6 +328,8 @@ public class MainMenuStationBackdrop : MonoBehaviour
             }
         }
 
+        UpdateClockHands();
+
         // Truck lights flash
         if (truckLights != null)
         {
@@ -317,5 +344,19 @@ public class MainMenuStationBackdrop : MonoBehaviour
                     : Color.clear;
             }
         }
+    }
+
+    void UpdateClockHands()
+    {
+        if (clockHourTf == null && clockMinuteTf == null) return;
+        var now = System.DateTime.Now;
+        float seconds = now.Second + now.Millisecond / 1000f;
+        float minutes = now.Minute + seconds / 60f;
+        float hours = (now.Hour % 12) + minutes / 60f;
+        // 12 o'clock = up; clockwise is negative Z in Unity 2D.
+        if (clockHourTf != null)
+            clockHourTf.localRotation = Quaternion.Euler(0f, 0f, -hours * 30f);
+        if (clockMinuteTf != null)
+            clockMinuteTf.localRotation = Quaternion.Euler(0f, 0f, -minutes * 6f);
     }
 }

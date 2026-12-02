@@ -39,6 +39,7 @@ public static class FireStationMenuArt
     const float Ppu = 32f;
 
     static Sprite station, trees, bush, pavement, grass, grassUnder, cone, ladder, cloud, lightOrb, menuSkyBand;
+    static Sprite clockHourHand, clockMinuteHand, clockHub;
     static Sprite[] mexicoFlagFrames;
     static bool ready;
 
@@ -50,6 +51,12 @@ public static class FireStationMenuArt
     public static Sprite GrassStrip { get { Ensure(); return grass; } }
     /// <summary>Césped under the road (pivot top) to fill bottom of Game view.</summary>
     public static Sprite GrassUnderRoad { get { Ensure(); return grassUnder; } }
+    public static Sprite ClockHourHand { get { Ensure(); return clockHourHand; } }
+    public static Sprite ClockMinuteHand { get { Ensure(); return clockMinuteHand; } }
+    public static Sprite ClockHub { get { Ensure(); return clockHub; } }
+
+    /// <summary>Clock face center in station sprite local units (pivot = bottom-center).</summary>
+    public static Vector2 StationClockCenterLocal => new Vector2((179f - 110f) / 32f, 103f / 32f);
     public static Sprite Cone { get { Ensure(); return cone; } }
     public static Sprite Ladder { get { Ensure(); return ladder; } }
     public static Sprite SoftCloud { get { Ensure(); return cloud; } }
@@ -80,6 +87,9 @@ public static class FireStationMenuArt
         lightOrb = BuildLightOrb();
         menuSkyBand = BuildMenuSkyBand();
         mexicoFlagFrames = BuildMexicoFlagFrames();
+        clockHourHand = BuildClockHand(3, 11, "MenuClockHour");
+        clockMinuteHand = BuildClockHand(2, 14, "MenuClockMinute");
+        clockHub = BuildClockHub();
     }
 
     static Sprite BuildMenuSkyBand()
@@ -141,11 +151,14 @@ public static class FireStationMenuArt
             Rect(px, w, h, wx + 3, 96, 4, 2, White);
         }
 
-        // Tower clock
+        // Tower clock face only (hands are live overlays)
         Rect(px, w, h, 164, 88, 30, 30, Outline);
         Rect(px, w, h, 166, 90, 26, 26, White);
-        Rect(px, w, h, 178, 96, 2, 10, Outline); // hour
-        Rect(px, w, h, 178, 102, 8, 2, Outline); // minute
+        // 12 / 3 / 6 / 9 tick marks
+        Rect(px, w, h, 178, 91, 2, 3, Outline);
+        Rect(px, w, h, 178, 112, 2, 3, Outline);
+        Rect(px, w, h, 168, 102, 3, 2, Outline);
+        Rect(px, w, h, 187, 102, 3, 2, Outline);
 
         // "FIRE STATION" hint bar
         Rect(px, w, h, 42, 72, 84, 8, BrickSh);
@@ -320,6 +333,30 @@ public static class FireStationMenuArt
         Disc(px, w, h, 5, 5, 4, new Color(1f, 0.25f, 0.12f, 0.95f));
         Disc(px, w, h, 5, 5, 2, new Color(1f, 0.85f, 0.4f, 1f));
         return ToSprite(px, w, h, "MenuLightOrb", Ppu, new Vector2(0.5f, 0.5f));
+    }
+
+    static Sprite BuildClockHand(int thickness, int length, string name)
+    {
+        int w = Mathf.Max(3, thickness + 2);
+        int h = length + 2;
+        var px = new Color[w * h];
+        Fill(px, Color.clear);
+        int x0 = (w - thickness) / 2;
+        Rect(px, w, h, x0, 1, thickness, length, Outline);
+        if (thickness >= 3)
+            Rect(px, w, h, x0 + 1, 2, thickness - 2, Mathf.Max(1, length - 2), new Color(0.18f, 0.18f, 0.2f, 1f));
+        // Pivot at bottom-center so rotation 0 points up from clock center.
+        return ToSprite(px, w, h, name, Ppu, new Vector2(0.5f, 0f));
+    }
+
+    static Sprite BuildClockHub()
+    {
+        const int w = 5, h = 5;
+        var px = new Color[w * h];
+        Fill(px, Color.clear);
+        Disc(px, w, h, 2, 2, 2, Outline);
+        Pixel(px, w, h, 2, 2, White);
+        return ToSprite(px, w, h, "MenuClockHub", Ppu, new Vector2(0.5f, 0.5f));
     }
 
     static Sprite[] BuildMexicoFlagFrames()
