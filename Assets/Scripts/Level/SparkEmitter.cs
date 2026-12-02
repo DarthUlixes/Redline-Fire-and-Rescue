@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// Boss fire hazard: directed spark shots (original) plus a 3-spark rise-then-fall dodge volley.
+/// While a volley is live, no other spark attacks fire.
 /// </summary>
 public class SparkEmitter : MonoBehaviour
 {
@@ -11,13 +13,34 @@ public class SparkEmitter : MonoBehaviour
     [SerializeField] float sparkSpeed = 7.5f;
     [SerializeField] float sparkDamageHeat = 18f;
     [SerializeField] float range = 14f;
+    /// <summary>Horizontal spacing between the three volley sparks (gap to dodge through).</summary>
+    [SerializeField] float volleyGap = 3.0f;
 
     float directedTimer;
     float volleyTimer = 2.0f;
+    readonly List<GameObject> liveVolleySparks = new List<GameObject>(4);
 
     public void Bind(FireSource fire)
     {
         hostFire = fire;
+    }
+
+    bool VolleyLive
+    {
+        get
+        {
+            PruneVolleyList();
+            return liveVolleySparks.Count > 0;
+        }
+    }
+
+    void PruneVolleyList()
+    {
+        for (int i = liveVolleySparks.Count - 1; i >= 0; i--)
+        {
+            if (liveVolleySparks[i] == null)
+                liveVolleySparks.RemoveAt(i);
+        }
     }
 
     void Update()
@@ -31,6 +54,15 @@ public class SparkEmitter : MonoBehaviour
         if (Vector2.Distance(from, to) > range) return;
 
         float dt = Time.deltaTime;
+
+        // Exclusive: while rise/fall volley sparks exist, suppress all other spark attacks.
+        if (VolleyLive)
+        {
+            directedTimer = Mathf.Max(directedTimer, 0.35f);
+            volleyTimer = Mathf.Max(volleyTimer, 0.8f);
+            return;
+        }
+
         directedTimer -= dt;
         volleyTimer -= dt;
 
@@ -70,13 +102,16 @@ public class SparkEmitter : MonoBehaviour
     }
 
     /// <summary>
-    /// Three sparks rise, then fall slowly with horizontal gaps the player can dodge through.
+    /// Three sparks rise, then fall slowly with wide horizontal gaps to dodge through.
     /// </summary>
     void LaunchDodgeVolley(Vector2 origin, float playerX)
     {
-        // Center the pattern near the player approach lane, with clear gaps (~1.6u).
-        float midX = Mathf.Clamp(playerX, origin.x - 7f, origin.x - 1.2f);
-        float[] xs = { midX - 1.7f, midX, midX + 1.7f };
+        liveVolleySparks.Clear();
+
+        // Wide gaps (~3.0u) so the player can clearly step between columns.
+        float midX = Mathf.Clamp(playerX, origin.x - 8f, origin.x - 1.2f);
+        float g = Mathf.Max(2.4f, volleyGap);
+        float[] xs = { midX - g, midX, midX + g };
         for (int i = 0; i < xs.Length; i++)
         {
             float x = xs[i];
@@ -106,6 +141,8 @@ public class SparkEmitter : MonoBehaviour
                 riseSeconds: 0.55f,
                 hangSeconds: 0.18f,
                 fallSpeed: 2.1f);
+
+            liveVolleySparks.Add(go);
         }
     }
 }
