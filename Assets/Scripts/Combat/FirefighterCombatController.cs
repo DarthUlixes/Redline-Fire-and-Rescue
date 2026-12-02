@@ -276,9 +276,16 @@ public class FirefighterCombatController : MonoBehaviour
         }
 
         bool destroyed = best.TryAxeHit();
-        ShowFeedback(destroyed
-            ? Fb("OBSTACLE CLEARED", "OBSTÁCULO DESTRUIDO")
-            : Fb("AXE HIT", "¡GOLPE DE HACHA!"), 0.9f);
+        if (destroyed)
+        {
+            // Toast only for the first teach dresser; later dressers break silently.
+            if (best.AnnounceBreakToast)
+                ShowFeedback("se rompió la cómoda", 1.1f);
+        }
+        else
+        {
+            ShowFeedback(Fb("AXE HIT", "¡GOLPE DE HACHA!"), 0.9f);
+        }
     }
 
     void TrySpray(FireSource[] fires, float dt)

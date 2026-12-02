@@ -9,6 +9,8 @@ public class DestructibleObstacle : MonoBehaviour
     [SerializeField] int hitsRequired = 2;
     [SerializeField] Collider2D blockCollider;
     [SerializeField] bool showSpaceInLabel = true;
+    /// <summary>When true, destroy toast is "se rompió la cómoda" (first dresser only).</summary>
+    [SerializeField] bool announceBreakToast;
     [SerializeField] TextMesh label;
 
     int hits;
@@ -16,11 +18,13 @@ public class DestructibleObstacle : MonoBehaviour
 
     public bool IsDestroyed => destroyed;
     public int HitsRemaining => Mathf.Max(0, hitsRequired - hits);
+    public bool AnnounceBreakToast => announceBreakToast;
 
-    public void Configure(int requiredHits, bool spacePromptInLabel = true)
+    public void Configure(int requiredHits, bool spacePromptInLabel = true, bool announceBreak = false)
     {
         hitsRequired = Mathf.Max(1, requiredHits);
         showSpaceInLabel = spacePromptInLabel;
+        announceBreakToast = announceBreak;
         RefreshLabel();
     }
 

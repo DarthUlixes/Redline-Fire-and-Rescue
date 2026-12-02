@@ -251,7 +251,9 @@ public class Level2HouseBuilder : MonoBehaviour
     GameObject CreateShortDresserObstacle(string name, float x, int axeHits = 2, bool spacePrompt = false)
     {
         var dresser = BuildShortDresserVisual(name, x, solidBlocker: true);
-        dresser.AddComponent<DestructibleObstacle>().Configure(axeHits, spacePromptInLabel: spacePrompt);
+        // Space label + break toast only on the first (teach) dresser.
+        dresser.AddComponent<DestructibleObstacle>().Configure(
+            axeHits, spacePromptInLabel: spacePrompt, announceBreak: spacePrompt);
         return dresser;
     }
 
