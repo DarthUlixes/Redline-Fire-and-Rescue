@@ -61,24 +61,25 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Hydrant on walkway floor-edge (Jorge purple-arrow zone: right of truck / front walkway).
+        // Hydrant on sidewalk further right of truck (Jorge green-line target), pivot at feet.
         const float hydrantScale = 1.35f * 0.25f; // 0.3375
-        var hydrantSprite = LoadHydrantSprite();
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(5.85f, GroundTopY + 0.02f, 0f),
+        const float hydrantX = 9.25f; // green line on walkway past front wheel
+        var hydrantSprite = LoadHydrantSpriteBottomPivot();
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(hydrantX, GroundTopY, 0f),
             new Vector3(hydrantScale, hydrantScale, 1f),
             hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
         var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
         hydrantSr.sortingOrder = 5;
         if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
             hydrantSr.sprite.texture.filterMode = FilterMode.Point;
-        // Sit on floor tile edge (sprite may use center pivot).
-        float halfH = hydrantSr.bounds.extents.y;
-        hydrantGo.transform.position = new Vector3(5.85f, GroundTopY + halfH, 0f);
+        // Force flush with floor edge even if a center-pivot sprite was used.
+        float bottom = hydrantSr.bounds.min.y;
+        hydrantGo.transform.position = new Vector3(hydrantX, GroundTopY + (GroundTopY - bottom), 0f);
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
         hCol.isTrigger = true;
         // Local size scaled up so world interact radius stays usable at ×0.3375.
         hCol.size = new Vector2(6.5f, 5.5f);
-        hCol.offset = new Vector2(0f, 1.2f);
+        hCol.offset = new Vector2(0f, 2.4f);
         var hydrant = hydrantGo.AddComponent<HydrantInteractable>();
         hydrant.BindTruck(water);
         hydrant.SpanishLabels = true;
@@ -150,11 +151,14 @@ public class Level1TutorialBuilder : MonoBehaviour
         var follow = cam.GetComponent<CameraFollow2D>();
         if (follow == null)
             follow = cam.gameObject.AddComponent<CameraFollow2D>();
+        follow.enabled = true;
+        follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(3.5f, 2.2f), new Vector2(22f, 4f));
+        // Allow follow from spawn through the Class A barrel runway.
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(24f, 4.5f));
 
+        // Fill is a camera child so it rides along with follow (does not overwrite cam position).
         var fillGo = new GameObject("ViewportFill");
-        fillGo.transform.SetParent(transform, false);
         var fill = fillGo.AddComponent<CameraViewportFill>();
         fill.Bind(cam, new Color(0.88f, 0.84f, 0.76f, 1f));
 
@@ -176,14 +180,16 @@ public class Level1TutorialBuilder : MonoBehaviour
         director.Bind(combat, fire, hydrant);
     }
 
-    static Sprite LoadHydrantSprite()
+    static Sprite LoadHydrantSpriteBottomPivot()
     {
-        var fromResources = Resources.Load<Sprite>("Props/Hidrante");
-        if (fromResources != null) return fromResources;
-
         var tex = Resources.Load<Texture2D>("Props/Hidrante");
-        if (tex == null) return null;
+        if (tex == null)
+        {
+            var sp = Resources.Load<Sprite>("Props/Hidrante");
+            return sp;
+        }
         tex.filterMode = FilterMode.Point;
+        // Bottom-center pivot so y = GroundTopY sits flush on the sidewalk.
         return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0f), 64f);
     }
 

@@ -82,11 +82,12 @@ public class Level2HouseBuilder : MonoBehaviour
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(PlayerSpawn.x + 2f, 2.3f, -10f);
         var follow = cam.GetComponent<CameraFollow2D>() ?? cam.gameObject.AddComponent<CameraFollow2D>();
+        follow.enabled = true;
+        follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(3.2f, 2.2f), new Vector2(32f, 4f));
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(34f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
-        fillGo.transform.SetParent(transform, false);
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, cam.backgroundColor);
 
         var combat = player.GetComponent<FirefighterCombatController>();

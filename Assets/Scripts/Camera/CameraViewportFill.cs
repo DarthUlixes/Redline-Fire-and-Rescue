@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Stretches a far-back quad to cover the orthographic camera view (kills grey letterbox sides).
+/// Child of the follow camera: local-space fill quad so letterbox is gone without breaking CameraFollow2D.
 /// </summary>
+[DefaultExecutionOrder(50)]
 public class CameraViewportFill : MonoBehaviour
 {
     [SerializeField] Camera cam;
@@ -13,6 +14,8 @@ public class CameraViewportFill : MonoBehaviour
     {
         cam = camera;
         fillColor = color;
+        if (cam != null)
+            transform.SetParent(cam.transform, false);
         EnsureVisual();
         Resize();
     }
@@ -28,8 +31,10 @@ public class CameraViewportFill : MonoBehaviour
         if (sr == null) sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = GreyboxSpriteUtil.White;
         sr.color = fillColor;
-        sr.sortingOrder = -20;
-        transform.position = new Vector3(0f, 2.5f, 5f);
+        sr.sortingOrder = -40;
+        // Sit in front of far clip clutter but behind gameplay (camera looks down -Z).
+        transform.localPosition = new Vector3(0f, 0f, 10f);
+        transform.localRotation = Quaternion.identity;
     }
 
     void Resize()
@@ -37,9 +42,10 @@ public class CameraViewportFill : MonoBehaviour
         if (cam == null) cam = Camera.main;
         if (cam == null || sr == null) return;
 
-        float h = cam.orthographicSize * 2.2f;
-        float w = h * cam.aspect * 1.15f;
-        transform.position = new Vector3(cam.transform.position.x, cam.transform.position.y, 5f);
+        // Local scale only — never overwrite camera world position (follow owns that).
+        float h = cam.orthographicSize * 2.4f;
+        float w = h * Mathf.Max(0.5f, cam.aspect) * 1.2f;
+        transform.localPosition = new Vector3(0f, 0f, 10f);
         transform.localScale = new Vector3(w, h, 1f);
         sr.color = fillColor;
     }
