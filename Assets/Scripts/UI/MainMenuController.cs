@@ -30,6 +30,12 @@ public class MainMenuController : MonoBehaviour
         Time.timeScale = 1f;
         whiteTex = Texture2D.whiteTexture;
         MainMenuStationBackdrop.Ensure();
+        MainMenuBgm.Ensure();
+    }
+
+    void OnDestroy()
+    {
+        MainMenuBgm.StopNow();
     }
 
     void Update()
@@ -120,6 +126,7 @@ public class MainMenuController : MonoBehaviour
     static void LoadLevel(string scene)
     {
         Time.timeScale = 1f;
+        MainMenuBgm.StopNow();
         if (Application.CanStreamedLevelBeLoaded(scene))
             SceneManager.LoadScene(scene);
         else
