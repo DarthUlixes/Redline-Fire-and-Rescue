@@ -3,12 +3,16 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Boot title → main menu → level select. Spanish UI. First scene in Build Settings.
+/// Background: Resources/UI/title-screen-firefront (concept art).
 /// </summary>
 public class MainMenuController : MonoBehaviour
 {
     public const string SceneName = "MainMenu";
     public const string Level1Scene = "Level1_Tutorial";
     public const string Level2Scene = "Level2_House";
+
+    const string TitleBgResource = "UI/title-screen-firefront";
+    const string FallbackBgResource = "UI/gameplay-truck-hydrant";
 
     enum Phase
     {
@@ -20,10 +24,9 @@ public class MainMenuController : MonoBehaviour
     Phase phase = Phase.BootTitle;
     float blink;
     Texture2D whiteTex;
+    Texture2D bgTex;
 
-    // Atmospheric palette (ember / smoke — not purple AI default).
     static readonly Color SkyTop = new Color(0.12f, 0.14f, 0.18f, 1f);
-    static readonly Color SkyBot = new Color(0.35f, 0.18f, 0.10f, 1f);
     static readonly Color Ember = new Color(0.95f, 0.55f, 0.18f, 1f);
     static readonly Color Cream = new Color(0.94f, 0.91f, 0.86f, 1f);
 
@@ -31,6 +34,10 @@ public class MainMenuController : MonoBehaviour
     {
         Time.timeScale = 1f;
         whiteTex = Texture2D.whiteTexture;
+        bgTex = Resources.Load<Texture2D>(TitleBgResource);
+        if (bgTex == null)
+            bgTex = Resources.Load<Texture2D>(FallbackBgResource);
+
         var cam = Camera.main;
         if (cam != null)
         {
@@ -72,21 +79,49 @@ public class MainMenuController : MonoBehaviour
 
     void DrawAtmosphere()
     {
-        // Vertical gradient via stacked bands.
+        if (bgTex != null)
+        {
+            GUI.color = Color.white;
+            DrawTextureCover(new Rect(0, 0, Screen.width, Screen.height), bgTex);
+            // Soft vignette so brand/buttons stay readable over the firefront.
+            GUI.color = new Color(0.02f, 0.03f, 0.05f, phase == Phase.BootTitle ? 0.35f : 0.48f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), whiteTex);
+            GUI.color = Color.white;
+            return;
+        }
+
+        // Fallback gradient if art missing.
         const int bands = 24;
+        var skyBot = new Color(0.35f, 0.18f, 0.10f, 1f);
         for (int i = 0; i < bands; i++)
         {
             float t = i / (float)(bands - 1);
-            GUI.color = Color.Lerp(SkyTop, SkyBot, t);
+            GUI.color = Color.Lerp(SkyTop, skyBot, t);
             float y = Screen.height * (i / (float)bands);
             float h = Screen.height / (float)bands + 1f;
             GUI.DrawTexture(new Rect(0, y, Screen.width, h), whiteTex);
         }
-
-        // Soft ember glow near bottom.
-        GUI.color = new Color(Ember.r, Ember.g, Ember.b, 0.18f);
-        GUI.DrawTexture(new Rect(0, Screen.height * 0.55f, Screen.width, Screen.height * 0.45f), whiteTex);
         GUI.color = Color.white;
+    }
+
+    /// <summary>Full-bleed cover crop (edge-to-edge, no letterbox).</summary>
+    static void DrawTextureCover(Rect dest, Texture2D tex)
+    {
+        if (tex == null) return;
+        float screenAspect = dest.width / dest.height;
+        float texAspect = (float)tex.width / tex.height;
+        Rect uv;
+        if (texAspect > screenAspect)
+        {
+            float w = screenAspect / texAspect;
+            uv = new Rect((1f - w) * 0.5f, 0f, w, 1f);
+        }
+        else
+        {
+            float h = texAspect / screenAspect;
+            uv = new Rect(0f, (1f - h) * 0.5f, 1f, h);
+        }
+        GUI.DrawTextureWithTexCoords(dest, tex, uv);
     }
 
     void DrawBoot(float cx, float cy)
