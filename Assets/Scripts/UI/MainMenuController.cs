@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Boot title → main menu → level select. Spanish UI. First scene in Build Settings.
-/// Backdrop: dynamic procedural fire-station diorama (not the concept photo).
+/// Backdrop: quiet procedural fire-station diorama + pixel title logo.
 /// </summary>
 public class MainMenuController : MonoBehaviour
 {
@@ -21,6 +21,7 @@ public class MainMenuController : MonoBehaviour
     Phase phase = Phase.BootTitle;
     float blink;
     Texture2D whiteTex;
+    Texture2D titleLogo;
 
     static readonly Color Ember = new Color(0.95f, 0.55f, 0.18f, 1f);
     static readonly Color Cream = new Color(0.94f, 0.91f, 0.86f, 1f);
@@ -29,6 +30,9 @@ public class MainMenuController : MonoBehaviour
     {
         Time.timeScale = 1f;
         whiteTex = Texture2D.whiteTexture;
+        titleLogo = Resources.Load<Texture2D>("UI/redline-title-logo");
+        if (titleLogo != null)
+            titleLogo.filterMode = FilterMode.Point;
         MainMenuStationBackdrop.Ensure();
     }
 
@@ -44,7 +48,6 @@ public class MainMenuController : MonoBehaviour
         GUI.depth = -100;
         DrawUiShade();
 
-        // Left-anchored brand + menu (concept layout), scene plays on the right.
         float left = Mathf.Max(36f, Screen.width * 0.06f);
         float cy = Screen.height * 0.5f;
 
@@ -66,21 +69,38 @@ public class MainMenuController : MonoBehaviour
     {
         // Soft left column so text stays readable over the living backdrop.
         float w = Mathf.Min(Screen.width * 0.42f, 460f);
-        GUI.color = new Color(0.04f, 0.05f, 0.08f, phase == Phase.BootTitle ? 0.28f : 0.42f);
+        GUI.color = new Color(0.04f, 0.05f, 0.08f, phase == Phase.BootTitle ? 0.22f : 0.36f);
         GUI.DrawTexture(new Rect(0, 0, w, Screen.height), whiteTex);
+        GUI.color = Color.white;
+    }
+
+    void DrawTitleLogo(float left, float top, float maxWidth)
+    {
+        if (titleLogo != null)
+        {
+            float aspect = titleLogo.height / (float)Mathf.Max(1, titleLogo.width);
+            float w = Mathf.Min(maxWidth, Screen.width * 0.42f);
+            float h = w * aspect;
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(left, top, w, h), titleLogo, ScaleMode.ScaleToFit, true);
+            return;
+        }
+
+        // Fallback text if logo asset missing.
+        var title = TitleStyle(38);
+        title.alignment = TextAnchor.MiddleLeft;
+        var sub = TitleStyle(16);
+        sub.alignment = TextAnchor.MiddleLeft;
+        GUI.color = Ember;
+        GUI.Label(new Rect(left, top, 420f, 44f), "REDLINE", title);
+        GUI.color = Cream;
+        GUI.Label(new Rect(left, top + 44f, 420f, 24f), "Fire & Rescue", sub);
         GUI.color = Color.white;
     }
 
     void DrawBoot(float left, float cy)
     {
-        var title = TitleStyle(44);
-        title.alignment = TextAnchor.MiddleLeft;
-        var sub = TitleStyle(18);
-        sub.alignment = TextAnchor.MiddleLeft;
-        GUI.color = Ember;
-        GUI.Label(new Rect(left, cy - 100f, 420f, 52f), "REDLINE", title);
-        GUI.color = Cream;
-        GUI.Label(new Rect(left, cy - 48f, 420f, 28f), "Fire & Rescue", sub);
+        DrawTitleLogo(left, cy - 150f, 420f);
 
         bool show = (Mathf.FloorToInt(blink * 2f) % 2) == 0;
         if (show)
@@ -88,26 +108,19 @@ public class MainMenuController : MonoBehaviour
             var tip = TitleStyle(16);
             tip.alignment = TextAnchor.MiddleLeft;
             GUI.color = new Color(Cream.r, Cream.g, Cream.b, 0.95f);
-            GUI.Label(new Rect(left, cy + 40f, 420f, 28f), "Toca cualquier tecla para empezar", tip);
+            GUI.Label(new Rect(left, cy + 60f, 420f, 28f), "Toca cualquier tecla para empezar", tip);
         }
         GUI.color = Color.white;
     }
 
     void DrawMain(float left, float cy)
     {
-        var title = TitleStyle(38);
-        title.alignment = TextAnchor.MiddleLeft;
-        var sub = TitleStyle(16);
-        sub.alignment = TextAnchor.MiddleLeft;
-        GUI.color = Ember;
-        GUI.Label(new Rect(left, cy - 150f, 420f, 44f), "REDLINE", title);
-        GUI.color = Cream;
-        GUI.Label(new Rect(left, cy - 106f, 420f, 24f), "Fire & Rescue", sub);
+        DrawTitleLogo(left, cy - 190f, 400f);
 
-        if (MenuButton(new Rect(left, cy - 30f, 280f, 48f), "Jugar"))
+        if (MenuButton(new Rect(left, cy - 10f, 280f, 48f), "Jugar"))
             phase = Phase.LevelSelect;
 
-        if (MenuButton(new Rect(left, cy + 34f, 280f, 44f), "Salir"))
+        if (MenuButton(new Rect(left, cy + 54f, 280f, 44f), "Salir"))
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;

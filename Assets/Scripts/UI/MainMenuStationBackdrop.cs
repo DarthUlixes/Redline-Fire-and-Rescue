@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Dynamic fire-station menu diorama: parallax layers + lights / smoke / embers.
-/// Inspired by title-screen-firefront concept; uses game procedural pixel style.
+/// Quiet fire-station menu diorama: full-bleed cheerful sky + road,
+/// drifting clouds, swaying bushes, Mexico flag wave. No firefighter / bay fire.
 /// </summary>
 public class MainMenuStationBackdrop : MonoBehaviour
 {
@@ -10,35 +10,23 @@ public class MainMenuStationBackdrop : MonoBehaviour
     {
         public Transform t;
         public float baseX;
+        public float baseY;
         public float parallax;
-    }
-
-    struct Ember
-    {
-        public Transform t;
-        public Vector2 vel;
-        public float life;
-        public float maxLife;
-        public SpriteRenderer sr;
-    }
-
-    struct Smoke
-    {
-        public Transform t;
-        public SpriteRenderer sr;
-        public float age;
-        public float phase;
+        public float swayAmp;
+        public float swaySpeed;
+        public float swayPhase;
+        public bool driftCloud;
+        public float cloudSpeed;
     }
 
     Layer[] layers;
-    Ember[] embers;
-    Smoke[] smokes;
     SpriteRenderer flagSr;
     SpriteRenderer[] truckLights;
-    Transform firefighter;
+    Transform skyTf;
+    Transform pavementTf;
+    Camera cam;
     float flagTimer;
     int flagFrame;
-    float breathe;
 
     public static MainMenuStationBackdrop Ensure()
     {
@@ -55,7 +43,7 @@ public class MainMenuStationBackdrop : MonoBehaviour
 
     void BuildScene()
     {
-        var cam = Camera.main;
+        cam = Camera.main;
         if (cam == null)
         {
             var camGo = new GameObject("Main Camera");
@@ -65,72 +53,90 @@ public class MainMenuStationBackdrop : MonoBehaviour
         }
         cam.orthographic = true;
         cam.orthographicSize = 5.2f;
-        cam.backgroundColor = EnvironmentArt.SkyFill;
+        cam.backgroundColor = FireStationMenuArt.MenuSkyFill;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(0.6f, 2.1f, -10f);
 
-        // Disable follow if present (menu is static framing).
         var follow = cam.GetComponent<CameraFollow2D>();
         if (follow != null) follow.enabled = false;
 
+        // Full-bleed sky fill behind everything (kills grey Game-view pillars).
+        var fillGo = new GameObject("MenuViewportFill");
+        var fill = fillGo.AddComponent<CameraViewportFill>();
+        fill.Bind(cam, FireStationMenuArt.MenuSkyFill);
+
         var list = new System.Collections.Generic.List<Layer>();
 
-        // Sky band (far)
-        var sky = MakeSprite("Sky", EnvironmentArt.SkyBand, new Vector3(0.5f, 3.2f, 0f),
-            new Vector3(28f, 14f, 1f), Color.white, -40);
-        list.Add(MakeLayer(sky.transform, 0.02f));
+        // Sky band (far) — resized each frame to cover aspect.
+        var sky = MakeSprite("Sky", FireStationMenuArt.MenuSkyBand, new Vector3(0.6f, 3.0f, 0f),
+            new Vector3(40f, 16f, 1f), Color.white, -40);
+        skyTf = sky.transform;
+        list.Add(MakeLayer(skyTf, 0.02f));
 
-        // Soft clouds
-        for (int i = 0; i < 3; i++)
+        // Soft drifting clouds
+        for (int i = 0; i < 4; i++)
         {
-            float x = -4f + i * 4.2f;
+            float x = -6f + i * 4.0f;
+            float y = 4.2f + (i % 2) * 0.45f + (i % 3) * 0.1f;
+            float sc = 1.35f + i * 0.12f;
             var c = MakeSprite("Cloud" + i, FireStationMenuArt.SoftCloud,
-                new Vector3(x, 4.4f + (i % 2) * 0.35f, 0f), Vector3.one * (1.4f + i * 0.15f),
-                new Color(1f, 1f, 1f, 0.9f), -35);
-            list.Add(MakeLayer(c.transform, 0.06f + i * 0.02f));
+                new Vector3(x, y, 0f), Vector3.one * sc,
+                new Color(1f, 1f, 1f, 0.92f), -35);
+            var L = MakeLayer(c.transform, 0.05f + i * 0.015f);
+            L.driftCloud = true;
+            L.cloudSpeed = 0.12f + i * 0.03f;
+            L.swayAmp = 0.04f;
+            L.swaySpeed = 0.35f + i * 0.05f;
+            L.swayPhase = i * 1.1f;
+            list.Add(L);
         }
 
-        // Distant trees
+        // Distant bushes / trees (gentle sway)
         var trees = MakeSprite("Trees", FireStationMenuArt.Trees, new Vector3(1.2f, 0.85f, 0f),
             Vector3.one * 1.15f, Color.white, -20);
-        list.Add(MakeLayer(trees.transform, 0.12f));
+        var treesLayer = MakeLayer(trees.transform, 0.12f);
+        treesLayer.swayAmp = 0.035f;
+        treesLayer.swaySpeed = 1.1f;
+        treesLayer.swayPhase = 0.4f;
+        list.Add(treesLayer);
+
+        // Extra left/right bush strips for fuller horizon
+        var treesL = MakeSprite("TreesL", FireStationMenuArt.Trees, new Vector3(-5.5f, 0.8f, 0f),
+            new Vector3(-1.05f, 1.05f, 1f), Color.white, -21);
+        var tl = MakeLayer(treesL.transform, 0.1f);
+        tl.swayAmp = 0.03f; tl.swaySpeed = 0.95f; tl.swayPhase = 1.7f;
+        list.Add(tl);
+
+        var treesR = MakeSprite("TreesR", FireStationMenuArt.Trees, new Vector3(7.2f, 0.82f, 0f),
+            Vector3.one * 1.08f, Color.white, -21);
+        var tr = MakeLayer(treesR.transform, 0.1f);
+        tr.swayAmp = 0.032f; tr.swaySpeed = 1.05f; tr.swayPhase = 2.4f;
+        list.Add(tr);
 
         // Station
         var station = MakeSprite("Station", FireStationMenuArt.Station, new Vector3(1.8f, 0.55f, 0f),
             Vector3.one * 1.05f, Color.white, -10);
         list.Add(MakeLayer(station.transform, 0.22f));
 
-        // Flag on tower
-        var flagGo = MakeSprite("Flag", FireStationMenuArt.FlagFrame(0),
-            new Vector3(3.55f, 4.55f, 0f), Vector3.one * 0.9f, Color.white, -8);
+        // Mexico flag on tower (wave frames)
+        var flagGo = MakeSprite("Flag", FireStationMenuArt.MexicoFlagFrame(0),
+            new Vector3(3.55f, 4.55f, 0f), Vector3.one * 0.55f, Color.white, -8);
         flagSr = flagGo.GetComponent<SpriteRenderer>();
         list.Add(MakeLayer(flagGo.transform, 0.22f));
 
-        // Ladder leaning left of bay
-        var ladder = MakeSprite("Ladder", FireStationMenuArt.Ladder, new Vector3(-0.35f, 0.55f, 0f),
-            new Vector3(0.85f, 0.95f, 1f), Color.white, -5);
-        ladder.transform.rotation = Quaternion.Euler(0f, 0f, 12f);
-        list.Add(MakeLayer(ladder.transform, 0.28f));
+        // Pavement / road — resized to full camera width
+        var pave = MakeSprite("Pavement", FireStationMenuArt.Pavement, new Vector3(0.6f, 0.55f, 0f),
+            new Vector3(2.2f, 1.05f, 1f), Color.white, 0);
+        pavementTf = pave.transform;
+        list.Add(MakeLayer(pavementTf, 0.35f));
 
-        // Pavement
-        var pave = MakeSprite("Pavement", FireStationMenuArt.Pavement, new Vector3(0.8f, 0.55f, 0f),
-            new Vector3(1.2f, 1f, 1f), Color.white, 0);
-        list.Add(MakeLayer(pave.transform, 0.35f));
-
-        // Cone
-        var cone = MakeSprite("Cone", FireStationMenuArt.Cone, new Vector3(-0.9f, 0.55f, 0f),
-            Vector3.one * 0.85f, Color.white, 2);
-        list.Add(MakeLayer(cone.transform, 0.4f));
-
-        // Truck (reuse game pixel truck)
+        // Truck only (no firefighter)
         float truckScale = 0.95f;
         var truck = MakeSprite("Truck", FireTruckPixelArt.Side, new Vector3(0.15f, 0.55f, 0f),
             new Vector3(truckScale, truckScale, 1f), Color.white, 5);
-        // Flip so cab faces station bay (right)
-        // Side art already faces +X; keep as-is.
         list.Add(MakeLayer(truck.transform, 0.48f));
 
-        // Blinking light orbs on truck roof
+        // Soft truck light blink (station vibe, not bay fire)
         truckLights = new SpriteRenderer[2];
         for (int i = 0; i < 2; i++)
         {
@@ -141,37 +147,18 @@ public class MainMenuStationBackdrop : MonoBehaviour
             truckLights[i] = lg.GetComponent<SpriteRenderer>();
         }
 
-        // Firefighter idle (walk frame 0)
-        firefighter = MakeSprite("Firefighter", FirefighterPixelArt.Walk(0),
-            new Vector3(-1.55f, 0.55f, 0f), Vector3.one * 0.55f, Color.white, 8).transform;
-        list.Add(MakeLayer(firefighter, 0.55f));
-
         layers = list.ToArray();
-
-        // Smoke from bay
-        smokes = new Smoke[5];
-        for (int i = 0; i < smokes.Length; i++)
-        {
-            var s = MakeSprite("Smoke" + i, FireStationMenuArt.SmokePuff,
-                new Vector3(1.0f + i * 0.15f, 1.4f, 0f), Vector3.one * (0.6f + i * 0.08f),
-                Color.white, -6);
-            smokes[i] = new Smoke
-            {
-                t = s.transform,
-                sr = s.GetComponent<SpriteRenderer>(),
-                age = i * 0.7f,
-                phase = i * 1.3f
-            };
-        }
-
-        // Embers
-        embers = new Ember[18];
-        for (int i = 0; i < embers.Length; i++)
-            SpawnEmber(i, Random.value * 3f);
+        FitFullBleed();
     }
 
     Layer MakeLayer(Transform t, float parallax) =>
-        new Layer { t = t, baseX = t.localPosition.x, parallax = parallax };
+        new Layer
+        {
+            t = t,
+            baseX = t.localPosition.x,
+            baseY = t.localPosition.y,
+            parallax = parallax
+        };
 
     GameObject MakeSprite(string name, Sprite sp, Vector3 pos, Vector3 scale, Color tint, int order)
     {
@@ -188,27 +175,36 @@ public class MainMenuStationBackdrop : MonoBehaviour
         return go;
     }
 
-    void SpawnEmber(int i, float lifeOffset)
+    void FitFullBleed()
     {
-        if (embers[i].t == null)
+        if (cam == null) cam = Camera.main;
+        if (cam == null) return;
+
+        float halfH = cam.orthographicSize;
+        float halfW = halfH * Mathf.Max(0.5f, cam.aspect);
+
+        if (skyTf != null)
         {
-            var go = MakeSprite("Ember" + i, FireStationMenuArt.EmberDot,
-                Vector3.zero, Vector3.one * Random.Range(0.35f, 0.7f), Color.white, 12);
-            embers[i].t = go.transform;
-            embers[i].sr = go.GetComponent<SpriteRenderer>();
+            // Sprite unit size ≈ 0.5 x 8; scale to cover with margin.
+            float worldW = halfW * 2.6f;
+            float worldH = halfH * 2.8f;
+            skyTf.localScale = new Vector3(worldW / 0.5f, worldH / 8f, 1f);
         }
 
-        float x = Random.Range(-0.2f, 2.4f);
-        float y = Random.Range(0.8f, 2.2f);
-        embers[i].t.position = new Vector3(x, y, 0f);
-        embers[i].vel = new Vector2(Random.Range(-0.15f, 0.25f), Random.Range(0.35f, 0.9f));
-        embers[i].maxLife = Random.Range(2.2f, 4.5f);
-        embers[i].life = embers[i].maxLife - lifeOffset;
-        if (embers[i].life < 0.2f) embers[i].life = embers[i].maxLife;
+        if (pavementTf != null && FireStationMenuArt.Pavement != null)
+        {
+            float spriteW = FireStationMenuArt.Pavement.bounds.size.x;
+            float need = halfW * 2.4f;
+            float sx = need / Mathf.Max(0.01f, spriteW);
+            var ls = pavementTf.localScale;
+            pavementTf.localScale = new Vector3(sx, ls.y, 1f);
+        }
     }
 
     void Update()
     {
+        FitFullBleed();
+
         float t = Time.unscaledTime;
         float mx = 0f;
         if (Application.isFocused)
@@ -224,21 +220,37 @@ public class MainMenuStationBackdrop : MonoBehaviour
             {
                 var L = layers[i];
                 if (L.t == null) continue;
-                var p = L.t.localPosition;
-                p.x = L.baseX + (mx * 0.35f + drift) * L.parallax;
-                L.t.localPosition = p;
+
+                float x = L.baseX + (mx * 0.35f + drift) * L.parallax;
+                float y = L.baseY;
+
+                if (L.driftCloud)
+                {
+                    // Continuous horizontal drift; wrap across a wide band.
+                    x = L.baseX + Mathf.Repeat(t * L.cloudSpeed + L.swayPhase * 3f, 22f) - 11f;
+                    y = L.baseY + Mathf.Sin(t * L.swaySpeed + L.swayPhase) * L.swayAmp;
+                }
+                else if (L.swayAmp > 0f)
+                {
+                    // Bushes: gentle bob + tiny rotation sway.
+                    y = L.baseY + Mathf.Sin(t * L.swaySpeed + L.swayPhase) * L.swayAmp;
+                    float rot = Mathf.Sin(t * L.swaySpeed * 0.85f + L.swayPhase) * 1.8f;
+                    L.t.localRotation = Quaternion.Euler(0f, 0f, rot);
+                }
+
+                L.t.localPosition = new Vector3(x, y, L.t.localPosition.z);
             }
         }
 
-        // Flag wave
+        // Mexico flag wave
         if (flagSr != null)
         {
             flagTimer += Time.unscaledDeltaTime;
-            if (flagTimer > 0.18f)
+            if (flagTimer > 0.16f)
             {
                 flagTimer = 0f;
-                flagFrame = (flagFrame + 1) % FireStationMenuArt.FlagFrameCount;
-                flagSr.sprite = FireStationMenuArt.FlagFrame(flagFrame);
+                flagFrame = (flagFrame + 1) % FireStationMenuArt.MexicoFlagFrameCount;
+                flagSr.sprite = FireStationMenuArt.MexicoFlagFrame(flagFrame);
             }
         }
 
@@ -255,68 +267,6 @@ public class MainMenuStationBackdrop : MonoBehaviour
                     ? new Color(1f, 0.35f + (i * 0.2f), 0.15f, 0.95f)
                     : Color.clear;
             }
-        }
-
-        // Firefighter idle breathe (parallax already set X).
-        if (firefighter != null)
-        {
-            breathe += Time.unscaledDeltaTime;
-            var p = firefighter.localPosition;
-            p.y = 0.55f + Mathf.Sin(breathe * 1.6f) * 0.025f;
-            firefighter.localPosition = p;
-        }
-
-        AnimateSmoke(t);
-        AnimateEmbers();
-    }
-
-    void AnimateSmoke(float t)
-    {
-        if (smokes == null) return;
-        for (int i = 0; i < smokes.Length; i++)
-        {
-            var s = smokes[i];
-            if (s.t == null) continue;
-            s.age += Time.unscaledDeltaTime * 0.35f;
-            if (s.age > 4f) s.age = 0f;
-            float u = s.age / 4f;
-            float x = 1.05f + Mathf.Sin(t * 0.7f + s.phase) * 0.2f + i * 0.12f;
-            float y = 1.35f + u * 1.8f;
-            s.t.position = new Vector3(x, y, 0f);
-            float scale = 0.55f + u * 0.9f;
-            s.t.localScale = Vector3.one * scale;
-            if (s.sr != null)
-            {
-                float a = (u < 0.2f ? u / 0.2f : 1f - (u - 0.2f) / 0.8f) * 0.55f;
-                s.sr.color = new Color(0.82f, 0.84f, 0.88f, Mathf.Clamp01(a));
-            }
-            smokes[i] = s;
-        }
-    }
-
-    void AnimateEmbers()
-    {
-        if (embers == null) return;
-        float dt = Time.unscaledDeltaTime;
-        for (int i = 0; i < embers.Length; i++)
-        {
-            var e = embers[i];
-            if (e.t == null) continue;
-            e.life -= dt;
-            if (e.life <= 0f)
-            {
-                SpawnEmber(i, 0f);
-                continue;
-            }
-            var p = e.t.position;
-            p.x += e.vel.x * dt;
-            p.y += e.vel.y * dt;
-            e.vel.x += Mathf.Sin(Time.unscaledTime * 3f + i) * 0.15f * dt;
-            e.t.position = p;
-            float u = e.life / e.maxLife;
-            if (e.sr != null)
-                e.sr.color = Color.Lerp(new Color(1f, 0.2f, 0.05f, 0f), new Color(1f, 0.75f, 0.25f, 1f), u);
-            embers[i] = e;
         }
     }
 }

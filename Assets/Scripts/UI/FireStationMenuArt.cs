@@ -18,24 +18,25 @@ public static class FireStationMenuArt
     static readonly Color White = new Color(0.94f, 0.94f, 0.96f, 1f);
     static readonly Color Asphalt = new Color(0.28f, 0.30f, 0.34f, 1f);
     static readonly Color AsphaltHi = new Color(0.40f, 0.42f, 0.46f, 1f);
+    static readonly Color LaneDash = new Color(0.92f, 0.90f, 0.78f, 1f);
     static readonly Color Tree = new Color(0.28f, 0.52f, 0.28f, 1f);
     static readonly Color TreeHi = new Color(0.40f, 0.66f, 0.36f, 1f);
     static readonly Color TreeSh = new Color(0.16f, 0.34f, 0.18f, 1f);
     static readonly Color Trunk = new Color(0.36f, 0.24f, 0.14f, 1f);
     static readonly Color ConeOrange = new Color(0.95f, 0.42f, 0.12f, 1f);
     static readonly Color ConeWhite = new Color(0.94f, 0.94f, 0.92f, 1f);
-    static readonly Color FlagRed = new Color(0.82f, 0.12f, 0.14f, 1f);
-    static readonly Color FlagBlue = new Color(0.12f, 0.18f, 0.48f, 1f);
-    static readonly Color Smoke = new Color(0.78f, 0.80f, 0.84f, 0.45f);
-    static readonly Color Ember = new Color(1f, 0.55f, 0.18f, 1f);
-    static readonly Color EmberHot = new Color(1f, 0.85f, 0.35f, 1f);
     static readonly Color LadderWood = new Color(0.55f, 0.38f, 0.20f, 1f);
-    static readonly Color Cloud = new Color(0.92f, 0.94f, 0.97f, 0.85f);
+    static readonly Color Cloud = new Color(0.96f, 0.97f, 0.99f, 0.92f);
+
+    /// <summary>Cheerful clear-blue menu sky (not the dull level grey-blue).</summary>
+    public static readonly Color MenuSkyTop = new Color(0.45f, 0.72f, 0.95f, 1f);
+    public static readonly Color MenuSkyHorizon = new Color(0.72f, 0.86f, 0.98f, 1f);
+    public static readonly Color MenuSkyFill = new Color(0.55f, 0.78f, 0.96f, 1f);
 
     const float Ppu = 32f;
 
-    static Sprite station, trees, pavement, cone, ladder, smoke, ember, cloud, lightOrb;
-    static Sprite[] flagFrames;
+    static Sprite station, trees, pavement, cone, ladder, cloud, lightOrb, menuSkyBand;
+    static Sprite[] mexicoFlagFrames;
     static bool ready;
 
     public static Sprite Station { get { Ensure(); return station; } }
@@ -43,16 +44,17 @@ public static class FireStationMenuArt
     public static Sprite Pavement { get { Ensure(); return pavement; } }
     public static Sprite Cone { get { Ensure(); return cone; } }
     public static Sprite Ladder { get { Ensure(); return ladder; } }
-    public static Sprite SmokePuff { get { Ensure(); return smoke; } }
-    public static Sprite EmberDot { get { Ensure(); return ember; } }
     public static Sprite SoftCloud { get { Ensure(); return cloud; } }
     public static Sprite LightOrb { get { Ensure(); return lightOrb; } }
-    public static Sprite FlagFrame(int i)
+    public static Sprite MenuSkyBand { get { Ensure(); return menuSkyBand; } }
+
+    public static Sprite MexicoFlagFrame(int i)
     {
         Ensure();
-        return flagFrames[Mathf.Clamp(i, 0, flagFrames.Length - 1)];
+        return mexicoFlagFrames[Mathf.Clamp(i, 0, mexicoFlagFrames.Length - 1)];
     }
-    public static int FlagFrameCount { get { Ensure(); return flagFrames.Length; } }
+
+    public static int MexicoFlagFrameCount { get { Ensure(); return mexicoFlagFrames.Length; } }
 
     static void Ensure()
     {
@@ -63,11 +65,31 @@ public static class FireStationMenuArt
         pavement = BuildPavement();
         cone = BuildCone();
         ladder = BuildLadder();
-        smoke = BuildSmoke();
-        ember = BuildEmber();
         cloud = BuildCloud();
         lightOrb = BuildLightOrb();
-        flagFrames = new[] { BuildFlag(0), BuildFlag(1), BuildFlag(2), BuildFlag(3) };
+        menuSkyBand = BuildMenuSkyBand();
+        mexicoFlagFrames = BuildMexicoFlagFrames();
+    }
+
+    static Sprite BuildMenuSkyBand()
+    {
+        const int w = 4, h = 64;
+        var px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            float t = y / (float)(h - 1);
+            Color c = Color.Lerp(MenuSkyHorizon, MenuSkyTop, t);
+            for (int x = 0; x < w; x++)
+                px[y * w + x] = c;
+        }
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Bilinear;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.SetPixels(px);
+        tex.Apply(false, false);
+        var sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 8f);
+        sp.name = "MenuSkyBand";
+        return sp;
     }
 
     static Sprite BuildStation()
@@ -89,11 +111,14 @@ public static class FireStationMenuArt
         Rect(px, w, h, 168, 128, 22, 8, Roof);
         Rect(px, w, h, 172, 134, 14, 4, White);
 
-        // Garage bay (dark arch)
+        // Garage bay (quiet / clean — no fire inside)
         Rect(px, w, h, 48, 18, 72, 62, Bay);
         for (int i = 0; i < 10; i++)
             Rect(px, w, h, 48 + i, 78 + i / 2, 72 - i * 2, 1, Bay);
         Rect(px, w, h, 46, 18, 76, 3, Outline);
+        // Soft interior wall hint
+        Rect(px, w, h, 52, 22, 64, 4, new Color(0.16f, 0.17f, 0.20f, 1f));
+        Rect(px, w, h, 54, 40, 8, 18, new Color(0.14f, 0.15f, 0.18f, 1f));
 
         // Windows row
         for (int i = 0; i < 3; i++)
@@ -166,15 +191,17 @@ public static class FireStationMenuArt
 
     static Sprite BuildPavement()
     {
-        const int w = 320, h = 40;
+        // Wide strip so Game view edge-to-edge road is possible at common aspects.
+        const int w = 640, h = 48;
         var px = new Color[w * h];
         Fill(px, Color.clear);
         Rect(px, w, h, 0, 0, w, h, Asphalt);
-        for (int x = 0; x < w; x += 24)
-            Rect(px, w, h, x, 18, 16, 2, AsphaltHi);
-        Rect(px, w, h, 0, h - 4, w, 4, new Color(0.18f, 0.19f, 0.22f, 1f));
+        for (int x = 0; x < w; x += 28)
+            Rect(px, w, h, x, 20, 18, 3, LaneDash);
+        Rect(px, w, h, 0, h - 5, w, 5, new Color(0.18f, 0.19f, 0.22f, 1f));
         // curb
-        Rect(px, w, h, 0, 28, w, 3, new Color(0.55f, 0.56f, 0.58f, 1f));
+        Rect(px, w, h, 0, 34, w, 3, new Color(0.55f, 0.56f, 0.58f, 1f));
+        Rect(px, w, h, 0, 0, w, 2, AsphaltHi);
         return ToSprite(px, w, h, "MenuPavement", Ppu, new Vector2(0.5f, 1f));
     }
 
@@ -204,28 +231,6 @@ public static class FireStationMenuArt
         return ToSprite(px, w, h, "MenuLadder", Ppu, new Vector2(0.5f, 0f));
     }
 
-    static Sprite BuildSmoke()
-    {
-        const int w = 24, h = 24;
-        var px = new Color[w * h];
-        Fill(px, Color.clear);
-        Disc(px, w, h, 12, 10, 8, Smoke);
-        Disc(px, w, h, 8, 14, 6, new Color(Smoke.r, Smoke.g, Smoke.b, 0.35f));
-        Disc(px, w, h, 16, 16, 5, new Color(Smoke.r, Smoke.g, Smoke.b, 0.3f));
-        return ToSprite(px, w, h, "MenuSmoke", Ppu, new Vector2(0.5f, 0.5f));
-    }
-
-    static Sprite BuildEmber()
-    {
-        const int w = 6, h = 6;
-        var px = new Color[w * h];
-        Fill(px, Color.clear);
-        Rect(px, w, h, 2, 2, 2, 2, EmberHot);
-        Rect(px, w, h, 1, 1, 4, 4, Ember);
-        px[2 * w + 2] = EmberHot;
-        return ToSprite(px, w, h, "MenuEmber", Ppu, new Vector2(0.5f, 0.5f));
-    }
-
     static Sprite BuildCloud()
     {
         const int w = 48, h = 20;
@@ -247,25 +252,88 @@ public static class FireStationMenuArt
         return ToSprite(px, w, h, "MenuLightOrb", Ppu, new Vector2(0.5f, 0.5f));
     }
 
-    static Sprite BuildFlag(int frame)
+    static Sprite[] BuildMexicoFlagFrames()
+    {
+        var src = Resources.Load<Texture2D>("UI/mexico-flag-pixel");
+        if (src == null)
+        {
+            // Fallback tiny procedural tricolor if asset missing.
+            return new[]
+            {
+                BuildFallbackMexico(0), BuildFallbackMexico(1),
+                BuildFallbackMexico(2), BuildFallbackMexico(3)
+            };
+        }
+
+        // Readable copy (imported texture may not be readable depending on platform).
+        int sw = src.width, sh = src.height;
+        var readable = new Texture2D(sw, sh, TextureFormat.RGBA32, false);
+        try
+        {
+            readable.SetPixels(src.GetPixels());
+        }
+        catch
+        {
+            // Blit via RenderTexture if GetPixels fails.
+            var rt = RenderTexture.GetTemporary(sw, sh, 0, RenderTextureFormat.ARGB32);
+            Graphics.Blit(src, rt);
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            readable.ReadPixels(new Rect(0, 0, sw, sh), 0, 0);
+            readable.Apply(false, false);
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+        }
+        readable.filterMode = FilterMode.Point;
+        readable.Apply(false, false);
+
+        var frames = new Sprite[4];
+        for (int f = 0; f < 4; f++)
+            frames[f] = WarpFlagFrame(readable, f);
+        return frames;
+    }
+
+    static Sprite WarpFlagFrame(Texture2D src, int frame)
+    {
+        int w = src.width, h = src.height;
+        var srcPx = src.GetPixels();
+        var dst = new Color[w * h];
+        Fill(dst, Color.clear);
+
+        float phase = frame * 0.55f;
+        for (int y = 0; y < h; y++)
+        {
+            // Wind wave: columns shift more toward the free (right) edge.
+            for (int x = 0; x < w; x++)
+            {
+                float edge = x / (float)Mathf.Max(1, w - 1);
+                int xOff = Mathf.RoundToInt(Mathf.Sin(phase + y * 0.18f + edge * 2.2f) * edge * 2.2f);
+                int yOff = Mathf.RoundToInt(Mathf.Sin(phase * 1.3f + x * 0.12f) * edge * 1.1f);
+                int sx = Mathf.Clamp(x - xOff, 0, w - 1);
+                int sy = Mathf.Clamp(y - yOff, 0, h - 1);
+                dst[y * w + x] = srcPx[sy * w + sx];
+            }
+        }
+
+        return ToSprite(dst, w, h, "MexicoFlag_" + frame, Ppu, new Vector2(0f, 1f));
+    }
+
+    static Sprite BuildFallbackMexico(int frame)
     {
         const int w = 28, h = 16;
         var px = new Color[w * h];
         Fill(px, Color.clear);
         int wave = frame - 1;
-        Rect(px, w, h, 0, 0, 2, 16, new Color(0.55f, 0.55f, 0.58f, 1f)); // pole tip share
+        Rect(px, w, h, 0, 0, 2, 16, new Color(0.55f, 0.55f, 0.58f, 1f));
         for (int y = 2; y < 14; y++)
         {
             int xOff = ((y + wave * 2) % 4 < 2) ? wave : -wave;
-            bool blue = y < 8 && (y / 2 + frame) % 2 == 0;
-            Color c = blue ? FlagBlue : ((y / 2) % 2 == 0 ? FlagRed : White);
-            Rect(px, w, h, 3 + xOff, y, 22, 1, c);
+            Rect(px, w, h, 3 + xOff, y, 7, 1, new Color(0.05f, 0.45f, 0.22f, 1f));
+            Rect(px, w, h, 10 + xOff, y, 7, 1, White);
+            Rect(px, w, h, 17 + xOff, y, 7, 1, new Color(0.78f, 0.12f, 0.16f, 1f));
         }
-        // canton
-        Rect(px, w, h, 3, 2, 10, 6, FlagBlue);
-        for (int i = 0; i < 4; i++)
-            Rect(px, w, h, 5 + (i % 2) * 4, 3 + (i / 2) * 2, 1, 1, White);
-        return ToSprite(px, w, h, "MenuFlag_" + frame, Ppu, new Vector2(0f, 1f));
+        Rect(px, w, h, 12, 7, 3, 3, new Color(0.45f, 0.28f, 0.12f, 1f));
+        return ToSprite(px, w, h, "MexicoFlagFallback_" + frame, Ppu, new Vector2(0f, 1f));
     }
 
     static void Disc(Color[] px, int w, int h, int cx, int cy, int r, Color c)
