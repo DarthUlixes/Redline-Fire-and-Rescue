@@ -44,6 +44,11 @@ public static class FirefighterPixelArt
     static readonly Color ExtMid = new Color(0.72f, 0.10f, 0.08f);
     static readonly Color ExtDark = new Color(0.48f, 0.06f, 0.05f);
     static readonly Color ExtLabel = new Color(0.96f, 0.96f, 0.92f);
+    static readonly Color AxeHandle = new Color(0.42f, 0.26f, 0.12f);
+    static readonly Color AxeHandleHi = new Color(0.58f, 0.38f, 0.18f);
+    static readonly Color AxeSteel = new Color(0.72f, 0.76f, 0.80f);
+    static readonly Color AxeSteelDark = new Color(0.42f, 0.46f, 0.50f);
+    static readonly Color AxeSteelHi = new Color(0.90f, 0.92f, 0.95f);
     static readonly Color WaterCore = new Color(0.60f, 0.86f, 1f, 0.95f);
     static readonly Color WaterMid = new Color(0.32f, 0.62f, 0.95f, 0.88f);
     static readonly Color WaterEdge = new Color(0.88f, 0.96f, 1f, 0.5f);
@@ -57,8 +62,10 @@ public static class FirefighterPixelArt
     const int CH = 144;
 
     static Sprite[] walk;
+    static Sprite[] axeWalk;
     static Sprite hoseFwd, hoseUp, hoseDown;
     static Sprite extFwd, extUp, extDown;
+    static Sprite axeIdle, axeSwing;
     static Sprite collapse;
     static Sprite stream, fog, plume;
     static bool ready;
@@ -69,12 +76,20 @@ public static class FirefighterPixelArt
         return walk[Mathf.Clamp(i, 0, walk.Length - 1)];
     }
 
+    public static Sprite AxeWalk(int i)
+    {
+        Ensure();
+        return axeWalk[Mathf.Clamp(i, 0, axeWalk.Length - 1)];
+    }
+
     public static Sprite HoseForward { get { Ensure(); return hoseFwd; } }
     public static Sprite HoseUp { get { Ensure(); return hoseUp; } }
     public static Sprite HoseDown { get { Ensure(); return hoseDown; } }
     public static Sprite ExtForward { get { Ensure(); return extFwd; } }
     public static Sprite ExtUp { get { Ensure(); return extUp; } }
     public static Sprite ExtDown { get { Ensure(); return extDown; } }
+    public static Sprite AxeIdle { get { Ensure(); return axeIdle; } }
+    public static Sprite AxeSwing { get { Ensure(); return axeSwing; } }
     public static Sprite Collapse { get { Ensure(); return collapse; } }
     public static Sprite WaterStream { get { Ensure(); return stream; } }
     public static Sprite WaterFog { get { Ensure(); return fog; } }
@@ -119,21 +134,27 @@ public static class FirefighterPixelArt
         if (ready) return;
         ready = true;
         walk = new Sprite[5];
+        axeWalk = new Sprite[5];
         for (int i = 0; i < 5; i++)
+        {
             walk[i] = BuildPose(AimKind.HoseFwd, i, true);
+            axeWalk[i] = BuildPose(AimKind.AxeIdle, i, true);
+        }
         hoseFwd = BuildPose(AimKind.HoseFwd, 0, false);
         hoseUp = BuildPose(AimKind.HoseUp, 0, false);
         hoseDown = BuildPose(AimKind.HoseDown, 0, false);
         extFwd = BuildPose(AimKind.ExtFwd, 0, false);
         extUp = BuildPose(AimKind.ExtUp, 0, false);
         extDown = BuildPose(AimKind.ExtDown, 0, false);
+        axeIdle = BuildPose(AimKind.AxeIdle, 0, false);
+        axeSwing = BuildPose(AimKind.AxeSwing, 0, false);
         collapse = BuildCollapse();
         stream = BuildStream();
         fog = BuildFog();
         plume = BuildPlume();
     }
 
-    enum AimKind { HoseFwd, HoseUp, HoseDown, ExtFwd, ExtUp, ExtDown }
+    enum AimKind { HoseFwd, HoseUp, HoseDown, ExtFwd, ExtUp, ExtDown, AxeIdle, AxeSwing }
 
     static Sprite BuildPose(AimKind kind, int walkPhase, bool walking)
     {
@@ -149,8 +170,11 @@ public static class FirefighterPixelArt
         int baseY = 4 + bob;
 
         bool hose = kind <= AimKind.HoseDown;
+        bool axe = kind == AimKind.AxeIdle || kind == AimKind.AxeSwing;
+        bool swinging = kind == AimKind.AxeSwing;
         int aim = kind == AimKind.HoseUp || kind == AimKind.ExtUp ? 1
             : (kind == AimKind.HoseDown || kind == AimKind.ExtDown ? -1 : 0);
+        if (swinging) aim = -1;
 
         // Legs
         DrawBoot(px, w, h, 44 + bl, baseY, true);
@@ -173,10 +197,14 @@ public static class FirefighterPixelArt
         DrawHead(px, w, h, 52, hy);
 
         int armY = ty + 12 + aim * 6;
-        DrawArm(px, w, h, 72, armY, aim);
+        if (swinging) armY = ty + 2;
+        else if (axe) armY = ty + 14;
+        DrawArm(px, w, h, 72, armY, swinging ? -1 : (axe ? 0 : aim));
 
         if (hose)
             DrawHoseNozzle(px, w, h, 88, armY + 2 + aim * 4, aim);
+        else if (axe)
+            DrawAxe(px, w, h, 86, armY + (swinging ? -2 : 4), swinging);
         else
             DrawExtinguisher(px, w, h, 84, armY - 8 + aim * 4, aim);
 
@@ -316,6 +344,31 @@ public static class FirefighterPixelArt
         RectO(px, w, h, x + 4, y + 32 + dy, 10, 8, Nozzle, Outline);
         RectO(px, w, h, x + 12, y + 28 + dy, 16, 6, NozzleDark, Outline);
         Rect(px, w, h, x + 26, y + 26 + dy + aim * 2, 8, 6, FogWhite);
+    }
+
+    static void DrawAxe(Color[] px, int w, int h, int x, int y, bool swinging)
+    {
+        // Wooden haft
+        if (swinging)
+        {
+            // Horizontal chop — blade forward.
+            ThickLine(px, w, h, x - 4, y + 6, x + 28, y + 2, 5, AxeHandle, AxeHandleHi);
+            // Blade wedge
+            RectO(px, w, h, x + 22, y - 8, 18, 22, AxeSteel, Outline);
+            Rect(px, w, h, x + 24, y - 6, 8, 18, AxeSteelHi);
+            Rect(px, w, h, x + 32, y - 4, 6, 14, AxeSteelDark);
+            // Cutting edge
+            Rect(px, w, h, x + 36, y - 2, 4, 10, AxeSteelHi);
+        }
+        else
+        {
+            // Carry pose — haft up, blade near shoulder.
+            ThickLine(px, w, h, x + 4, y - 4, x + 10, y + 28, 5, AxeHandle, AxeHandleHi);
+            RectO(px, w, h, x - 2, y + 22, 22, 16, AxeSteel, Outline);
+            Rect(px, w, h, x, y + 24, 10, 12, AxeSteelHi);
+            Rect(px, w, h, x + 12, y + 26, 6, 10, AxeSteelDark);
+            Rect(px, w, h, x + 16, y + 28, 4, 6, AxeSteelHi);
+        }
     }
 
     static Sprite BuildCollapse()

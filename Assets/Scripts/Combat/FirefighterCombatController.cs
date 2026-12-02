@@ -33,6 +33,11 @@ public class FirefighterCombatController : MonoBehaviour
     bool hoseAimEnabled = true;
     float aimPitch; // -1 (down) … +1 (up); W/S or Vertical
     ToolKind lastHeldTool = (ToolKind)(-1);
+    float axeSwingTimer;
+    float axeSwingCooldown;
+    const float AxeSwingDuration = 0.28f;
+    const float AxeSwingCooldown = 0.38f;
+    const float AxeReach = 1.55f;
 
     public EquipmentSystem Equipment => equipment;
     public NozzleSystem Nozzle => nozzle;
@@ -42,6 +47,9 @@ public class FirefighterCombatController : MonoBehaviour
     public string LastFeedback => lastFeedback;
     public float AimPitch => aimPitch;
     public bool IsSpraying { get; private set; }
+    /// <summary>True while the Level 2 axe (ExtB / [3]) swing pose is active.</summary>
+    public bool IsSwingingAxe => axeSwingTimer > 0f;
+    public bool IsAxeEquipped => equipment != null && equipment.ActiveTool == ToolKind.ExtB;
     public AgentResult LastAgentResult { get; private set; }
 
     /// <summary>Enable W/S · ↑/↓ hose aim (Level 1 on; greybox can leave default).</summary>
@@ -129,6 +137,8 @@ public class FirefighterCombatController : MonoBehaviour
 
         bool wantUse = equipment.IsUsing && !supplying && !heat.IsStunned && !oxygen.Failed && !heat.Failed;
         IsSpraying = false;
+        if (axeSwingTimer > 0f) axeSwingTimer = Mathf.Max(0f, axeSwingTimer - dt);
+        if (axeSwingCooldown > 0f) axeSwingCooldown = Mathf.Max(0f, axeSwingCooldown - dt);
 
         // Niebla cools ambient °C strongly; chorro only a little.
         float coolCelsius = 0f;
@@ -162,11 +172,16 @@ public class FirefighterCombatController : MonoBehaviour
         if (!heat.IsStunned)
             heat.ClearFailAfterStun();
 
-        oxygen.Tick(dt, inSmoke || heatGain > 1f || (heat.IsCelsiusMode && heat.CurrentZone >= HeatSystem.Zone.Medio), wantUse);
+        bool usingAxe = equipment.ActiveTool == ToolKind.ExtB;
+        oxygen.Tick(dt, inSmoke || heatGain > 1f || (heat.IsCelsiusMode && heat.CurrentZone >= HeatSystem.Zone.Medio),
+            wantUse && !usingAxe);
 
         bool defeated = oxygen.Failed || heat.Failed;
 
-        if (wantUse && !defeated)
+        // Axe reads Space directly (AllowUse gate) so order vs EquipmentSystem Update does not matter.
+        if (!defeated && usingAxe && equipment.AllowUse)
+            TryAxeSwing();
+        else if (wantUse && !defeated && !usingAxe)
             TrySpray(fires, dt);
         else
             IsSpraying = false;
@@ -174,9 +189,9 @@ public class FirefighterCombatController : MonoBehaviour
         // Sync spray sprite + hitbox to the visible stream (overlap uses this next frame / cone same frame).
         UpdateSprayVisual(IsSpraying && !defeated);
 
-        // Plant feet while holding hose spray (Space); Niebla/Chorro both freeze walk.
+        // Plant feet while spraying or mid-axe-swing.
         if (movement != null)
-            movement.MovementLocked = defeated || heat.IsStunned || IsSpraying;
+            movement.MovementLocked = defeated || heat.IsStunned || IsSpraying || IsSwingingAxe;
 
         if (feedbackTimer > 0f)
             feedbackTimer -= dt;
@@ -215,9 +230,53 @@ public class FirefighterCombatController : MonoBehaviour
         return dir.normalized;
     }
 
+    void TryAxeSwing()
+    {
+        // Edge-trigger on Space while axe equipped; cooldown prevents spray-like spam.
+        if (axeSwingCooldown > 0f || !Input.GetKeyDown(KeyCode.Space)) return;
+
+        axeSwingTimer = AxeSwingDuration;
+        axeSwingCooldown = AxeSwingCooldown;
+
+        float facing = movement != null ? movement.Facing : 1f;
+        Vector2 origin = (Vector2)transform.position + new Vector2(facing * 0.55f, 0.85f);
+        Vector2 center = origin + new Vector2(facing * AxeReach * 0.45f, 0f);
+        Vector2 box = new Vector2(AxeReach, 1.35f);
+        var hits = Physics2D.OverlapBoxAll(center, box, 0f);
+
+        DestructibleObstacle best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i] == null) continue;
+            var obs = hits[i].GetComponentInParent<DestructibleObstacle>();
+            if (obs == null || obs.IsDestroyed) continue;
+            float d = Vector2.Distance(origin, obs.transform.position);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = obs;
+            }
+        }
+
+        if (best == null)
+        {
+            ShowFeedback(Fb("AXE: no target", "Hacha: sin objetivo cerca"), 0.7f);
+            return;
+        }
+
+        bool destroyed = best.TryAxeHit();
+        ShowFeedback(destroyed
+            ? Fb("OBSTACLE CLEARED", "OBSTÁCULO DESTRUIDO")
+            : Fb("AXE HIT", "¡GOLPE DE HACHA!"), 0.9f);
+    }
+
     void TrySpray(FireSource[] fires, float dt)
     {
         var tool = equipment.ActiveTool;
+        // ExtB is the Level 2 axe — melee only (see TryAxeSwing).
+        if (tool == ToolKind.ExtB) return;
+
         float facing = movement != null ? movement.Facing : 1f;
         Vector2 tip = FirefighterPixelArt.NozzleTipLocal(facing, aimPitch, tool == ToolKind.Hose);
         Vector2 origin = (Vector2)transform.position + tip;

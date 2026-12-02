@@ -182,8 +182,9 @@ public class GameplaySfx : MonoBehaviour
                 if (combat.Nozzle.IsFog) niebla = true;
                 else chorro = true;
             }
-            else if (tool == ToolKind.ExtA || tool == ToolKind.ExtB || tool == ToolKind.ExtC)
+            else if (tool == ToolKind.ExtA || tool == ToolKind.ExtC)
             {
+                // ExtB is the Level 2 axe (melee) — no spray loop.
                 ext = true;
             }
         }

@@ -51,9 +51,16 @@ public class FirefighterVisualController : MonoBehaviour
         }
 
         var eq = combat != null ? combat.Equipment : null;
-        bool spraying = combat != null && (combat.IsSpraying || (eq != null && eq.IsUsing));
+        bool axe = eq != null && eq.ActiveTool == ToolKind.ExtB;
+        bool spraying = combat != null && (combat.IsSpraying || (eq != null && eq.IsUsing && !axe));
         float aim = combat != null ? combat.AimPitch : 0f;
         bool hose = eq == null || eq.ActiveTool == ToolKind.Hose;
+
+        if (axe && combat != null && combat.IsSwingingAxe)
+        {
+            sr.sprite = FirefighterPixelArt.AxeSwing;
+            return;
+        }
 
         if (spraying)
         {
@@ -84,12 +91,13 @@ public class FirefighterVisualController : MonoBehaviour
                 walkTimer -= 1f;
                 walkFrame = (walkFrame + 1) % 5;
             }
-            sr.sprite = FirefighterPixelArt.Walk(walkFrame);
+            sr.sprite = axe ? FirefighterPixelArt.AxeWalk(walkFrame) : FirefighterPixelArt.Walk(walkFrame);
         }
         else
         {
             walkFrame = 0;
-            sr.sprite = hose ? FirefighterPixelArt.HoseForward : FirefighterPixelArt.ExtForward;
+            if (axe) sr.sprite = FirefighterPixelArt.AxeIdle;
+            else sr.sprite = hose ? FirefighterPixelArt.HoseForward : FirefighterPixelArt.ExtForward;
         }
     }
 }

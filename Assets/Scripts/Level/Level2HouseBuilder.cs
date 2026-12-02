@@ -32,12 +32,12 @@ public class Level2HouseBuilder : MonoBehaviour
         BuildBackdrop();
         BuildGround();
 
-        // Obstacles (furniture / debris)
-        CreateObstacle("Sofa", new Vector3(7.5f, 0.7f, 0f), new Vector2(2.4f, 1.1f), new Color(0.35f, 0.22f, 0.18f));
-        CreateObstacle("Table", new Vector3(11.2f, 0.55f, 0f), new Vector2(1.6f, 0.8f), new Color(0.42f, 0.28f, 0.16f));
-        CreateObstacle("Shelf", new Vector3(15.5f, 1.1f, 0f), new Vector2(1.1f, 2.0f), new Color(0.38f, 0.3f, 0.22f));
-        CreateObstacle("DebrisA", new Vector3(19.2f, 0.45f, 0f), new Vector2(1.3f, 0.7f), new Color(0.3f, 0.28f, 0.26f));
-        CreateObstacle("DebrisB", new Vector3(26.5f, 0.5f, 0f), new Vector2(1.8f, 0.75f), new Color(0.32f, 0.25f, 0.2f));
+        // Obstacles (furniture / debris) — axe [3]+Space destroys hitboxes.
+        CreateObstacle("Sofa", new Vector3(7.5f, 0.7f, 0f), new Vector2(2.4f, 1.1f), new Color(0.35f, 0.22f, 0.18f), axeHits: 1);
+        CreateObstacle("Table", new Vector3(11.2f, 0.55f, 0f), new Vector2(1.6f, 0.8f), new Color(0.42f, 0.28f, 0.16f), axeHits: 2);
+        CreateObstacle("Shelf", new Vector3(15.5f, 1.1f, 0f), new Vector2(1.1f, 2.0f), new Color(0.38f, 0.3f, 0.22f), axeHits: 3);
+        CreateObstacle("DebrisA", new Vector3(19.2f, 0.45f, 0f), new Vector2(1.3f, 0.7f), new Color(0.3f, 0.28f, 0.26f), axeHits: 2);
+        CreateObstacle("DebrisB", new Vector3(26.5f, 0.5f, 0f), new Vector2(1.8f, 0.75f), new Color(0.32f, 0.25f, 0.2f), axeHits: 2);
 
         // Small fire first (easy Class A)
         var smallFire = CreateFire("Fire_Small", new Vector3(9.8f, 0.95f, 0f), 45f, 0.85f, "CLASE A · PEQUEÑO");
@@ -181,7 +181,7 @@ public class Level2HouseBuilder : MonoBehaviour
         sr.sortingOrder = 2;
     }
 
-    void CreateObstacle(string name, Vector3 pos, Vector2 size, Color color)
+    void CreateObstacle(string name, Vector3 pos, Vector2 size, Color color, int axeHits = 2)
     {
         var go = CreateSprite(name, pos, Vector3.one, GreyboxSpriteUtil.White, color);
         var col = go.AddComponent<BoxCollider2D>();
@@ -190,6 +190,7 @@ public class Level2HouseBuilder : MonoBehaviour
         sr.drawMode = SpriteDrawMode.Tiled;
         sr.size = size;
         sr.sortingOrder = 6;
+        go.AddComponent<DestructibleObstacle>().Configure(axeHits);
     }
 
     FireSource CreateFire(string name, Vector3 pos, float hp, float scale, string label)
@@ -284,6 +285,13 @@ public class Level2HouseBuilder : MonoBehaviour
         equipment.AllowedSelectMask = -1;
         equipment.SetUseSpaceToFire(true);
         equipment.ApplySpanishDisplayNames();
+        // ExtB slot = Hacha: melee (no charge drain). Keep a full bar for HUD readability.
+        for (int i = 0; i < equipment.Tools.Length; i++)
+        {
+            if (equipment.Tools[i].kind != ToolKind.ExtB) continue;
+            equipment.Tools[i].maxCharge = 100f;
+            equipment.Tools[i].charge = 100f;
+        }
         equipment.Select(ToolKind.Hose);
         var nozzle = root.AddComponent<NozzleSystem>();
         nozzle.SpanishLabels = true;

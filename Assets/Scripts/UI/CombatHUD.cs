@@ -222,9 +222,13 @@ public class CombatHUD : MonoBehaviour
         {
             bool active = i == eq.ActiveIndex;
             var tool = eq.Tools[i];
-            string charge = tool.infiniteWhileSupplied
-                ? (combat.Truck != null ? $"{combat.Truck.Liters:0}L" : (spanish ? "mang." : "hose"))
-                : $"{tool.charge:0}";
+            string charge;
+            if (tool.kind == ToolKind.ExtB)
+                charge = "—";
+            else if (tool.infiniteWhileSupplied)
+                charge = combat.Truck != null ? $"{combat.Truck.Liters:0}L" : (spanish ? "mang." : "hose");
+            else
+                charge = $"{tool.charge:0}";
 
             Rect slot = GUILayoutUtility.GetRect(86f, 72f, GUILayout.Width(86f), GUILayout.Height(72f));
             Color prev = GUI.color;
