@@ -29,8 +29,7 @@ public class Level1TutorialBuilder : MonoBehaviour
     public const float HydrantX = 9.25f;
     /// <summary>World Y for hydrant feet / floor edge. Lower (negative) to sink onto the sidewalk.</summary>
     public const float HydrantY = -1f; // Jorge: lower onto floor edge
-    // Was 0.3375 (tiny in Game view); ~2× so it reads as a prop next to Dante.
-    public const float HydrantScale = 0.70f;
+    public const float HydrantScale = 0.3375f; // Jorge: restore pre-0.70 size
     public const int HydrantSortingOrder = 13; // above player Visual (10) / held tool (11)
     public const int PlayerSortingOrder = 10;
 
