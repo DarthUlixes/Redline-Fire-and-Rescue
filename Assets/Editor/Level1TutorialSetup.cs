@@ -93,10 +93,13 @@ public static class Level1TutorialSetup
         if (!File.Exists(ScenePath))
             return;
 
-        EditorBuildSettings.scenes = new[]
+        var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>
         {
             new EditorBuildSettingsScene(ScenePath, true)
         };
+        if (File.Exists(Level2HouseSetup.ScenePath))
+            scenes.Add(new EditorBuildSettingsScene(Level2HouseSetup.ScenePath, true));
+        EditorBuildSettings.scenes = scenes.ToArray();
 
         var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
         if (sceneAsset != null)

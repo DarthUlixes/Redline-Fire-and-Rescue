@@ -61,16 +61,19 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Hydrant prop (keyed PNG) — 1/4 of prior 1.35 scale (×0.25).
+        // Hydrant on walkway floor-edge (Jorge purple-arrow zone: right of truck / front walkway).
         const float hydrantScale = 1.35f * 0.25f; // 0.3375
         var hydrantSprite = LoadHydrantSprite();
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(3.15f, 0.18f, 0f),
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(5.85f, GroundTopY + 0.02f, 0f),
             new Vector3(hydrantScale, hydrantScale, 1f),
             hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
         var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
         hydrantSr.sortingOrder = 5;
         if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
             hydrantSr.sprite.texture.filterMode = FilterMode.Point;
+        // Sit on floor tile edge (sprite may use center pivot).
+        float halfH = hydrantSr.bounds.extents.y;
+        hydrantGo.transform.position = new Vector3(5.85f, GroundTopY + halfH, 0f);
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
         hCol.isTrigger = true;
         // Local size scaled up so world interact radius stays usable at ×0.3375.
@@ -139,7 +142,8 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         cam.orthographic = true;
         cam.orthographicSize = 5.4f;
-        cam.backgroundColor = new Color(0.55f, 0.58f, 0.62f, 1f);
+        // Match wall panel tone so Free Aspect has no grey letterbox bars.
+        cam.backgroundColor = new Color(0.88f, 0.84f, 0.76f, 1f);
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(PlayerSpawn.x + 1.5f, 2.3f, -10f);
 
@@ -148,6 +152,11 @@ public class Level1TutorialBuilder : MonoBehaviour
             follow = cam.gameObject.AddComponent<CameraFollow2D>();
         follow.SetTarget(player.transform);
         follow.SetBounds(new Vector2(3.5f, 2.2f), new Vector2(22f, 4f));
+
+        var fillGo = new GameObject("ViewportFill");
+        fillGo.transform.SetParent(transform, false);
+        var fill = fillGo.AddComponent<CameraViewportFill>();
+        fill.Bind(cam, new Color(0.88f, 0.84f, 0.76f, 1f));
 
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
@@ -210,21 +219,22 @@ public class Level1TutorialBuilder : MonoBehaviour
 
     void BuildRoomBackground()
     {
-        for (int i = 0; i < 22; i++)
+        // Wide wall run so wide Free Aspect / 16:9 never shows grey sides.
+        for (int i = 0; i < 36; i++)
         {
-            float x = -4f + i * 1.6f;
-            var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), new Vector3(1.6f, 6.5f, 1f),
+            float x = -10f + i * 1.6f;
+            var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), new Vector3(1.6f, 7.2f, 1f),
                 TutorialSpriteFactory.WallPanel, new Color(0.92f, 0.88f, 0.8f));
             var sr = panel.GetComponent<SpriteRenderer>();
             sr.sortingOrder = -5;
             sr.drawMode = SpriteDrawMode.Tiled;
-            sr.size = new Vector2(1.6f, 6.5f);
+            sr.size = new Vector2(1.6f, 7.2f);
             panel.transform.localScale = Vector3.one;
         }
 
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 10; i++)
         {
-            var win = CreateSprite($"Window_{i}", new Vector3(1f + i * 4.5f, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
+            var win = CreateSprite($"Window_{i}", new Vector3(-2f + i * 4.5f, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
                 TutorialSpriteFactory.Window, Color.white);
             win.GetComponent<SpriteRenderer>().sortingOrder = -3;
         }

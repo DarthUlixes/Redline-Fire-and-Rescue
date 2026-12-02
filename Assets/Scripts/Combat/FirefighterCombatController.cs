@@ -217,7 +217,8 @@ public class FirefighterCombatController : MonoBehaviour
     {
         var tool = equipment.ActiveTool;
         float facing = movement != null ? movement.Facing : 1f;
-        Vector2 origin = (Vector2)transform.position + new Vector2(facing * 0.45f, 0.35f);
+        Vector2 tip = FirefighterPixelArt.NozzleTipLocal(facing, aimPitch, tool == ToolKind.Hose);
+        Vector2 origin = (Vector2)transform.position + tip;
 
         if (tool == ToolKind.Hose)
         {
@@ -447,8 +448,9 @@ public class FirefighterCombatController : MonoBehaviour
         float facing = movement != null ? movement.Facing : 1f;
         var tool = equipment.ActiveTool;
 
-        // Nozzle attach on large dense procedural silhouette.
-        sprayVisual.localPosition = new Vector3(facing * 1.35f, 1.05f + aimPitch * 0.55f, 0f);
+        // Origin at nozzle tip (matches procedural pose + W/S aim).
+        Vector2 tip = FirefighterPixelArt.NozzleTipLocal(facing, aimPitch, tool == ToolKind.Hose);
+        sprayVisual.localPosition = new Vector3(tip.x, tip.y, 0f);
         float sx = facing >= 0f ? 1f : -1f;
         float angleDeg = tool == ToolKind.Hose ? Mathf.Atan2(aimPitch, 1f) * Mathf.Rad2Deg : 0f;
         sprayVisual.localRotation = Quaternion.Euler(0f, 0f, facing >= 0f ? angleDeg : -angleDeg);

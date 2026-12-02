@@ -86,6 +86,34 @@ public static class FirefighterPixelArt
     /// <summary>Recommended Level1 visual scale for a big readable character.</summary>
     public const float RecommendedVisualScale = 1.22f;
 
+    /// <summary>
+    /// Local offset from firefighter root to hose/ext nozzle tip (accounts for visualScale).
+    /// aimPitch: -1 down … +1 up. facing: sign of facing direction.
+    /// </summary>
+    public static Vector2 NozzleTipLocal(float facing, float aimPitch, bool hose, float visualScale = RecommendedVisualScale)
+    {
+        // Pixel tip relative to sprite pivot (0.48, 0.03) on 128×144 canvas — from DrawHoseNozzle / DrawExtinguisher.
+        float tipPxX;
+        float tipPxY;
+        float t = Mathf.Clamp(aimPitch, -1f, 1f);
+        if (hose)
+        {
+            // Forward tip ≈ (116, 59); up ≈ (116, 75); down ≈ (116, 43).
+            tipPxX = 116f;
+            tipPxY = Mathf.Lerp(59f, t >= 0f ? 75f : 43f, Mathf.Abs(t));
+        }
+        else
+        {
+            tipPxX = 112f;
+            tipPxY = Mathf.Lerp(58f, t >= 0f ? 68f : 48f, Mathf.Abs(t));
+        }
+
+        float ox = (tipPxX / CW - 0.48f) * (CW / Ppu) * visualScale;
+        float oy = (tipPxY / CH - 0.03f) * (CH / Ppu) * visualScale;
+        float face = facing >= 0f ? 1f : -1f;
+        return new Vector2(ox * face, oy);
+    }
+
     static void Ensure()
     {
         if (ready) return;

@@ -273,4 +273,23 @@ public class HeatSystem : MonoBehaviour
             heat = Mathf.Min(heat, maxHeat * 0.55f);
         }
     }
+
+    /// <summary>Instant spark hit: suit damage + brief °C spike (Level 2 boss fire).</summary>
+    public void ApplySparkHit(float suitDamage)
+    {
+        if (Failed) return;
+        suitHp = Mathf.Max(0f, suitHp - Mathf.Abs(suitDamage));
+        if (celsiusMode)
+            heat = Mathf.Min(heat + Mathf.Abs(suitDamage) * 1.8f, FatalStayCelsius + 20f);
+        else
+            heat = Mathf.Min(maxHeat, heat + Mathf.Abs(suitDamage));
+
+        if (suitHp <= 0.01f)
+        {
+            Failed = true;
+            suitHp = 0f;
+            OnHeatMax?.Invoke();
+            OnSuitBroken?.Invoke();
+        }
+    }
 }

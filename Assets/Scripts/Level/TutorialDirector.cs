@@ -179,7 +179,23 @@ public class TutorialDirector : MonoBehaviour
         // Last Beatriz line (Success) / defeat copy: show briefly, then auto-hide — no close button.
         float hold = step == Step.Success ? endDialogueHoldSeconds : Mathf.Max(2.2f, minStepSeconds + 0.6f);
         if (Time.time - stepEnterTime >= hold)
+        {
             DismissEndDialogue();
+            if (step == Step.Success)
+                TryLoadLevel2();
+        }
+    }
+
+    static void TryLoadLevel2()
+    {
+        const string level2 = "Level2_House";
+        if (Application.CanStreamedLevelBeLoaded(level2))
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(level2);
+            return;
+        }
+        Debug.LogWarning("[Redline] Level2_House not in Build Settings — staying on Level 1 restart UI.");
     }
 
     void DismissEndDialogue()
@@ -335,14 +351,21 @@ public class TutorialDirector : MonoBehaviour
 
     void TickAttack()
     {
+        // Hide Beatriz panel once combat starts — do not keep aim line stuck on screen.
+        if (dialogueVisible && Time.time - stepEnterTime >= 2.2f)
+            DismissEndDialogue();
+
         var tool = combat.Equipment.ActiveTool;
         if (tool != ToolKind.Hose && tool != ToolKind.ExtA)
         {
+            dialogueVisible = true;
             SetSystemLine("Herramienta incorrecta", "Clase A → manguera [1] o extintor [2].");
         }
-        else if (speaker != DialogueSpeaker.Beatriz || dialogueBody != LineAimAttack)
+        else if (dialogueVisible && dialogueTitle == "Herramienta incorrecta")
         {
-            SetDialogueLine(DialogueSpeaker.Beatriz, LineAimAttack, spaceTip: true, continueTip: false);
+            // Clear system tip when tool is correct again.
+            ClearDialogue();
+            dialogueVisible = false;
         }
 
         if (targetFire != null && targetFire.IsExtinguished)
@@ -401,6 +424,7 @@ public class TutorialDirector : MonoBehaviour
                 break;
 
             case Step.AttackFire:
+                // Brief reminder then auto-hide (TickAttack) so combat UI stays clear.
                 SetDialogueLine(DialogueSpeaker.Beatriz, LineAimAttack, spaceTip: true, continueTip: false);
                 if (combat?.Equipment != null)
                 {
