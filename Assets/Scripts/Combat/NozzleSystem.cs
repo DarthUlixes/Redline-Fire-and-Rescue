@@ -9,7 +9,7 @@ public class NozzleSystem : MonoBehaviour
     [SerializeField] NozzleMode mode = NozzleMode.Straight;
 
     [Header("Straight stream")]
-    [SerializeField] float straightRange = 5.5f;
+    [SerializeField] float straightRange = 8.5f; // Chorro: match long visual jet reach
     [SerializeField] float straightWaterMul = 1.35f;
     [SerializeField] float straightStrength = 42f;
     [SerializeField] float straightCooling = 0f;

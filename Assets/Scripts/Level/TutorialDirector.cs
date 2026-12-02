@@ -272,6 +272,8 @@ public class TutorialDirector : MonoBehaviour
                 eq.AllowedSelectMask = (1 << 0) | (1 << 1);
                 if (nozzle != null) nozzle.AllowModeToggle = true;
                 combat.SetHoseAimEnabled(true);
+                // Keep hydrant usable for repeat refills during the fight (was locked after teach beat).
+                if (hydrant != null) hydrant.AllowInteract = true;
                 break;
 
             case Step.Success:

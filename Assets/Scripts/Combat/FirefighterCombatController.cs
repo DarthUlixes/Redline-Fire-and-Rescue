@@ -260,8 +260,10 @@ public class FirefighterCombatController : MonoBehaviour
 
     void ApplyAlongAim(FireSource[] fires, ToolKind tool, NozzleMode mode, float strength, Vector2 origin)
     {
-        // Prefer overlap with the spray hitbox (sized to the visible stream), then cone fallback.
+        // Prefer overlap with the spray hitbox (sized to the visible stream), then bounds, then cone.
         FireSource best = FindFireHitBySprayCollider(fires);
+        if (best == null && tool == ToolKind.Hose && mode == NozzleMode.Straight)
+            best = FindFireHitBySpraySpriteBounds(fires);
         if (best == null)
             best = FindFireHitByCone(fires, tool, mode, origin);
 
@@ -303,7 +305,7 @@ public class FirefighterCombatController : MonoBehaviour
             return null;
 
         var filter = new ContactFilter2D { useTriggers = true, useLayerMask = false };
-        var results = new Collider2D[12];
+        var results = new Collider2D[16];
         int n = sprayHitbox.OverlapCollider(filter, results);
         FireSource best = null;
         float bestDist = float.MaxValue;
@@ -323,14 +325,49 @@ public class FirefighterCombatController : MonoBehaviour
         return best;
     }
 
+    /// <summary>Chorro: if the visible jet sprite overlaps the fire collider/sprite, count as a hit.</summary>
+    FireSource FindFireHitBySpraySpriteBounds(FireSource[] fires)
+    {
+        if (sprayRenderer == null || sprayVisual == null || !sprayVisual.gameObject.activeSelf)
+            return null;
+        Bounds sprayBounds = sprayRenderer.bounds;
+        // Slight inflate so tip overlap with flame registers.
+        sprayBounds.Expand(new Vector3(0.35f, 0.55f, 0f));
+
+        FireSource best = null;
+        float bestDist = float.MaxValue;
+        Vector2 origin = sprayBounds.center;
+        for (int i = 0; i < fires.Length; i++)
+        {
+            var fire = fires[i];
+            if (fire == null || fire.IsExtinguished) continue;
+            Bounds fireBounds;
+            var col = fire.GetComponent<Collider2D>();
+            if (col != null) fireBounds = col.bounds;
+            else
+            {
+                var sr = fire.GetComponentInChildren<SpriteRenderer>();
+                fireBounds = sr != null ? sr.bounds : new Bounds(fire.transform.position, Vector3.one * 1.5f);
+            }
+            if (!sprayBounds.Intersects(fireBounds)) continue;
+            float d = Vector2.Distance(origin, fire.transform.position);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = fire;
+            }
+        }
+        return best;
+    }
+
     FireSource FindFireHitByCone(FireSource[] fires, ToolKind tool, NozzleMode mode, Vector2 origin)
     {
         FireSource best = null;
         float bestScore = float.MaxValue;
         float range = tool == ToolKind.Hose ? nozzle.Range : 2.4f;
-        // Fog cone unchanged; Chorro gets a wider half-angle so full fire sprite registers.
+        // Fog cone unchanged; Chorro wider + longer slack so visual overlap can damage.
         float coneHalf = tool == ToolKind.Hose
-            ? (mode == NozzleMode.Fog ? 32f : 26f)
+            ? (mode == NozzleMode.Fog ? 32f : 28f)
             : 22f;
         Vector2 aim = tool == ToolKind.Hose
             ? GetAimDirection()
@@ -338,10 +375,9 @@ public class FirefighterCombatController : MonoBehaviour
 
         for (int i = 0; i < fires.Length; i++)
         {
-            // Aim at mid-body of fire visual (barrel + flame), not only root.
             Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 1.05f) - origin;
             float dist = toFire.magnitude;
-            float rangeSlack = tool == ToolKind.Hose && mode == NozzleMode.Straight ? 0.85f : 0.4f;
+            float rangeSlack = tool == ToolKind.Hose && mode == NozzleMode.Straight ? 1.6f : 0.4f;
             if (dist > range + rangeSlack) continue;
             float angle = Vector2.Angle(aim, toFire);
             if (angle > coneHalf) continue;
@@ -474,8 +510,8 @@ public class FirefighterCombatController : MonoBehaviour
             else
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
-                // Chorro: longer (full range), not thicker — undo Y bump.
-                len = nozzle.Range * 1.05f;
+                // Chorro: X scale = range (world length ≈ spriteWidth * len). Not thicker.
+                len = nozzle.Range * 1.0f;
                 thick = 0.85f;
             }
         }
@@ -500,13 +536,11 @@ public class FirefighterCombatController : MonoBehaviour
             }
             else if (tool == ToolKind.Hose)
             {
-                // Chorro: hitbox matches the longer visual stream bounds.
+                // Local size = sprite bounds; localScale already applies len/thick (was double-multiplying len).
                 float spriteH = sprayRenderer.sprite != null ? sprayRenderer.sprite.bounds.size.y : 1f;
                 float spriteW = sprayRenderer.sprite != null ? sprayRenderer.sprite.bounds.size.x : 1f;
-                float visH = spriteH * thick;
-                float visW = spriteW * absLen;
-                sprayHitbox.size = new Vector2(visW * 0.98f, Mathf.Max(visH * 0.96f, 1.6f));
-                sprayHitbox.offset = new Vector2(visW * 0.49f, 0f);
+                sprayHitbox.size = new Vector2(spriteW * 0.98f, Mathf.Max(spriteH * 0.96f, 1.35f / Mathf.Max(0.01f, thick)));
+                sprayHitbox.offset = new Vector2(spriteW * 0.49f, 0f);
             }
             else
             {

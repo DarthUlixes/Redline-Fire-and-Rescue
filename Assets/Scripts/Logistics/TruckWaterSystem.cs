@@ -41,28 +41,28 @@ public class TruckWaterSystem : MonoBehaviour
 
     public void BeginSupply()
     {
+        // Always allow restarting supply after a previous fill (tank need not be empty).
         supplying = true;
     }
 
     public void EndSupply()
     {
         supplying = false;
-        if (liters >= maxLiters - 0.1f)
-            supplyProgress = 1f;
-        else if (!supplying)
-            supplyProgress = Mathf.MoveTowards(supplyProgress, 0f, Time.deltaTime);
     }
 
     public void TickSupply(float dt)
     {
         if (!supplying)
         {
-            supplyProgress = Mathf.MoveTowards(supplyProgress, liters >= maxLiters - 0.1f ? 1f : 0f, dt * 2f);
+            // Progress eases toward fill ratio for HUD; never blocks a later BeginSupply.
+            float target = liters >= maxLiters - 0.1f ? 1f : Normalized * 0.15f;
+            supplyProgress = Mathf.MoveTowards(supplyProgress, target, dt * 2f);
             return;
         }
 
         liters = Mathf.Min(maxLiters, liters + refillRate * dt);
         supplyProgress = Normalized;
+        // Stay supplying at full tank until player releases hold (repeat sessions still start cleanly).
     }
 
     public void SetLiters(float value) => liters = Mathf.Clamp(value, 0f, maxLiters);

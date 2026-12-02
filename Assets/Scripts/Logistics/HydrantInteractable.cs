@@ -55,6 +55,9 @@ public class HydrantInteractable : MonoBehaviour
 
     void Update()
     {
+        // Re-probe range each frame so repeat visits still register after first refill.
+        RefreshPlayerInRange();
+
         if (label == null || truck == null) return;
         if (!AllowInteract)
         {
@@ -73,7 +76,14 @@ public class HydrantInteractable : MonoBehaviour
 
     public bool TryInteract(bool holdInteract)
     {
-        if (!AllowInteract || !playerInRange || truck == null) return false;
+        if (!AllowInteract || truck == null) return false;
+        RefreshPlayerInRange();
+        if (!playerInRange)
+        {
+            truck.EndSupply();
+            return false;
+        }
+
         if (holdInteract)
         {
             truck.BeginSupply();
@@ -82,6 +92,29 @@ public class HydrantInteractable : MonoBehaviour
 
         truck.EndSupply();
         return false;
+    }
+
+    void RefreshPlayerInRange()
+    {
+        var col = GetComponent<Collider2D>();
+        if (col == null) return;
+        var filter = new ContactFilter2D { useTriggers = true, useLayerMask = false };
+        var hits = new Collider2D[8];
+        int n = col.OverlapCollider(filter, hits);
+        bool found = false;
+        for (int i = 0; i < n; i++)
+        {
+            if (hits[i] == null) continue;
+            if (hits[i].GetComponent<FirefighterController>() != null ||
+                hits[i].GetComponentInParent<FirefighterController>() != null)
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found && playerInRange && truck != null)
+            truck.EndSupply();
+        playerInRange = found;
     }
 
     void OnTriggerEnter2D(Collider2D other)
@@ -96,8 +129,9 @@ public class HydrantInteractable : MonoBehaviour
         if (other.GetComponent<FirefighterController>() != null ||
             other.GetComponentInParent<FirefighterController>() != null)
         {
-            playerInRange = false;
-            if (truck != null)
+            // Defer to RefreshPlayerInRange — may still overlap another collider on the player.
+            RefreshPlayerInRange();
+            if (!playerInRange && truck != null)
                 truck.EndSupply();
         }
     }
