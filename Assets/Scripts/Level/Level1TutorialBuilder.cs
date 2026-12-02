@@ -10,7 +10,7 @@ public class Level1TutorialBuilder : MonoBehaviour
     // Longer runway: spawn left, Class A barrel far right.
     const float GroundCenterX = 14f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 40f;
+    const float GroundWidth = 56f; // wide so camera follow never shows empty edges
     const float GroundHeight = 1f;
     /// <summary>Top surface of the ground collider (world Y).</summary>
     const float GroundTopY = GroundCenterY + GroundHeight * 0.5f; // 0
@@ -18,6 +18,12 @@ public class Level1TutorialBuilder : MonoBehaviour
     const float PlayerSpawnY = 0.02f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.5f, PlayerSpawnY, 0f);
     static readonly Vector3 FireWorldPos = new Vector3(24f, 1.05f, 0f);
+
+    // --- Hydrant (code-spawned): edit these if placing by hand in Play/Inspector ---
+    // GameObject name: "Hydrant". Transform.position uses HydrantX / GroundTopY (bottom pivot).
+    // BoxCollider2D Size ≈ (6.5, 5.5), Offset ≈ (0, 2.4) in local units at hydrantScale.
+    public const float HydrantX = 9.25f;
+    public const float HydrantScale = 1.35f * 0.25f; // 0.3375
 
     [SerializeField] bool buildOnAwake = true;
     [SerializeField] bool clearChildrenFirst = true;
@@ -62,11 +68,10 @@ public class Level1TutorialBuilder : MonoBehaviour
         water.Configure(500f, 420f);
 
         // Hydrant on sidewalk further right of truck (Jorge green-line target), pivot at feet.
-        const float hydrantScale = 1.35f * 0.25f; // 0.3375
-        const float hydrantX = 9.25f; // green line on walkway past front wheel
+        // Manual tweak: select "Hydrant" in Hierarchy → Transform / BoxCollider2D Size+Offset.
         var hydrantSprite = LoadHydrantSpriteBottomPivot();
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(hydrantX, GroundTopY, 0f),
-            new Vector3(hydrantScale, hydrantScale, 1f),
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(HydrantX, GroundTopY, 0f),
+            new Vector3(HydrantScale, HydrantScale, 1f),
             hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
         var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
         hydrantSr.sortingOrder = 5;
@@ -74,7 +79,7 @@ public class Level1TutorialBuilder : MonoBehaviour
             hydrantSr.sprite.texture.filterMode = FilterMode.Point;
         // Force flush with floor edge even if a center-pivot sprite was used.
         float bottom = hydrantSr.bounds.min.y;
-        hydrantGo.transform.position = new Vector3(hydrantX, GroundTopY + (GroundTopY - bottom), 0f);
+        hydrantGo.transform.position = new Vector3(HydrantX, GroundTopY + (GroundTopY - bottom), 0f);
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
         hCol.isTrigger = true;
         // Local size scaled up so world interact radius stays usable at ×0.3375.
@@ -143,8 +148,7 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         cam.orthographic = true;
         cam.orthographicSize = 5.4f;
-        // Match wall panel tone so Free Aspect has no grey letterbox bars.
-        cam.backgroundColor = new Color(0.88f, 0.84f, 0.76f, 1f);
+        cam.backgroundColor = EnvironmentArt.SkyFill;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(PlayerSpawn.x + 1.5f, 2.3f, -10f);
 
@@ -160,7 +164,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         // Fill is a camera child so it rides along with follow (does not overwrite cam position).
         var fillGo = new GameObject("ViewportFill");
         var fill = fillGo.AddComponent<CameraViewportFill>();
-        fill.Bind(cam, new Color(0.88f, 0.84f, 0.76f, 1f));
+        fill.Bind(cam, EnvironmentArt.SkyFill);
 
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
@@ -195,16 +199,28 @@ public class Level1TutorialBuilder : MonoBehaviour
 
     void BuildSolidGroundAndWalls()
     {
-        // Continuous solid floor under spawn and far Class A barrel.
-        // BoxCollider2D.size must match tiled visual (scale = 1).
+        // Continuous solid floor — tiled stone (Point / Repeat), wide for camera follow.
         var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
-            TutorialSpriteFactory.FloorTile, Color.white);
+            EnvironmentArt.StoneFloor, EnvironmentArt.GroundTint);
         var groundCol = ground.AddComponent<BoxCollider2D>();
         groundCol.size = new Vector2(GroundWidth, GroundHeight);
         var groundSr = ground.GetComponent<SpriteRenderer>();
         groundSr.drawMode = SpriteDrawMode.Tiled;
         groundSr.size = new Vector2(GroundWidth, GroundHeight);
         groundSr.sortingOrder = 0;
+        if (groundSr.sprite != null && groundSr.sprite.texture != null)
+        {
+            groundSr.sprite.texture.filterMode = FilterMode.Point;
+            groundSr.sprite.texture.wrapMode = TextureWrapMode.Repeat;
+        }
+
+        // Below-ground apron so looking down / wide aspect never shows blank white.
+        var apron = CreateSprite("GroundApron", new Vector3(GroundCenterX, GroundCenterY - 2.2f, 0.2f),
+            Vector3.one, EnvironmentArt.StoneFloor, new Color(0.55f, 0.56f, 0.58f, 1f));
+        var apronSr = apron.GetComponent<SpriteRenderer>();
+        apronSr.drawMode = SpriteDrawMode.Tiled;
+        apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
+        apronSr.sortingOrder = -1;
 
         float halfW = GroundWidth * 0.5f;
         CreateSolidWall("Wall_L", new Vector3(GroundCenterX - halfW - 0.5f, 2f, 0f), new Vector2(1f, 6f));
@@ -225,12 +241,22 @@ public class Level1TutorialBuilder : MonoBehaviour
 
     void BuildRoomBackground()
     {
-        // Wide wall run so wide Free Aspect / 16:9 never shows grey sides.
-        for (int i = 0; i < 36; i++)
+        // Far sky plane (non-white) — extends past camera follow frustum.
+        float skyW = GroundWidth + 24f;
+        float skyH = 16f;
+        var skyBand = EnvironmentArt.SkyBand;
+        var sky = CreateSprite("Sky", new Vector3(GroundCenterX, 4.5f, 2f), Vector3.one, skyBand, Color.white);
+        var skySr = sky.GetComponent<SpriteRenderer>();
+        skySr.sortingOrder = -25;
+        var nb = skyBand.bounds.size;
+        sky.transform.localScale = new Vector3(skyW / Mathf.Max(0.01f, nb.x), skyH / Mathf.Max(0.01f, nb.y), 1f);
+
+        // Wide wall run so wide Free Aspect / 16:9 never shows empty sides.
+        for (int i = 0; i < 42; i++)
         {
-            float x = -10f + i * 1.6f;
+            float x = -14f + i * 1.6f;
             var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), new Vector3(1.6f, 7.2f, 1f),
-                TutorialSpriteFactory.WallPanel, new Color(0.92f, 0.88f, 0.8f));
+                TutorialSpriteFactory.WallPanel, new Color(0.86f, 0.80f, 0.70f));
             var sr = panel.GetComponent<SpriteRenderer>();
             sr.sortingOrder = -5;
             sr.drawMode = SpriteDrawMode.Tiled;
@@ -238,9 +264,9 @@ public class Level1TutorialBuilder : MonoBehaviour
             panel.transform.localScale = Vector3.one;
         }
 
-        for (int i = 0; i < 10; i++)
+        for (int i = 0; i < 12; i++)
         {
-            var win = CreateSprite($"Window_{i}", new Vector3(-2f + i * 4.5f, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
+            var win = CreateSprite($"Window_{i}", new Vector3(-4f + i * 4.5f, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
                 TutorialSpriteFactory.Window, Color.white);
             win.GetComponent<SpriteRenderer>().sortingOrder = -3;
         }

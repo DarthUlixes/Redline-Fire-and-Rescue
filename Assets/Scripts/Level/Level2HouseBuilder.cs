@@ -7,7 +7,7 @@ public class Level2HouseBuilder : MonoBehaviour
 {
     const float GroundCenterX = 18f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 48f;
+    const float GroundWidth = 56f; // wide so camera follow never shows empty edges
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
@@ -78,7 +78,7 @@ public class Level2HouseBuilder : MonoBehaviour
         }
         cam.orthographic = true;
         cam.orthographicSize = 5.4f;
-        cam.backgroundColor = new Color(0.78f, 0.72f, 0.62f, 1f);
+        cam.backgroundColor = EnvironmentArt.SkyFill;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(PlayerSpawn.x + 2f, 2.3f, -10f);
         var follow = cam.GetComponent<CameraFollow2D>() ?? cam.gameObject.AddComponent<CameraFollow2D>();
@@ -88,7 +88,7 @@ public class Level2HouseBuilder : MonoBehaviour
         follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(34f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
-        fillGo.AddComponent<CameraViewportFill>().Bind(cam, cam.backgroundColor);
+        fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
 
         var combat = player.GetComponent<FirefighterCombatController>();
         // Dummy truck water so hose works (no hydrant teach — start with water).
@@ -113,9 +113,18 @@ public class Level2HouseBuilder : MonoBehaviour
 
     void BuildBackdrop()
     {
-        for (int i = 0; i < 40; i++)
+        float skyW = GroundWidth + 24f;
+        float skyH = 16f;
+        var skyBand = EnvironmentArt.SkyBand;
+        var sky = CreateSprite("Sky", new Vector3(GroundCenterX, 4.5f, 2f), Vector3.one, skyBand, Color.white);
+        var skySr = sky.GetComponent<SpriteRenderer>();
+        skySr.sortingOrder = -25;
+        var nb = skyBand.bounds.size;
+        sky.transform.localScale = new Vector3(skyW / Mathf.Max(0.01f, nb.x), skyH / Mathf.Max(0.01f, nb.y), 1f);
+
+        for (int i = 0; i < 42; i++)
         {
-            float x = -8f + i * 1.6f;
+            float x = -14f + i * 1.6f;
             var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), Vector3.one,
                 TutorialSpriteFactory.WallPanel, new Color(0.86f, 0.78f, 0.68f));
             var sr = panel.GetComponent<SpriteRenderer>();
@@ -128,13 +137,25 @@ public class Level2HouseBuilder : MonoBehaviour
     void BuildGround()
     {
         var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
-            TutorialSpriteFactory.FloorTile, Color.white);
+            EnvironmentArt.StoneFloor, EnvironmentArt.GroundTint);
         var col = ground.AddComponent<BoxCollider2D>();
         col.size = new Vector2(GroundWidth, GroundHeight);
         var sr = ground.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
         sr.size = new Vector2(GroundWidth, GroundHeight);
         sr.sortingOrder = 0;
+        if (sr.sprite != null && sr.sprite.texture != null)
+        {
+            sr.sprite.texture.filterMode = FilterMode.Point;
+            sr.sprite.texture.wrapMode = TextureWrapMode.Repeat;
+        }
+
+        var apron = CreateSprite("GroundApron", new Vector3(GroundCenterX, GroundCenterY - 2.2f, 0.2f),
+            Vector3.one, EnvironmentArt.StoneFloor, new Color(0.55f, 0.56f, 0.58f, 1f));
+        var apronSr = apron.GetComponent<SpriteRenderer>();
+        apronSr.drawMode = SpriteDrawMode.Tiled;
+        apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
+        apronSr.sortingOrder = -1;
 
         float halfW = GroundWidth * 0.5f;
         CreateSolidWall("Wall_L", new Vector3(GroundCenterX - halfW - 0.5f, 2f, 0f), new Vector2(1f, 6f));

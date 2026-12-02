@@ -7,7 +7,7 @@ using UnityEngine;
 public class CameraViewportFill : MonoBehaviour
 {
     [SerializeField] Camera cam;
-    [SerializeField] Color fillColor = new Color(0.88f, 0.84f, 0.76f, 1f);
+    [SerializeField] Color fillColor = new Color(0.48f, 0.58f, 0.70f, 1f); // EnvironmentArt.SkyFill
     SpriteRenderer sr;
 
     public void Bind(Camera camera, Color color)
