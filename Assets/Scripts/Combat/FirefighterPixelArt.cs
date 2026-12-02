@@ -346,25 +346,26 @@ public static class FirefighterPixelArt
 
     static Sprite BuildStream()
     {
-        const int w = 160, h = 36;
+        // Taller filled stream so Chorro Y-scale fills the spray graphic (not a hairline).
+        const int w = 160, h = 64;
         var px = new Color[w * h];
         Fill(px, w, h, new Color(0, 0, 0, 0));
         int cy = h / 2;
         for (int x = 0; x < w; x++)
         {
             float t = x / (float)(w - 1);
-            int half = Mathf.Max(1, Mathf.RoundToInt(Mathf.Lerp(2f, 8f, Mathf.Pow(t, 0.6f))));
-            for (int y = cy - half - 2; y <= cy + half + 2; y++)
+            // Near-nozzle thin → tip thick, filling most of the texture height.
+            int half = Mathf.Max(3, Mathf.RoundToInt(Mathf.Lerp(6f, h * 0.46f, Mathf.Pow(t, 0.55f))));
+            for (int y = cy - half; y <= cy + half; y++)
             {
                 if (y < 0 || y >= h) continue;
                 float ny = Mathf.Abs(y - cy) / (float)Mathf.Max(1, half);
-                Color c = ny > 0.9f ? WaterEdge : (ny > 0.45f ? WaterMid : WaterCore);
-                if (t > 0.7f && ny < 0.75f)
-                    c = Color.Lerp(c, WaterWhite, (t - 0.7f) * 2.2f);
-                c.a *= Mathf.Lerp(1f, 0.2f, t) * (1f - ny * 0.4f);
-                if (t > 0.45f && ((x + y * 3) % 9) == 0) c.a *= 0.3f;
-                // Core bright line
-                if (ny < 0.2f) c = Color.Lerp(c, WaterWhite, 0.35f);
+                Color c = ny > 0.85f ? WaterEdge : (ny > 0.4f ? WaterMid : WaterCore);
+                if (t > 0.65f && ny < 0.8f)
+                    c = Color.Lerp(c, WaterWhite, (t - 0.65f) * 2.0f);
+                c.a *= Mathf.Lerp(1f, 0.28f, t) * (1f - ny * 0.28f);
+                if (t > 0.5f && ((x + y * 3) % 11) == 0) c.a *= 0.45f;
+                if (ny < 0.22f) c = Color.Lerp(c, WaterWhite, 0.4f);
                 px[y * w + x] = c;
             }
         }

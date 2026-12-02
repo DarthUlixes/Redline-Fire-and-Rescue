@@ -548,11 +548,12 @@ public class TutorialDirector : MonoBehaviour
 
         float titleH = 22f;
         float bodyH = Mathf.Max(48f, bodyStyle.CalcHeight(new GUIContent(dialogueBody ?? ""), textWidthGuess) + 4f);
-        float footerH = 18f;
-        float promptH = (showSpaceTip || showContinueTip) ? 40f : 0f;
-        float contentH = pad + titleH + 4f + bodyH + footerH + pad;
-        float h = Mathf.Max(contentH, portraitSize > 0f ? portraitSize + pad * 2f : 0f);
-        if (promptH > 0f) h += 4f; // room under panel for prompt row spacing
+        float footerH = 16f;
+        bool showEquipKeys = step == Step.Equip;
+        bool showOprime = showSpaceTip || showContinueTip || showEquipKeys;
+        float promptH = showOprime ? 32f : 0f;
+        float contentH = pad + titleH + 4f + bodyH + promptH + footerH + pad;
+        float h = Mathf.Max(contentH, portraitSize > 0f ? portraitSize + pad * 2f + promptH : 0f);
 
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 10f, w, h);
 
@@ -576,6 +577,13 @@ public class TutorialDirector : MonoBehaviour
         GUI.Label(new Rect(textLeft, rect.y + pad, textWidth, titleH), dialogueTitle, titleStyle);
         GUI.Label(new Rect(textLeft, rect.y + pad + titleH + 2f, textWidth, bodyH), dialogueBody, bodyStyle);
 
+        // Inside the card: "Oprime: [key(s)] para continuar"
+        if (showOprime)
+        {
+            float promptY = rect.yMax - footerH - promptH;
+            DrawOprimeLineInside(textLeft, promptY, textWidth, showEquipKeys);
+        }
+
         string footer = step switch
         {
             Step.Equip => "● ○ ○ ○ ○ ○ ○ ○",
@@ -590,86 +598,63 @@ public class TutorialDirector : MonoBehaviour
         };
         var foot = new GUIStyle(bodyStyle) { fontSize = 10, alignment = TextAnchor.LowerRight };
         GUI.Label(new Rect(rect.x + 10f, rect.yMax - 16f, rect.width - 20f, 14f), footer, foot);
-
-        // "Oprime:" + key PNG + "para continuar" — under the box, not over body text.
-        // Wait/read countdown intentionally hidden (Jorge).
-        if (showSpaceTip || showContinueTip)
-            DrawOprimeContinuePrompt(rect);
-        else if (step == Step.Equip)
-            DrawEquipNumberKeyPrompt(rect);
     }
 
-    void DrawEquipNumberKeyPrompt(Rect dialogueRect)
+    /// <summary>
+    /// Inline inside Beatriz card: Oprime: [key] para continuar — or Equip: Oprime: [1] o [2] para continuar.
+    /// </summary>
+    void DrawOprimeLineInside(float x, float y, float maxWidth, bool equipKeys)
     {
-        // Equip beat: show 1 / 2 key PNGs under the panel (hotbar uses the same art).
-        const float keyH = 26f;
-        var style = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 13,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleLeft
-        };
-        float y = dialogueRect.yMax + 4f;
-        float x = dialogueRect.x + 12f;
-        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
-        GUI.Label(new Rect(x, y, 70f, keyH), "Oprime:", style);
-        x += 72f;
-        GUI.color = Color.white;
-        if (iconKey1 != null)
-        {
-            float a = iconKey1.width / (float)Mathf.Max(1, iconKey1.height);
-            GUI.DrawTexture(new Rect(x, y, keyH * Mathf.Clamp(a, 0.8f, 1.6f), keyH), iconKey1, ScaleMode.ScaleToFit, true);
-            x += keyH * 1.4f + 8f;
-        }
-        if (iconKey2 != null)
-        {
-            float a = iconKey2.width / (float)Mathf.Max(1, iconKey2.height);
-            GUI.DrawTexture(new Rect(x, y, keyH * Mathf.Clamp(a, 0.8f, 1.6f), keyH), iconKey2, ScaleMode.ScaleToFit, true);
-        }
-    }
-
-    void DrawOprimeContinuePrompt(Rect dialogueRect)
-    {
-        const float keyH = 28f;
+        const float keyH = 24f;
         var labelStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 13,
+            fontSize = 12,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft
         };
-
-        Texture2D key = null;
-        if (showContinueTip && iconKeyEnter != null) key = iconKeyEnter;
-        else if (showSpaceTip && iconKeySpace != null) key = iconKeySpace;
-        else if (showContinueTip && iconKeySpace != null) key = iconKeySpace;
-
-        float keyW = 0f;
-        if (key != null)
-        {
-            float aspect = key.width / (float)Mathf.Max(1, key.height);
-            keyW = keyH * Mathf.Clamp(aspect, 1.0f, 2.8f);
-        }
-
         const string prefix = "Oprime:";
         const string suffix = "para continuar";
         float prefixW = labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
         float suffixW = labelStyle.CalcSize(new GUIContent(suffix)).x + 4f;
-        float totalW = prefixW + (key != null ? keyW + 6f : 0f) + suffixW;
-        float x = dialogueRect.x + (dialogueRect.width - totalW) * 0.5f;
-        float y = dialogueRect.yMax + 4f;
+        float oW = labelStyle.CalcSize(new GUIContent("o")).x + 6f;
+
+        float cursor = x;
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+        GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
+        cursor += prefixW;
+        GUI.color = Color.white;
+
+        if (equipKeys)
+        {
+            cursor = DrawKeyIcon(cursor, y, keyH, iconKey1);
+            GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+            GUI.Label(new Rect(cursor, y, oW, keyH), "o", labelStyle);
+            cursor += oW;
+            GUI.color = Color.white;
+            cursor = DrawKeyIcon(cursor, y, keyH, iconKey2);
+        }
+        else
+        {
+            Texture2D key = null;
+            if (showContinueTip && iconKeyEnter != null) key = iconKeyEnter;
+            else if (showSpaceTip && iconKeySpace != null) key = iconKeySpace;
+            cursor = DrawKeyIcon(cursor, y, keyH, key);
+        }
 
         GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
-        GUI.Label(new Rect(x, y, prefixW, keyH), prefix, labelStyle);
-        x += prefixW;
+        if (cursor + suffixW > x + maxWidth)
+            cursor = Mathf.Max(x, x + maxWidth - suffixW);
+        GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
         GUI.color = Color.white;
-        if (key != null)
-        {
-            GUI.DrawTexture(new Rect(x, y, keyW, keyH), key, ScaleMode.ScaleToFit, true);
-            x += keyW + 6f;
-        }
-        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
-        GUI.Label(new Rect(x, y, suffixW, keyH), suffix, labelStyle);
-        GUI.color = Color.white;
+    }
+
+    static float DrawKeyIcon(float x, float y, float keyH, Texture2D key)
+    {
+        if (key == null) return x;
+        float aspect = key.width / (float)Mathf.Max(1, key.height);
+        float keyW = keyH * Mathf.Clamp(aspect, 0.85f, 2.8f);
+        GUI.DrawTexture(new Rect(x, y, keyW, keyH), key, ScaleMode.ScaleToFit, true);
+        return x + keyW + 6f;
     }
 
     void DrawRestartOnly()

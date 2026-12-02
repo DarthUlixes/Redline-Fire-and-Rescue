@@ -473,7 +473,8 @@ public class FirefighterCombatController : MonoBehaviour
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
                 len = nozzle.Range * 0.62f;
-                thick = 0.85f; // visual thickness unchanged
+                // Chorro: thick Y so water fills the spray graphic (was hairline vs tall hitbox).
+                thick = 2.15f;
             }
         }
         else
@@ -497,9 +498,13 @@ public class FirefighterCombatController : MonoBehaviour
             }
             else if (tool == ToolKind.Hose)
             {
-                // Chorro: taller/longer hitbox so damage covers full fire sprite (barrel+flame).
-                sprayHitbox.size = new Vector2(absLen * 1.05f, 2.35f);
-                sprayHitbox.offset = new Vector2(absLen * 0.52f, 0.15f);
+                // Chorro: hitbox matches the thickened visual bounds (covers full fire when aimed).
+                float spriteH = sprayRenderer.sprite != null ? sprayRenderer.sprite.bounds.size.y : 1f;
+                float spriteW = sprayRenderer.sprite != null ? sprayRenderer.sprite.bounds.size.x : 1f;
+                float visH = spriteH * thick;
+                float visW = spriteW * absLen;
+                sprayHitbox.size = new Vector2(visW * 0.98f, visH * 0.96f);
+                sprayHitbox.offset = new Vector2(visW * 0.49f, 0f);
             }
             else
             {
