@@ -60,6 +60,8 @@ public class TutorialDirector : MonoBehaviour
     [SerializeField] float endDialogueHoldSeconds = 4f;
     [SerializeField] Texture2D beatrizPortrait;
     [SerializeField] Texture2D dantePortrait;
+    [SerializeField] Texture2D iconKeySpace;
+    [SerializeField] Texture2D iconKeyEnter;
 
     Step step = Step.Equip;
     DialogueSpeaker speaker = DialogueSpeaker.None;
@@ -486,10 +488,17 @@ public class TutorialDirector : MonoBehaviour
         showContinueTip = false;
     }
 
+    void EnsureKeyIcons()
+    {
+        if (iconKeySpace == null) iconKeySpace = Resources.Load<Texture2D>("HUD/icon-key-space");
+        if (iconKeyEnter == null) iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
+    }
+
     void OnGUI()
     {
         // Lower depth = drawn later / on top (IMGUI sort order).
         GUI.depth = -80;
+        EnsureKeyIcons();
 
         if (step == Step.Success || step == Step.Defeat)
         {
@@ -513,7 +522,6 @@ public class TutorialDirector : MonoBehaviour
         float portraitSize = HasCharacterPortrait && portrait != null ? 64f : 0f;
         float w = Mathf.Min(520f, Screen.width - 280f); // leave room for top-right water/PSI HUD
         float h = 108f;
-        if (showSpaceTip || showContinueTip) h += 16f;
         // Top-center: clear of tool strip (bottom-left) and fire objective (bottom-right).
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
 
@@ -567,14 +575,9 @@ public class TutorialDirector : MonoBehaviour
         var foot = new GUIStyle(bodyStyle) { fontSize = 10, alignment = TextAnchor.LowerRight };
         GUI.Label(new Rect(rect.x + 10f, rect.yMax - 18f, rect.width - 20f, 14f), footer, foot);
 
+        // Key prompts sit beside the panel (right), not over dialogue text.
         if (showSpaceTip || showContinueTip)
-        {
-            var tip = new GUIStyle(bodyStyle) { fontSize = 11, fontStyle = FontStyle.Italic };
-            GUI.color = new Color(0.85f, 0.9f, 1f, 0.95f);
-            string tipText = showContinueTip ? ContinueTip : SpaceTip;
-            GUI.Label(new Rect(textLeft, rect.yMax - 34f, textWidth, 16f), tipText, tip);
-            GUI.color = Color.white;
-        }
+            DrawKeyPromptsBeside(rect);
 
         if (!CanAdvance)
         {
@@ -584,6 +587,45 @@ public class TutorialDirector : MonoBehaviour
                 var wait = new GUIStyle(bodyStyle) { fontSize = 10 };
                 GUI.Label(new Rect(rect.x + 10f, rect.yMax - 18f, 100f, 14f), $"… {left:0.0}s", wait);
             }
+        }
+    }
+
+    void DrawKeyPromptsBeside(Rect dialogueRect)
+    {
+        const float keyH = 36f;
+        const float gap = 6f;
+        float x = dialogueRect.xMax + 8f;
+        // Keep clear of right HUD; if tight, tuck under the panel's right edge outside text.
+        if (x + 120f > Screen.width - 12f)
+            x = Mathf.Max(12f, dialogueRect.xMax - 8f - (showSpaceTip && showContinueTip ? 100f : 52f));
+
+        float y = dialogueRect.y + 8f;
+        GUI.color = Color.white;
+
+        if (showSpaceTip && iconKeySpace != null)
+        {
+            float aspect = iconKeySpace.width / (float)Mathf.Max(1, iconKeySpace.height);
+            float kw = keyH * Mathf.Clamp(aspect, 1.2f, 2.8f);
+            GUI.DrawTexture(new Rect(x, y, kw, keyH), iconKeySpace, ScaleMode.ScaleToFit, true);
+            y += keyH + gap;
+        }
+        else if (showSpaceTip)
+        {
+            var tip = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Italic };
+            GUI.Label(new Rect(x, y, 140f, 32f), SpaceTip, tip);
+            y += 34f;
+        }
+
+        if (showContinueTip && iconKeyEnter != null)
+        {
+            float aspect = iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height);
+            float kw = keyH * Mathf.Clamp(aspect, 1.0f, 2.2f);
+            GUI.DrawTexture(new Rect(x, y, kw, keyH), iconKeyEnter, ScaleMode.ScaleToFit, true);
+        }
+        else if (showContinueTip)
+        {
+            var tip = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Italic };
+            GUI.Label(new Rect(x, y, 140f, 32f), ContinueTip, tip);
         }
     }
 
