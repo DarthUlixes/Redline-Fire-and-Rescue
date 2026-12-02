@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Boot title → main menu → level select. Spanish UI. First scene in Build Settings.
-/// Backdrop: quiet procedural fire-station diorama (no on-screen title logo).
+/// Procedural pixel title logo; boot prompt on bottom grass with no dark card.
 /// </summary>
 public class MainMenuController : MonoBehaviour
 {
@@ -21,6 +21,7 @@ public class MainMenuController : MonoBehaviour
     Phase phase = Phase.BootTitle;
     float blink;
     Texture2D whiteTex;
+    Texture2D titleLogo;
 
     static readonly Color Ember = new Color(0.95f, 0.55f, 0.18f, 1f);
     static readonly Color Cream = new Color(0.94f, 0.91f, 0.86f, 1f);
@@ -29,6 +30,7 @@ public class MainMenuController : MonoBehaviour
     {
         Time.timeScale = 1f;
         whiteTex = Texture2D.whiteTexture;
+        titleLogo = RedlineMenuTitleArt.Logo;
         MainMenuStationBackdrop.Ensure();
         MainMenuBgm.Ensure();
     }
@@ -48,7 +50,10 @@ public class MainMenuController : MonoBehaviour
     void OnGUI()
     {
         GUI.depth = -100;
-        DrawUiShade();
+
+        // No dark card/overlay on boot title — full living backdrop.
+        if (phase != Phase.BootTitle)
+            DrawUiShade();
 
         float left = Mathf.Max(36f, Screen.width * 0.06f);
         float cy = Screen.height * 0.5f;
@@ -56,7 +61,7 @@ public class MainMenuController : MonoBehaviour
         switch (phase)
         {
             case Phase.BootTitle:
-                DrawBoot(left, cy);
+                DrawBoot();
                 break;
             case Phase.MainMenu:
                 DrawMain(left, cy);
@@ -69,32 +74,56 @@ public class MainMenuController : MonoBehaviour
 
     void DrawUiShade()
     {
-        // Soft left column so buttons stay readable over the living backdrop.
         float w = Mathf.Min(Screen.width * 0.42f, 460f);
-        GUI.color = new Color(0.04f, 0.05f, 0.08f, phase == Phase.BootTitle ? 0.22f : 0.36f);
+        GUI.color = new Color(0.04f, 0.05f, 0.08f, 0.36f);
         GUI.DrawTexture(new Rect(0, 0, w, Screen.height), whiteTex);
         GUI.color = Color.white;
     }
 
-    void DrawBoot(float left, float cy)
+    void DrawTitleLogo(float centerX, float top, float maxWidth)
     {
+        if (titleLogo == null) return;
+        float aspect = titleLogo.height / (float)Mathf.Max(1, titleLogo.width);
+        float w = Mathf.Min(maxWidth, Screen.width * 0.72f);
+        float h = w * aspect;
+        float x = centerX - w * 0.5f;
+        GUI.color = Color.white;
+        GUI.DrawTexture(new Rect(x, top, w, h), titleLogo, ScaleMode.ScaleToFit, true);
+    }
+
+    void DrawBoot()
+    {
+        // Logo near upper-center over the station sky.
+        DrawTitleLogo(Screen.width * 0.5f, Screen.height * 0.08f, Screen.width * 0.7f);
+
+        // Prompt on bottom grass — no dark card / overlay behind it.
         bool show = (Mathf.FloorToInt(blink * 2f) % 2) == 0;
         if (show)
         {
-            var tip = TitleStyle(16);
-            tip.alignment = TextAnchor.MiddleLeft;
-            GUI.color = new Color(Cream.r, Cream.g, Cream.b, 0.95f);
-            GUI.Label(new Rect(left, cy + 40f, 420f, 28f), "Toca cualquier tecla para empezar", tip);
+            var tip = TitleStyle(18);
+            tip.alignment = TextAnchor.MiddleCenter;
+            tip.normal.textColor = Color.white;
+            // Soft outline via offset draws so it reads on green césped.
+            string msg = "Pulsa cualquier botón";
+            float y = Screen.height - Mathf.Max(48f, Screen.height * 0.09f);
+            var r = new Rect(0f, y, Screen.width, 32f);
+            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), msg, tip);
+            GUI.Label(new Rect(r.x - 1f, r.y + 1f, r.width, r.height), msg, tip);
+            GUI.color = Color.white;
+            GUI.Label(r, msg, tip);
         }
         GUI.color = Color.white;
     }
 
     void DrawMain(float left, float cy)
     {
-        if (MenuButton(new Rect(left, cy - 30f, 280f, 48f), "Jugar"))
+        DrawTitleLogo(left + 140f, cy - 200f, 320f);
+
+        if (MenuButton(new Rect(left, cy - 10f, 280f, 48f), "Jugar"))
             phase = Phase.LevelSelect;
 
-        if (MenuButton(new Rect(left, cy + 34f, 280f, 44f), "Salir"))
+        if (MenuButton(new Rect(left, cy + 54f, 280f, 44f), "Salir"))
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
