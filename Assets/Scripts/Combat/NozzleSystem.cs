@@ -9,8 +9,8 @@ public class NozzleSystem : MonoBehaviour
     [SerializeField] NozzleMode mode = NozzleMode.Straight;
 
     [Header("Straight stream")]
-    // Green→red mark on Jorge shot: ~2.2× farther than prior tip (~screen 1/3 → ~3/4).
-    [SerializeField] float straightRange = 19f;
+    // Jorge: double prior 19 — visual+hit follow Range. Niebla untouched.
+    [SerializeField] float straightRange = 38f;
     [SerializeField] float straightWaterMul = 1.35f;
     [SerializeField] float straightStrength = 42f;
     [SerializeField] float straightCooling = 0f;
