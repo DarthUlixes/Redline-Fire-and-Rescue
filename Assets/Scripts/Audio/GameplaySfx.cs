@@ -30,7 +30,7 @@ public class GameplaySfx : MonoBehaviour
     AudioClip footClip, radioClip, fireClip, chorroClip, nieblaClip, extClip, gameOverClip;
 
     bool gameOverPlayed;
-    string lastRadioKey;
+    bool beatrizRadioPlayed;
 
     public static GameplaySfx Ensure()
     {
@@ -48,11 +48,11 @@ public class GameplaySfx : MonoBehaviour
         cam = Camera.main;
     }
 
-    /// <summary>Play Beatriz radio sting when her dialogue panel opens.</summary>
+    /// <summary>Play Beatriz radio sting once when her dialogue first appears this level.</summary>
     public static void NotifyBeatrizRadio(string lineKey = null)
     {
         var sfx = Ensure();
-        sfx.PlayBeatrizRadio(lineKey);
+        sfx.PlayBeatrizRadioOnce();
     }
 
     /// <summary>One-shot game-over sting (idempotent per bind session).</summary>
@@ -210,13 +210,11 @@ public class GameplaySfx : MonoBehaviour
         if (src != null && src.isPlaying) src.Stop();
     }
 
-    void PlayBeatrizRadio(string lineKey)
+    void PlayBeatrizRadioOnce()
     {
+        if (beatrizRadioPlayed) return;
+        beatrizRadioPlayed = true;
         if (radioClip == null || oneshotSrc == null) return;
-        // Avoid re-trigger spam for the exact same line reopen in the same frame sequence.
-        string key = lineKey ?? ("t" + Time.unscaledTime.ToString("0.00"));
-        if (key == lastRadioKey) return;
-        lastRadioKey = key;
         oneshotSrc.PlayOneShot(radioClip, 0.85f);
     }
 

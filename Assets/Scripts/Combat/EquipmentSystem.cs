@@ -19,7 +19,7 @@ public class EquipmentSystem : MonoBehaviour
     [SerializeField] ToolState[] tools =
     {
         new ToolState { kind = ToolKind.Hose, displayName = "Hose", maxCharge = 100f, charge = 100f, infiniteWhileSupplied = true },
-        new ToolState { kind = ToolKind.ExtA, displayName = "Ext A", maxCharge = 40f, charge = 40f },
+        new ToolState { kind = ToolKind.ExtA, displayName = "Ext A", maxCharge = 200f, charge = 100f },
         new ToolState { kind = ToolKind.ExtB, displayName = "Ext B", maxCharge = 40f, charge = 40f },
         new ToolState { kind = ToolKind.ExtC, displayName = "Ext C", maxCharge = 40f, charge = 40f },
     };
