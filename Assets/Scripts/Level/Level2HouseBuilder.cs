@@ -8,15 +8,17 @@ public class Level2HouseBuilder : MonoBehaviour
 {
     // Extra spacing outdoor → entry door → room → boss door → boss.
     const float DoorX = 34f;
-    const float BossDoorX = 68f;
-    const float GroundCenterX = 42f;
+    const float BossDoorX = 70f;
+    const float GroundCenterX = 48f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 108f;
+    const float GroundWidth = 124f;
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
     static readonly Vector3 TruckPos = new Vector3(0.6f, GroundTopY, 0f);
-    static readonly Vector3 HydrantPos = new Vector3(5.2f, GroundTopY, 0f);
+    // Clear gap between truck and hydrant (was too tight at 5.2).
+    static readonly Vector3 HydrantPos = new Vector3(8.4f, GroundTopY, 0f);
+    const float BossFireX = 94f;
     // Short dresser top height — flames sit low so hose needs Space+S.
     const float DresserTopY = 0.72f;
 
@@ -65,13 +67,13 @@ public class Level2HouseBuilder : MonoBehaviour
         bossDoor.BindAll(smallFire, midFire);
         bossDoor.SetLockedHint("PUERTA DEL JEFE\nApaga los otros focos primero");
 
-        // Boss spark fire beyond boss door (taller — not dresser)
-        var bossFire = CreateFire("Fire_Boss", new Vector3(76f, 1.35f, 0f), 160f, 1.45f, "CLASE A · GRANDE");
-        bossFire.ConfigureHazard(5.5f, 4.2f, 36f);
-        bossFire.ConfigureRegen(8f, 0.7f);
+        // Boss spark fire — large gap past final door; bigger + evil face.
+        var bossFire = CreateBossFire("Fire_Boss", new Vector3(BossFireX, 1.55f, 0f), 200f, 2.15f, "CLASE A · JEFE");
+        bossFire.ConfigureHazard(7.2f, 5.5f, 48f);
+        bossFire.ConfigureRegen(9f, 0.65f);
         var sparkGo = new GameObject("SparkEmitter");
         sparkGo.transform.SetParent(bossFire.transform, false);
-        sparkGo.transform.localPosition = new Vector3(0f, 1.2f, 0f);
+        sparkGo.transform.localPosition = new Vector3(0f, 1.8f, 0f);
         var sparks = sparkGo.AddComponent<SparkEmitter>();
         sparks.Bind(bossFire);
 
@@ -80,7 +82,7 @@ public class Level2HouseBuilder : MonoBehaviour
         oxygen.ConfigureRates(0.2f, 2.4f, 1.3f, 28f);
         oxygen.ResetOxygen(100f);
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureDistanceAmbient(20f, 30f, center: 76f, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
+        heat.ConfigureDistanceAmbient(20f, 30f, center: BossFireX, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
 
         var cam = Camera.main;
         if (cam == null)
@@ -99,7 +101,7 @@ public class Level2HouseBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(82f, 4.5f));
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(100f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
@@ -362,6 +364,55 @@ public class Level2HouseBuilder : MonoBehaviour
         return fire;
     }
 
+    /// <summary>Oversized boss fire with an angry evil face on the flame.</summary>
+    FireSource CreateBossFire(string name, Vector3 pos, float hp, float scale, string label)
+    {
+        var fire = CreateFire(name, pos, hp, scale, label);
+        // Darker, meaner flame tint.
+        var flame = fire.transform.Find("Flame");
+        if (flame != null)
+        {
+            var sr = flame.GetComponent<SpriteRenderer>();
+            if (sr != null) sr.color = new Color(1f, 0.28f, 0.05f);
+
+            void FacePart(string n, Vector3 local, Vector3 sz, Color c, int order)
+            {
+                var go = CreateSprite(n, flame.position + local, sz, GreyboxSpriteUtil.White, c);
+                go.transform.SetParent(flame, true);
+                go.GetComponent<SpriteRenderer>().sortingOrder = order;
+            }
+
+            // Evil face — brows, glaring eyes, jagged grin.
+            FacePart("BrowL", new Vector3(-0.35f * scale, 0.55f * scale, 0f),
+                new Vector3(0.35f * scale, 0.1f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 12);
+            FacePart("BrowR", new Vector3(0.35f * scale, 0.55f * scale, 0f),
+                new Vector3(0.35f * scale, 0.1f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 12);
+            var browL = flame.Find("BrowL");
+            var browR = flame.Find("BrowR");
+            if (browL != null) browL.localRotation = Quaternion.Euler(0f, 0f, 28f);
+            if (browR != null) browR.localRotation = Quaternion.Euler(0f, 0f, -28f);
+
+            FacePart("EyeL", new Vector3(-0.28f * scale, 0.28f * scale, 0f),
+                new Vector3(0.28f * scale, 0.22f * scale, 1f), new Color(1f, 0.95f, 0.35f), 12);
+            FacePart("EyeR", new Vector3(0.28f * scale, 0.28f * scale, 0f),
+                new Vector3(0.28f * scale, 0.22f * scale, 1f), new Color(1f, 0.95f, 0.35f), 12);
+            FacePart("PupilL", new Vector3(-0.28f * scale, 0.26f * scale, 0f),
+                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 13);
+            FacePart("PupilR", new Vector3(0.28f * scale, 0.26f * scale, 0f),
+                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 13);
+
+            FacePart("Mouth", new Vector3(0f, -0.05f * scale, 0f),
+                new Vector3(0.7f * scale, 0.18f * scale, 1f), new Color(0.08f, 0.02f, 0.02f), 12);
+            FacePart("Tooth1", new Vector3(-0.18f * scale, 0.02f * scale, 0f),
+                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
+            FacePart("Tooth2", new Vector3(0.05f * scale, 0.02f * scale, 0f),
+                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
+            FacePart("Tooth3", new Vector3(0.28f * scale, 0.02f * scale, 0f),
+                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
+        }
+        return fire;
+    }
+
     FireGateDoor CreateDoor(Vector3 pos, FireSource required)
     {
         var go = CreateSprite("Door", pos, Vector3.one, GreyboxSpriteUtil.White, new Color(0.45f, 0.28f, 0.14f));
@@ -378,39 +429,55 @@ public class Level2HouseBuilder : MonoBehaviour
 
     CivilianRescue CreateCivilian(Vector3 pos)
     {
-        // Polished standing civilian: shoes, legs, torso, arms, head, hair.
+        // ~Firefighter world height (BodyCollider ~2.85 × 1.22 ≈ 3.5u).
         var root = new GameObject("Civilian");
         root.transform.SetParent(transform, false);
         root.transform.position = pos;
 
-        void Part(string name, Vector3 local, Vector3 scale, Color color, int order)
+        var visual = new GameObject("Visual");
+        visual.transform.SetParent(root.transform, false);
+        visual.transform.localPosition = Vector3.zero;
+        // Scale modular body so head tops near firefighter helmet height.
+        float s = FirefighterPixelArt.RecommendedVisualScale * 1.05f;
+        visual.transform.localScale = new Vector3(s, s, 1f);
+
+        Transform Part(string name, Vector3 local, Vector3 scale, Color color, int order)
         {
-            var go = CreateSprite(name, pos + local, scale, GreyboxSpriteUtil.White, color);
-            go.transform.SetParent(root.transform, true);
-            go.GetComponent<SpriteRenderer>().sortingOrder = order;
+            var go = new GameObject(name);
+            go.transform.SetParent(visual.transform, false);
+            go.transform.localPosition = local;
+            go.transform.localScale = scale;
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = GreyboxSpriteUtil.White;
+            sr.color = color;
+            sr.sortingOrder = order;
+            return go.transform;
         }
 
-        Part("ShoeL", new Vector3(-0.14f, 0.08f, 0f), new Vector3(0.28f, 0.14f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
-        Part("ShoeR", new Vector3(0.14f, 0.08f, 0f), new Vector3(0.28f, 0.14f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
-        Part("LegL", new Vector3(-0.12f, 0.38f, 0f), new Vector3(0.2f, 0.55f, 1f), new Color(0.18f, 0.22f, 0.38f), 8);
-        Part("LegR", new Vector3(0.12f, 0.38f, 0f), new Vector3(0.2f, 0.55f, 1f), new Color(0.16f, 0.2f, 0.34f), 8);
-        Part("Torso", new Vector3(0f, 0.95f, 0f), new Vector3(0.58f, 0.72f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
-        Part("ShirtHi", new Vector3(-0.08f, 1.05f, 0f), new Vector3(0.18f, 0.45f, 1f), new Color(0.42f, 0.68f, 0.95f), 10);
-        Part("ArmL", new Vector3(-0.38f, 0.92f, 0f), new Vector3(0.16f, 0.5f, 1f), new Color(0.92f, 0.74f, 0.58f), 8);
-        Part("ArmR", new Vector3(0.38f, 0.92f, 0f), new Vector3(0.16f, 0.5f, 1f), new Color(0.9f, 0.72f, 0.56f), 11);
-        Part("SleeveL", new Vector3(-0.34f, 1.05f, 0f), new Vector3(0.18f, 0.22f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
-        Part("SleeveR", new Vector3(0.34f, 1.05f, 0f), new Vector3(0.18f, 0.22f, 1f), new Color(0.28f, 0.52f, 0.82f), 12);
-        Part("Head", new Vector3(0f, 1.52f, 0f), new Vector3(0.4f, 0.4f, 1f), new Color(0.94f, 0.78f, 0.62f), 13);
-        Part("Hair", new Vector3(0f, 1.72f, 0f), new Vector3(0.44f, 0.22f, 1f), new Color(0.22f, 0.14f, 0.1f), 14);
-        Part("EyeL", new Vector3(-0.08f, 1.54f, 0f), new Vector3(0.07f, 0.07f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
-        Part("EyeR", new Vector3(0.08f, 1.54f, 0f), new Vector3(0.07f, 0.07f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
+        // Local units at scale 1 ≈ firefighter proportions (pivot at feet).
+        var shoeL = Part("ShoeL", new Vector3(-0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
+        var shoeR = Part("ShoeR", new Vector3(0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
+        var legL = Part("LegL", new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.18f, 0.22f, 0.38f), 8);
+        var legR = Part("LegR", new Vector3(0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.16f, 0.2f, 0.34f), 8);
+        Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
+        Part("ShirtHi", new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.22f, 0.7f, 1f), new Color(0.42f, 0.68f, 0.95f), 10);
+        Part("ArmL", new Vector3(-0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.92f, 0.74f, 0.58f), 8);
+        Part("ArmR", new Vector3(0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.9f, 0.72f, 0.56f), 11);
+        Part("SleeveL", new Vector3(-0.48f, 1.6f, 0f), new Vector3(0.24f, 0.28f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
+        Part("SleeveR", new Vector3(0.48f, 1.6f, 0f), new Vector3(0.24f, 0.28f, 1f), new Color(0.28f, 0.52f, 0.82f), 12);
+        Part("Head", new Vector3(0f, 2.25f, 0f), new Vector3(0.55f, 0.55f, 1f), new Color(0.94f, 0.78f, 0.62f), 13);
+        Part("Hair", new Vector3(0f, 2.52f, 0f), new Vector3(0.6f, 0.28f, 1f), new Color(0.22f, 0.14f, 0.1f), 14);
+        Part("EyeL", new Vector3(-0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
+        Part("EyeR", new Vector3(0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
 
         var rootSr = root.AddComponent<SpriteRenderer>();
         rootSr.sprite = GreyboxSpriteUtil.White;
         rootSr.color = new Color(1f, 1f, 1f, 0f);
         rootSr.sortingOrder = 6;
 
-        return root.AddComponent<CivilianRescue>();
+        var civ = root.AddComponent<CivilianRescue>();
+        civ.BindWalkLegs(legL, legR, shoeL, shoeR);
+        return civ;
     }
 
     GameObject CreateFirefighter(Vector3 position)

@@ -1,25 +1,35 @@
 using UnityEngine;
 
 /// <summary>
-/// Level 2 civilian: polished standing figure with readable "ayuda!!!" comic bubble;
-/// hold E to rescue, then walks to the truck.
+/// Level 2 civilian (~firefighter scale) with readable "ayuda!!!" bubble;
+/// hold E to rescue, then walks to the truck with a leg walk cycle.
 /// </summary>
 public class CivilianRescue : MonoBehaviour
 {
-    [SerializeField] float interactRadius = 1.7f;
+    [SerializeField] float interactRadius = 2.1f;
     [SerializeField] float rescueSeconds = 1.4f;
-    [SerializeField] float walkSpeed = 3.4f;
+    [SerializeField] float walkSpeed = 3.6f;
+    [SerializeField] float walkAnimHz = 7.5f;
     [SerializeField] Vector3 truckTarget = new Vector3(1.4f, 0.05f, 0f);
 
     TextMesh label;
     Transform bubbleRoot;
     TextMesh bubbleText;
     TextMesh[] bubbleOutline;
+    Transform legL;
+    Transform legR;
+    Transform shoeL;
+    Transform shoeR;
+    Vector3 legL0;
+    Vector3 legR0;
+    Vector3 shoeL0;
+    Vector3 shoeR0;
     float progress;
     bool rescued;
     bool walkingToTruck;
     bool arrivedAtTruck;
     float bubbleBob;
+    float walkPhase;
 
     static readonly Color BubbleFill = new Color(1f, 0.96f, 0.78f, 1f);
     static readonly Color BubbleEdge = new Color(0.12f, 0.1f, 0.08f, 1f);
@@ -34,6 +44,18 @@ public class CivilianRescue : MonoBehaviour
         truckTarget = worldPos;
     }
 
+    public void BindWalkLegs(Transform leftLeg, Transform rightLeg, Transform leftShoe, Transform rightShoe)
+    {
+        legL = leftLeg;
+        legR = rightLeg;
+        shoeL = leftShoe;
+        shoeR = rightShoe;
+        if (legL != null) legL0 = legL.localPosition;
+        if (legR != null) legR0 = legR.localPosition;
+        if (shoeL != null) shoeL0 = shoeL.localPosition;
+        if (shoeR != null) shoeR0 = shoeR.localPosition;
+    }
+
     void Awake()
     {
         EnsureHelpBubble();
@@ -45,12 +67,12 @@ public class CivilianRescue : MonoBehaviour
         if (label != null) return;
         var go = new GameObject("CivilianPrompt");
         go.transform.SetParent(transform, false);
-        go.transform.localPosition = new Vector3(0f, -0.2f, 0f);
+        go.transform.localPosition = new Vector3(0f, -0.25f, 0f);
         label = go.AddComponent<TextMesh>();
         label.anchor = TextAnchor.UpperCenter;
         label.alignment = TextAlignment.Center;
-        label.characterSize = 0.08f;
-        label.fontSize = 32;
+        label.characterSize = 0.09f;
+        label.fontSize = 34;
         label.color = new Color(0.95f, 0.88f, 0.35f);
         label.text = "";
         var mr = go.GetComponent<MeshRenderer>();
@@ -63,20 +85,19 @@ public class CivilianRescue : MonoBehaviour
 
         bubbleRoot = new GameObject("HelpBubble").transform;
         bubbleRoot.SetParent(transform, false);
-        bubbleRoot.localPosition = new Vector3(0.25f, 2.15f, 0f);
+        // Higher — civilian is firefighter-tall.
+        bubbleRoot.localPosition = new Vector3(0.35f, 3.55f, 0f);
 
-        // Dark outline plate then cream fill — readable on light walls.
-        MakeBubblePlate("BubbleEdge", Vector3.zero, new Vector3(1.72f, 0.82f, 1f), BubbleEdge, 20);
-        MakeBubblePlate("BubbleFill", Vector3.zero, new Vector3(1.58f, 0.70f, 1f), BubbleFill, 21);
+        MakeBubblePlate("BubbleEdge", Vector3.zero, new Vector3(1.85f, 0.88f, 1f), BubbleEdge, 20);
+        MakeBubblePlate("BubbleFill", Vector3.zero, new Vector3(1.7f, 0.74f, 1f), BubbleFill, 21);
 
-        var tailEdge = MakeBubblePlate("TailEdge", new Vector3(-0.18f, -0.48f, 0f), new Vector3(0.28f, 0.28f, 1f), BubbleEdge, 19);
+        var tailEdge = MakeBubblePlate("TailEdge", new Vector3(-0.2f, -0.5f, 0f), new Vector3(0.3f, 0.3f, 1f), BubbleEdge, 19);
         tailEdge.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        var tailFill = MakeBubblePlate("TailFill", new Vector3(-0.18f, -0.46f, 0f), new Vector3(0.2f, 0.2f, 1f), BubbleFill, 20);
+        var tailFill = MakeBubblePlate("TailFill", new Vector3(-0.2f, -0.48f, 0f), new Vector3(0.22f, 0.22f, 1f), BubbleFill, 20);
         tailFill.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-        // Black outline copies behind dark text (TextMesh has no native outline).
         bubbleOutline = new TextMesh[4];
-        Vector3[] offs = { new Vector3(0.03f, 0f, 0f), new Vector3(-0.03f, 0f, 0f), new Vector3(0f, 0.03f, 0f), new Vector3(0f, -0.03f, 0f) };
+        Vector3[] offs = { new Vector3(0.035f, 0f, 0f), new Vector3(-0.035f, 0f, 0f), new Vector3(0f, 0.035f, 0f), new Vector3(0f, -0.035f, 0f) };
         for (int i = 0; i < 4; i++)
             bubbleOutline[i] = MakeBubbleText($"Outline{i}", offs[i], Color.black, 23);
 
@@ -105,7 +126,7 @@ public class CivilianRescue : MonoBehaviour
         var tm = go.AddComponent<TextMesh>();
         tm.anchor = TextAnchor.MiddleCenter;
         tm.alignment = TextAlignment.Center;
-        tm.characterSize = 0.09f;
+        tm.characterSize = 0.095f;
         tm.fontSize = 48;
         tm.fontStyle = FontStyle.Bold;
         tm.color = color;
@@ -127,13 +148,15 @@ public class CivilianRescue : MonoBehaviour
     {
         bubbleBob += Time.deltaTime * 3.2f;
         if (bubbleRoot != null && !rescued)
-            bubbleRoot.localPosition = new Vector3(0.25f, 2.15f + Mathf.Sin(bubbleBob) * 0.06f, 0f);
+            bubbleRoot.localPosition = new Vector3(0.35f, 3.55f + Mathf.Sin(bubbleBob) * 0.07f, 0f);
 
         if (walkingToTruck)
         {
             TickWalkToTruck();
             return;
         }
+
+        ResetLegs();
 
         if (rescued)
         {
@@ -187,11 +210,13 @@ public class CivilianRescue : MonoBehaviour
 
         transform.position = next;
         if (label != null) label.text = "→ camión";
+        AnimateLegs(Time.deltaTime);
 
         if (Vector2.Distance(new Vector2(next.x, next.y), new Vector2(target.x, target.y)) < 0.12f)
         {
             walkingToTruck = false;
             arrivedAtTruck = true;
+            ResetLegs();
             if (label != null) label.text = "A SALVO";
             foreach (var sr in GetComponentsInChildren<SpriteRenderer>())
             {
@@ -201,5 +226,26 @@ public class CivilianRescue : MonoBehaviour
                 sr.color = c;
             }
         }
+    }
+
+    void AnimateLegs(float dt)
+    {
+        if (legL == null || legR == null) return;
+        walkPhase += dt * walkAnimHz * Mathf.PI * 2f;
+        float swing = Mathf.Sin(walkPhase) * 0.22f;
+        float lift = Mathf.Abs(Mathf.Sin(walkPhase)) * 0.08f;
+        legL.localPosition = legL0 + new Vector3(swing, lift, 0f);
+        legR.localPosition = legR0 + new Vector3(-swing, Mathf.Abs(Mathf.Sin(walkPhase + Mathf.PI)) * 0.08f, 0f);
+        if (shoeL != null) shoeL.localPosition = shoeL0 + new Vector3(swing, lift * 0.5f, 0f);
+        if (shoeR != null) shoeR.localPosition = shoeR0 + new Vector3(-swing, Mathf.Abs(Mathf.Sin(walkPhase + Mathf.PI)) * 0.04f, 0f);
+    }
+
+    void ResetLegs()
+    {
+        if (legL != null) legL.localPosition = legL0;
+        if (legR != null) legR.localPosition = legR0;
+        if (shoeL != null) shoeL.localPosition = shoeL0;
+        if (shoeR != null) shoeR.localPosition = shoeR0;
+        walkPhase = 0f;
     }
 }
