@@ -377,7 +377,7 @@ public class FirefighterCombatController : MonoBehaviour
         {
             Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 1.05f) - origin;
             float dist = toFire.magnitude;
-            float rangeSlack = tool == ToolKind.Hose && mode == NozzleMode.Straight ? 1.6f : 0.4f;
+            float rangeSlack = tool == ToolKind.Hose && mode == NozzleMode.Straight ? 2.2f : 0.4f;
             if (dist > range + rangeSlack) continue;
             float angle = Vector2.Angle(aim, toFire);
             if (angle > coneHalf) continue;
@@ -510,7 +510,7 @@ public class FirefighterCombatController : MonoBehaviour
             else
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
-                // Chorro: X scale = range (world length ≈ spriteWidth * len). Not thicker.
+                // Chorro: longer reach (visual+hit); thickness unchanged. Niebla path untouched.
                 len = nozzle.Range * 1.0f;
                 thick = 0.85f;
             }
