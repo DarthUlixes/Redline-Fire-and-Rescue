@@ -102,6 +102,12 @@ public class Level2HouseBuilder : MonoBehaviour
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
         hudGo.AddComponent<CombatHUD>().Bind(combat, useSpanish: true);
+        if (GetComponentInChildren<GamePauseMenu>(true) == null)
+        {
+            var pauseGo = new GameObject("PauseMenu");
+            pauseGo.transform.SetParent(transform, false);
+            pauseGo.AddComponent<GamePauseMenu>();
+        }
         var fxGo = new GameObject("HeatAmbientFx");
         fxGo.transform.SetParent(transform, false);
         fxGo.AddComponent<HeatAmbientFx>().Bind(combat);

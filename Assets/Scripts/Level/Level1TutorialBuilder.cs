@@ -192,6 +192,12 @@ public class Level1TutorialBuilder : MonoBehaviour
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
         var hud = hudGo.AddComponent<CombatHUD>();
+        if (GetComponentInChildren<GamePauseMenu>(true) == null)
+        {
+            var pauseGo = new GameObject("PauseMenu");
+            pauseGo.transform.SetParent(transform, false);
+            pauseGo.AddComponent<GamePauseMenu>();
+        }
         var combat = player.GetComponent<FirefighterCombatController>();
         combat.SetHoseAimEnabled(true);
         hud.Bind(combat, useSpanish: true);

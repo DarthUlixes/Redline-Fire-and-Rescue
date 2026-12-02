@@ -32,13 +32,21 @@ public static class Level1TutorialSetup
 
         ApplyBuildAndPlayDefault();
 
-        // If Editor still has empty/greybox last-scene, force Level1 into the Hierarchy.
+        // Prefer MainMenu as boot scene; fall back to Level1 if menu missing.
         var active = EditorSceneManager.GetActiveScene();
         string path = active.path ?? "";
-        bool needsLevel1 = string.IsNullOrEmpty(path)
+        bool needsBoot = string.IsNullOrEmpty(path)
             || path.EndsWith("GreyboxFireCombat.unity")
             || path.EndsWith("GreyboxMovement.unity");
-        if (needsLevel1 && path != ScenePath)
+        if (!needsBoot)
+            return;
+
+        if (File.Exists(MainMenuSetup.ScenePath) && path != MainMenuSetup.ScenePath)
+        {
+            EditorSceneManager.OpenScene(MainMenuSetup.ScenePath);
+            Debug.Log("[Redline] Opened MainMenu (boot). Press Play.");
+        }
+        else if (path != ScenePath)
         {
             EditorSceneManager.OpenScene(ScenePath);
             Debug.Log("[Redline] Opened Level1_Tutorial (was empty/greybox). Press Play.");
@@ -87,9 +95,15 @@ public static class Level1TutorialSetup
         ApplyBuildAndPlayDefault();
     }
 
-    /// <summary>Make Level1 the only enabled scene in build + playModeStartScene.</summary>
+    /// <summary>Keep MainMenu first, then Level1/Level2. Play starts on MainMenu when present.</summary>
     public static void ApplyBuildAndPlayDefault()
     {
+        if (File.Exists(MainMenuSetup.ScenePath))
+        {
+            MainMenuSetup.ApplyBuildAndPlayDefault();
+            return;
+        }
+
         if (!File.Exists(ScenePath))
             return;
 

@@ -51,6 +51,12 @@ public static class Level2HouseSetup
 
     public static void ApplyBuildSettings()
     {
+        if (File.Exists(MainMenuSetup.ScenePath))
+        {
+            MainMenuSetup.ApplyBuildAndPlayDefault();
+            return;
+        }
+
         var list = new System.Collections.Generic.List<EditorBuildSettingsScene>();
         if (File.Exists(Level1Path))
             list.Add(new EditorBuildSettingsScene(Level1Path, true));
