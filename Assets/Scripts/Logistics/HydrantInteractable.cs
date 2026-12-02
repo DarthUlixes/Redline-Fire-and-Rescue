@@ -32,8 +32,8 @@ public class HydrantInteractable : MonoBehaviour
 
         var go = new GameObject("HydrantLabel");
         go.transform.SetParent(transform, false);
-        // High local Y so label stays readable when the prop is scaled down (e.g. ×0.3375).
-        go.transform.localPosition = new Vector3(0f, 3.2f, 0f);
+        // Local Y above hydrant crown (works at HydrantScale ~0.7).
+        go.transform.localPosition = new Vector3(0f, 5.2f, 0f);
         label = go.AddComponent<TextMesh>();
         label.anchor = TextAnchor.LowerCenter;
         label.alignment = TextAlignment.Center;

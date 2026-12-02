@@ -29,7 +29,10 @@ public class Level1TutorialBuilder : MonoBehaviour
     public const float HydrantX = 9.25f;
     /// <summary>World Y for hydrant feet / floor edge. Lower (negative) to sink onto the sidewalk.</summary>
     public const float HydrantY = -1f; // Jorge: lower onto floor edge
-    public const float HydrantScale = 1.35f * 0.25f; // 0.3375
+    // Was 0.3375 (tiny in Game view); ~2× so it reads as a prop next to Dante.
+    public const float HydrantScale = 0.70f;
+    public const int HydrantSortingOrder = 13; // above player Visual (10) / held tool (11)
+    public const int PlayerSortingOrder = 10;
 
     [SerializeField] bool buildOnAwake = true;
     [SerializeField] bool clearChildrenFirst = true;
@@ -84,13 +87,14 @@ public class Level1TutorialBuilder : MonoBehaviour
                 new Vector3(HydrantScale, HydrantScale, 1f),
                 hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
             var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
-            hydrantSr.sortingOrder = 5;
+            hydrantSr.sortingOrder = HydrantSortingOrder;
             if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
                 hydrantSr.sprite.texture.filterMode = FilterMode.Point;
             float bottom = hydrantSr.bounds.min.y;
             hydrantGo.transform.position = new Vector3(HydrantX, seatY + (seatY - bottom), 0f);
             var hCol = hydrantGo.AddComponent<BoxCollider2D>();
             hCol.isTrigger = true;
+            // Local size — world interact radius scales with HydrantScale.
             hCol.size = new Vector2(6.5f, 5.5f);
             hCol.offset = new Vector2(0f, 2.4f);
             hydrant = hydrantGo.AddComponent<HydrantInteractable>();
@@ -140,6 +144,13 @@ public class Level1TutorialBuilder : MonoBehaviour
         // Tutorial copy lives in TutorialDirector dialogue boxes — no floating world clutter.
 
         var player = CreateFirefighter(PlayerSpawn, water, hydrant);
+
+        if (hydrant != null)
+        {
+            var hoseGo = new GameObject("HydrantSupplyHose");
+            hoseGo.transform.SetParent(transform, false);
+            hoseGo.AddComponent<HydrantHoseFollow>().Bind(hydrant.transform, player.transform, maxLen: 9.5f);
+        }
 
         // O2: ~50% slower than prior Level1 baseline (0.35 / 4.5 / 1.25 → half drains).
         var oxygen = player.GetComponent<OxygenSystem>();
@@ -353,7 +364,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         var sr = visual.AddComponent<SpriteRenderer>();
         sr.sprite = FirefighterPixelArt.HoseForward;
         sr.color = Color.white;
-        sr.sortingOrder = 10;
+        sr.sortingOrder = PlayerSortingOrder; // behind hydrant (HydrantSortingOrder) when overlapping
 
         var movement = root.AddComponent<FirefighterController>();
         movement.SetVisual(visual.transform);

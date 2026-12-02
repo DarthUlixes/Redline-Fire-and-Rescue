@@ -397,7 +397,7 @@ public class FirefighterCombatController : MonoBehaviour
         sprayRenderer = go.AddComponent<SpriteRenderer>();
         sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
         sprayRenderer.color = Color.white;
-        sprayRenderer.sortingOrder = 12;
+        sprayRenderer.sortingOrder = 15; // above hydrant (13) when near supply
         // Hitbox matches visible spray (not a leftover 1×1); updated each frame in UpdateSprayVisual.
         sprayHitbox = go.AddComponent<BoxCollider2D>();
         sprayHitbox.isTrigger = true;
