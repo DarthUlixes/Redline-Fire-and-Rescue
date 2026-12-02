@@ -517,31 +517,12 @@ public class TutorialDirector : MonoBehaviour
 
     void DrawDialogueOverlay()
     {
-        // Compact top panel — above tool HUD (bottom-left), no heavy fullscreen dim.
+        // Top panel — height grows so Beatriz body text is never truncated.
         var portrait = ActivePortrait;
         float portraitSize = HasCharacterPortrait && portrait != null ? 64f : 0f;
-        float w = Mathf.Min(520f, Screen.width - 280f); // leave room for top-right water/PSI HUD
-        float h = 108f;
-        // Top-center: clear of tool strip (bottom-left) and fire objective (bottom-right).
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
-
-        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
-        GUI.Box(rect, GUIContent.none);
-        GUI.color = new Color(0.92f, 0.72f, 0.22f, 0.95f);
-        GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
+        float w = Mathf.Min(560f, Screen.width - 240f);
         float pad = 10f;
-        float textLeft = rect.x + pad;
-        float textWidth = rect.width - pad * 2f;
-
-        if (portraitSize > 0f)
-        {
-            var pRect = new Rect(rect.x + pad, rect.y + pad, portraitSize, portraitSize);
-            GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
-            textLeft = pRect.xMax + 10f;
-            textWidth = rect.xMax - pad - textLeft;
-        }
+        float textWidthGuess = w - pad * 2f - (portraitSize > 0f ? portraitSize + 10f : 0f);
 
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
@@ -557,8 +538,35 @@ public class TutorialDirector : MonoBehaviour
             wordWrap = true
         };
 
-        GUI.Label(new Rect(textLeft, rect.y + 8f, textWidth, 20f), dialogueTitle, titleStyle);
-        GUI.Label(new Rect(textLeft, rect.y + 28f, textWidth, 58f), dialogueBody, bodyStyle);
+        float titleH = 22f;
+        float bodyH = Mathf.Max(48f, bodyStyle.CalcHeight(new GUIContent(dialogueBody ?? ""), textWidthGuess) + 4f);
+        float footerH = 18f;
+        float promptH = (showSpaceTip || showContinueTip) ? 40f : 0f;
+        float contentH = pad + titleH + 4f + bodyH + footerH + pad;
+        float h = Mathf.Max(contentH, portraitSize > 0f ? portraitSize + pad * 2f : 0f);
+        if (promptH > 0f) h += 4f; // room under panel for prompt row spacing
+
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 10f, w, h);
+
+        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
+        GUI.Box(rect, GUIContent.none);
+        GUI.color = new Color(0.92f, 0.72f, 0.22f, 0.95f);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        float textLeft = rect.x + pad;
+        float textWidth = rect.width - pad * 2f;
+
+        if (portraitSize > 0f)
+        {
+            var pRect = new Rect(rect.x + pad, rect.y + pad, portraitSize, portraitSize);
+            GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
+            textLeft = pRect.xMax + 10f;
+            textWidth = rect.xMax - pad - textLeft;
+        }
+
+        GUI.Label(new Rect(textLeft, rect.y + pad, textWidth, titleH), dialogueTitle, titleStyle);
+        GUI.Label(new Rect(textLeft, rect.y + pad + titleH + 2f, textWidth, bodyH), dialogueBody, bodyStyle);
 
         string footer = step switch
         {
@@ -573,60 +581,56 @@ public class TutorialDirector : MonoBehaviour
             _ => ""
         };
         var foot = new GUIStyle(bodyStyle) { fontSize = 10, alignment = TextAnchor.LowerRight };
-        GUI.Label(new Rect(rect.x + 10f, rect.yMax - 18f, rect.width - 20f, 14f), footer, foot);
+        GUI.Label(new Rect(rect.x + 10f, rect.yMax - 16f, rect.width - 20f, 14f), footer, foot);
 
-        // Key prompts sit beside the panel (right), not over dialogue text.
+        // "Oprime:" + key PNG + "para continuar" — under the box, not over body text.
+        // Wait/read countdown intentionally hidden (Jorge).
         if (showSpaceTip || showContinueTip)
-            DrawKeyPromptsBeside(rect);
-
-        if (!CanAdvance)
-        {
-            float left = minStepSeconds - (Time.time - stepEnterTime);
-            if (left > 0.05f)
-            {
-                var wait = new GUIStyle(bodyStyle) { fontSize = 10 };
-                GUI.Label(new Rect(rect.x + 10f, rect.yMax - 18f, 100f, 14f), $"… {left:0.0}s", wait);
-            }
-        }
+            DrawOprimeContinuePrompt(rect);
     }
 
-    void DrawKeyPromptsBeside(Rect dialogueRect)
+    void DrawOprimeContinuePrompt(Rect dialogueRect)
     {
-        const float keyH = 36f;
-        const float gap = 6f;
-        float x = dialogueRect.xMax + 8f;
-        // Keep clear of right HUD; if tight, tuck under the panel's right edge outside text.
-        if (x + 120f > Screen.width - 12f)
-            x = Mathf.Max(12f, dialogueRect.xMax - 8f - (showSpaceTip && showContinueTip ? 100f : 52f));
+        const float keyH = 28f;
+        var labelStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 13,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft
+        };
 
-        float y = dialogueRect.y + 8f;
+        Texture2D key = null;
+        if (showContinueTip && iconKeyEnter != null) key = iconKeyEnter;
+        else if (showSpaceTip && iconKeySpace != null) key = iconKeySpace;
+        else if (showContinueTip && iconKeySpace != null) key = iconKeySpace;
+
+        float keyW = 0f;
+        if (key != null)
+        {
+            float aspect = key.width / (float)Mathf.Max(1, key.height);
+            keyW = keyH * Mathf.Clamp(aspect, 1.0f, 2.8f);
+        }
+
+        const string prefix = "Oprime:";
+        const string suffix = "para continuar";
+        float prefixW = labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
+        float suffixW = labelStyle.CalcSize(new GUIContent(suffix)).x + 4f;
+        float totalW = prefixW + (key != null ? keyW + 6f : 0f) + suffixW;
+        float x = dialogueRect.x + (dialogueRect.width - totalW) * 0.5f;
+        float y = dialogueRect.yMax + 4f;
+
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+        GUI.Label(new Rect(x, y, prefixW, keyH), prefix, labelStyle);
+        x += prefixW;
         GUI.color = Color.white;
-
-        if (showSpaceTip && iconKeySpace != null)
+        if (key != null)
         {
-            float aspect = iconKeySpace.width / (float)Mathf.Max(1, iconKeySpace.height);
-            float kw = keyH * Mathf.Clamp(aspect, 1.2f, 2.8f);
-            GUI.DrawTexture(new Rect(x, y, kw, keyH), iconKeySpace, ScaleMode.ScaleToFit, true);
-            y += keyH + gap;
+            GUI.DrawTexture(new Rect(x, y, keyW, keyH), key, ScaleMode.ScaleToFit, true);
+            x += keyW + 6f;
         }
-        else if (showSpaceTip)
-        {
-            var tip = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Italic };
-            GUI.Label(new Rect(x, y, 140f, 32f), SpaceTip, tip);
-            y += 34f;
-        }
-
-        if (showContinueTip && iconKeyEnter != null)
-        {
-            float aspect = iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height);
-            float kw = keyH * Mathf.Clamp(aspect, 1.0f, 2.2f);
-            GUI.DrawTexture(new Rect(x, y, kw, keyH), iconKeyEnter, ScaleMode.ScaleToFit, true);
-        }
-        else if (showContinueTip)
-        {
-            var tip = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Italic };
-            GUI.Label(new Rect(x, y, 140f, 32f), ContinueTip, tip);
-        }
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+        GUI.Label(new Rect(x, y, suffixW, keyH), suffix, labelStyle);
+        GUI.color = Color.white;
     }
 
     void DrawRestartOnly()

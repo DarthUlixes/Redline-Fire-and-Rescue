@@ -32,19 +32,25 @@ public class HydrantInteractable : MonoBehaviour
 
         var go = new GameObject("HydrantLabel");
         go.transform.SetParent(transform, false);
-        // Counter parent HydrantScale so TextMesh world size stays readable.
+        // Counter parent HydrantScale so label isn't shrunk with the prop.
         float inv = 1f / Mathf.Max(0.05f, Mathf.Abs(transform.localScale.x));
         go.transform.localScale = new Vector3(inv, inv, 1f);
-        go.transform.localPosition = new Vector3(0f, 2.35f * inv, 0f);
+        // Sit just above hydrant crown (world ~1.15); smaller type so full word stays on-screen.
+        go.transform.localPosition = new Vector3(0f, 1.15f * inv, 0f);
         label = go.AddComponent<TextMesh>();
         label.anchor = TextAnchor.LowerCenter;
         label.alignment = TextAlignment.Center;
-        label.characterSize = 0.22f;
-        label.fontSize = 48;
+        label.characterSize = 0.11f;
+        label.fontSize = 36;
         label.color = new Color(0.45f, 0.85f, 1f, 1f);
         label.text = SpanishLabels ? "HIDRANTE\n[E] Mantén" : "HYDRANT\n[E] Hold";
         var mr = go.GetComponent<MeshRenderer>();
-        if (mr != null) mr.sortingOrder = 20;
+        if (mr != null)
+        {
+            mr.sortingOrder = 20;
+            // Avoid frustum / wall panels eating the glyph edges.
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
     }
 
     void Update()
