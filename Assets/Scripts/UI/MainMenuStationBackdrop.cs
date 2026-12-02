@@ -24,6 +24,7 @@ public class MainMenuStationBackdrop : MonoBehaviour
     SpriteRenderer[] truckLights;
     Transform skyTf;
     Transform pavementTf;
+    Transform grassTf;
     Camera cam;
     float flagTimer;
     int flagFrame;
@@ -118,11 +119,17 @@ public class MainMenuStationBackdrop : MonoBehaviour
             Vector3.one * 1.05f, Color.white, -10);
         list.Add(MakeLayer(station.transform, 0.22f));
 
-        // Mexico flag on tower (wave frames)
+        // Mexico flag on tower (small + wave frames)
         var flagGo = MakeSprite("Flag", FireStationMenuArt.MexicoFlagFrame(0),
-            new Vector3(3.55f, 4.55f, 0f), Vector3.one * 0.55f, Color.white, -8);
+            new Vector3(3.62f, 4.62f, 0f), Vector3.one * 0.18f, Color.white, -8);
         flagSr = flagGo.GetComponent<SpriteRenderer>();
         list.Add(MakeLayer(flagGo.transform, 0.22f));
+
+        // Grass / césped strip behind the curb (full-bleed with road)
+        var grass = MakeSprite("Grass", FireStationMenuArt.GrassStrip, new Vector3(0.6f, 0.55f, 0f),
+            new Vector3(2.2f, 1.1f, 1f), Color.white, -2);
+        grassTf = grass.transform;
+        list.Add(MakeLayer(grassTf, 0.32f));
 
         // Pavement / road — resized to full camera width
         var pave = MakeSprite("Pavement", FireStationMenuArt.Pavement, new Vector3(0.6f, 0.55f, 0f),
@@ -191,13 +198,22 @@ public class MainMenuStationBackdrop : MonoBehaviour
             skyTf.localScale = new Vector3(worldW / 0.5f, worldH / 8f, 1f);
         }
 
+        float need = halfW * 2.4f;
+
         if (pavementTf != null && FireStationMenuArt.Pavement != null)
         {
             float spriteW = FireStationMenuArt.Pavement.bounds.size.x;
-            float need = halfW * 2.4f;
             float sx = need / Mathf.Max(0.01f, spriteW);
             var ls = pavementTf.localScale;
             pavementTf.localScale = new Vector3(sx, ls.y, 1f);
+        }
+
+        if (grassTf != null && FireStationMenuArt.GrassStrip != null)
+        {
+            float spriteW = FireStationMenuArt.GrassStrip.bounds.size.x;
+            float sx = need / Mathf.Max(0.01f, spriteW);
+            var ls = grassTf.localScale;
+            grassTf.localScale = new Vector3(sx, ls.y, 1f);
         }
     }
 

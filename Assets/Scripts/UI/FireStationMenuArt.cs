@@ -23,6 +23,9 @@ public static class FireStationMenuArt
     static readonly Color TreeHi = new Color(0.40f, 0.66f, 0.36f, 1f);
     static readonly Color TreeSh = new Color(0.16f, 0.34f, 0.18f, 1f);
     static readonly Color Trunk = new Color(0.36f, 0.24f, 0.14f, 1f);
+    static readonly Color Grass = new Color(0.34f, 0.62f, 0.28f, 1f);
+    static readonly Color GrassHi = new Color(0.46f, 0.74f, 0.34f, 1f);
+    static readonly Color GrassSh = new Color(0.22f, 0.44f, 0.18f, 1f);
     static readonly Color ConeOrange = new Color(0.95f, 0.42f, 0.12f, 1f);
     static readonly Color ConeWhite = new Color(0.94f, 0.94f, 0.92f, 1f);
     static readonly Color LadderWood = new Color(0.55f, 0.38f, 0.20f, 1f);
@@ -35,13 +38,14 @@ public static class FireStationMenuArt
 
     const float Ppu = 32f;
 
-    static Sprite station, trees, pavement, cone, ladder, cloud, lightOrb, menuSkyBand;
+    static Sprite station, trees, pavement, grass, cone, ladder, cloud, lightOrb, menuSkyBand;
     static Sprite[] mexicoFlagFrames;
     static bool ready;
 
     public static Sprite Station { get { Ensure(); return station; } }
     public static Sprite Trees { get { Ensure(); return trees; } }
     public static Sprite Pavement { get { Ensure(); return pavement; } }
+    public static Sprite GrassStrip { get { Ensure(); return grass; } }
     public static Sprite Cone { get { Ensure(); return cone; } }
     public static Sprite Ladder { get { Ensure(); return ladder; } }
     public static Sprite SoftCloud { get { Ensure(); return cloud; } }
@@ -63,6 +67,7 @@ public static class FireStationMenuArt
         station = BuildStation();
         trees = BuildTrees();
         pavement = BuildPavement();
+        grass = BuildGrass();
         cone = BuildCone();
         ladder = BuildLadder();
         cloud = BuildCloud();
@@ -203,6 +208,26 @@ public static class FireStationMenuArt
         Rect(px, w, h, 0, 34, w, 3, new Color(0.55f, 0.56f, 0.58f, 1f));
         Rect(px, w, h, 0, 0, w, 2, AsphaltHi);
         return ToSprite(px, w, h, "MenuPavement", Ppu, new Vector2(0.5f, 1f));
+    }
+
+    static Sprite BuildGrass()
+    {
+        // Full-width césped strip between bushes and road.
+        const int w = 640, h = 28;
+        var px = new Color[w * h];
+        Fill(px, Color.clear);
+        Rect(px, w, h, 0, 0, w, h, Grass);
+        Rect(px, w, h, 0, h - 6, w, 6, GrassSh);
+        Rect(px, w, h, 0, 0, w, 4, GrassHi);
+        // Blade ticks
+        for (int x = 2; x < w; x += 5)
+        {
+            int bh = 3 + (x * 7) % 5;
+            Rect(px, w, h, x, h - bh - 2, 1, bh, ((x / 5) & 1) == 0 ? GrassHi : TreeHi);
+        }
+        for (int x = 4; x < w; x += 9)
+            Rect(px, w, h, x, 6 + (x % 3), 2, 1, GrassSh);
+        return ToSprite(px, w, h, "MenuGrass", Ppu, new Vector2(0.5f, 0f));
     }
 
     static Sprite BuildCone()
