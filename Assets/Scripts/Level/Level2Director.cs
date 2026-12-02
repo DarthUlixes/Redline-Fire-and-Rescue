@@ -218,7 +218,7 @@ public class Level2Director : MonoBehaviour
                 body = "Vista previa / WIP — la casa habitación aún está en construcción. Puedes explorar el layout y los focos, pero no es el nivel final. Oprime Enter (o Espacio) para continuar.";
                 break;
             case Phase.Intro:
-                body = "Nivel 2 (preliminar) — casa habitación. Hay varios focos, obstáculos y un civil atrapado. Primero te enseño el hacha.";
+                body = "Nivel 2 (preliminar) — largo acceso hasta la puerta. Toma el extintor junto al camión ([E]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
                 break;
             case Phase.TeachAxe:
                 body = LineAxe;

@@ -18,29 +18,36 @@ public static class EnvironmentArt
         get
         {
             if (stone != null) return stone;
-            var tex = Resources.Load<Texture2D>("Environment/floor-stone");
-            if (tex != null)
-            {
-                tex.filterMode = FilterMode.Point;
-                tex.wrapMode = TextureWrapMode.Repeat;
-                stone = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 32f);
-                stone.name = "FloorStone";
-                return stone;
-            }
-            var sp = Resources.Load<Sprite>("Environment/floor-stone");
-            if (sp != null)
-            {
-                if (sp.texture != null)
-                {
-                    sp.texture.filterMode = FilterMode.Point;
-                    sp.texture.wrapMode = TextureWrapMode.Repeat;
-                }
-                stone = sp;
-                return stone;
-            }
-            stone = TutorialSpriteFactory.FloorTile;
+            // Prefer floor-stone-v2 (Jorge), then floor-stone.
+            stone = LoadStone("Environment/floor-stone-v2") ?? LoadStone("Environment/floor-stone");
+            if (stone == null)
+                stone = TutorialSpriteFactory.FloorTile;
             return stone;
         }
+    }
+
+    static Sprite LoadStone(string resourcesPath)
+    {
+        var tex = Resources.Load<Texture2D>(resourcesPath);
+        if (tex != null)
+        {
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Repeat;
+            var created = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 32f);
+            created.name = "FloorStone";
+            return created;
+        }
+        var sp = Resources.Load<Sprite>(resourcesPath);
+        if (sp != null)
+        {
+            if (sp.texture != null)
+            {
+                sp.texture.filterMode = FilterMode.Point;
+                sp.texture.wrapMode = TextureWrapMode.Repeat;
+            }
+            return sp;
+        }
+        return null;
     }
 
     /// <summary>Soft vertical sky gradient sprite (1×64) for backdrop planes.</summary>

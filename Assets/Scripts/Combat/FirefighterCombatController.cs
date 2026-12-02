@@ -17,6 +17,7 @@ public class FirefighterCombatController : MonoBehaviour
     [SerializeField] HeatSystem heat;
     [SerializeField] TruckWaterSystem truck;
     [SerializeField] HydrantInteractable hydrant;
+    [SerializeField] FireGateDoor fireGate;
     [SerializeField] float hoseBaseWaterPerSec = 28f;
     [SerializeField] float extinguisherConsumePerSec = 12f;
     [SerializeField] Transform sprayVisual;
@@ -55,11 +56,14 @@ public class FirefighterCombatController : MonoBehaviour
     /// <summary>Enable W/S · ↑/↓ hose aim (Level 1 on; greybox can leave default).</summary>
     public void SetHoseAimEnabled(bool enabled) => hoseAimEnabled = enabled;
 
-    public void Bind(TruckWaterSystem water, HydrantInteractable hydrantRef)
+    public void Bind(TruckWaterSystem water, HydrantInteractable hydrantRef, FireGateDoor gate = null)
     {
         truck = water;
         hydrant = hydrantRef;
+        if (gate != null) fireGate = gate;
     }
+
+    public void BindFireGate(FireGateDoor gate) => fireGate = gate;
 
     public void SetDemoInteract(bool hold)
     {
@@ -334,6 +338,15 @@ public class FirefighterCombatController : MonoBehaviour
             return;
         }
 
+        // Closed Level 2 door: hose/chorro (and any agent) cannot hit through into the house.
+        if (IsBlockedByClosedDoor(origin, best.transform.position))
+        {
+            LastAgentResult = AgentResult.OutOfRange;
+            if (Time.frameCount % 40 == 0)
+                ShowFeedback(Fb("DOOR BLOCKS STREAM", "La puerta bloquea el chorro"), 0.85f);
+            return;
+        }
+
         float applyReach = tool == ToolKind.Hose
             ? nozzle.Range + (mode == NozzleMode.Straight ? 2.2f : 0.4f)
             : 2.4f;
@@ -457,6 +470,13 @@ public class FirefighterCombatController : MonoBehaviour
             }
         }
         return best;
+    }
+
+    bool IsBlockedByClosedDoor(Vector2 from, Vector2 to)
+    {
+        if (fireGate == null)
+            fireGate = FindObjectOfType<FireGateDoor>();
+        return fireGate != null && fireGate.BlocksLineTo(from, to);
     }
 
     string Fb(string english, string spanish) => spanishFeedback ? spanish : english;

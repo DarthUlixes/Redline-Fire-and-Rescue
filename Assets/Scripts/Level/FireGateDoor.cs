@@ -14,6 +14,7 @@ public class FireGateDoor : MonoBehaviour
     bool open;
 
     public bool IsOpen => open;
+    public float GateX => transform.position.x;
 
     public void Bind(FireSource fire)
     {
@@ -21,6 +22,16 @@ public class FireGateDoor : MonoBehaviour
         if (blockCollider == null) blockCollider = GetComponent<Collider2D>();
         if (doorVisual == null) doorVisual = GetComponent<SpriteRenderer>();
         EnsureLabel();
+    }
+
+    /// <summary>
+    /// Closed door blocks hose/agents from outside hitting fires past the gate (and vice versa).
+    /// </summary>
+    public bool BlocksLineTo(Vector2 from, Vector2 to)
+    {
+        if (open) return false;
+        float dx = GateX;
+        return (from.x < dx && to.x > dx) || (from.x > dx && to.x < dx);
     }
 
     void EnsureLabel()

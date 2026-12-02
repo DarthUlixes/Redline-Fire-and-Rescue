@@ -1,16 +1,21 @@
 using UnityEngine;
 
 /// <summary>
-/// Level 2 — casa habitación: obstacles, small fire → door gate → mid fire + civilian → boss spark fire.
+/// Level 2 — casa habitación: long outdoor approach (stone + blue sky) to gated door,
+/// then interior fires / civilian / boss. Axe obstacles, Ext pickup after truck.
 /// </summary>
 public class Level2HouseBuilder : MonoBehaviour
 {
-    const float GroundCenterX = 18f;
+    // Longer outdoor run to the gated door; interior continues past it.
+    const float DoorX = 24f;
+    const float GroundCenterX = 28f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 56f; // wide so camera follow never shows empty edges
+    const float GroundWidth = 72f;
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
+    static readonly Vector3 TruckPos = new Vector3(0.6f, GroundTopY, 0f);
+    static readonly Vector3 ExtPickupPos = new Vector3(4.2f, 0.55f, 0f);
 
     [SerializeField] bool buildOnAwake = true;
 
@@ -32,27 +37,32 @@ public class Level2HouseBuilder : MonoBehaviour
         BuildBackdrop();
         BuildGround();
 
-        // Obstacles (furniture / debris) — axe [3]+Space destroys hitboxes.
-        CreateObstacle("Sofa", new Vector3(7.5f, 0.7f, 0f), new Vector2(2.4f, 1.1f), new Color(0.35f, 0.22f, 0.18f), axeHits: 1);
-        CreateObstacle("Table", new Vector3(11.2f, 0.55f, 0f), new Vector2(1.6f, 0.8f), new Color(0.42f, 0.28f, 0.16f), axeHits: 2);
-        CreateObstacle("Shelf", new Vector3(15.5f, 1.1f, 0f), new Vector2(1.1f, 2.0f), new Color(0.38f, 0.3f, 0.22f), axeHits: 3);
-        CreateObstacle("DebrisA", new Vector3(19.2f, 0.45f, 0f), new Vector2(1.3f, 0.7f), new Color(0.3f, 0.28f, 0.26f), axeHits: 2);
-        CreateObstacle("DebrisB", new Vector3(26.5f, 0.5f, 0f), new Vector2(1.8f, 0.75f), new Color(0.32f, 0.25f, 0.2f), axeHits: 2);
+        // Outdoor approach obstacles (axe teach) — before the door.
+        CreateObstacle("Crate", new Vector3(8.2f, 0.55f, 0f), new Vector2(1.4f, 0.9f), new Color(0.4f, 0.28f, 0.16f), axeHits: 1);
+        CreateObstacle("DebrisYard", new Vector3(12.5f, 0.45f, 0f), new Vector2(1.6f, 0.7f), new Color(0.32f, 0.28f, 0.24f), axeHits: 2);
+        CreateObstacle("Barricade", new Vector3(17.8f, 0.7f, 0f), new Vector2(2.0f, 1.1f), new Color(0.36f, 0.22f, 0.14f), axeHits: 2);
 
-        // Small fire first (easy Class A)
-        var smallFire = CreateFire("Fire_Small", new Vector3(9.8f, 0.95f, 0f), 45f, 0.85f, "CLASE A · PEQUEÑO");
+        // Small fire just outside the gated door (must extinguish to open).
+        var smallFire = CreateFire("Fire_Small", new Vector3(21.4f, 0.95f, 0f), 45f, 0.85f, "CLASE A · PEQUEÑO");
 
         // Door blocked until small fire out
-        var door = CreateDoor(new Vector3(13.6f, 1.5f, 0f), smallFire);
+        var door = CreateDoor(new Vector3(DoorX, 1.5f, 0f), smallFire);
 
-        // Mid fire (L1-sized)
-        var midFire = CreateFire("Fire_Mid", new Vector3(18.5f, 1.05f, 0f), 100f, 1.0f, "CLASE A");
+        // Interior obstacles past door
+        CreateObstacle("Sofa", new Vector3(27.2f, 0.7f, 0f), new Vector2(2.4f, 1.1f), new Color(0.35f, 0.22f, 0.18f), axeHits: 2);
+        CreateObstacle("Table", new Vector3(31.0f, 0.55f, 0f), new Vector2(1.6f, 0.8f), new Color(0.42f, 0.28f, 0.16f), axeHits: 2);
+        CreateObstacle("Shelf", new Vector3(35.5f, 1.1f, 0f), new Vector2(1.1f, 2.0f), new Color(0.38f, 0.3f, 0.22f), axeHits: 3);
+        CreateObstacle("DebrisA", new Vector3(39.2f, 0.45f, 0f), new Vector2(1.3f, 0.7f), new Color(0.3f, 0.28f, 0.26f), axeHits: 2);
+        CreateObstacle("DebrisB", new Vector3(46.5f, 0.5f, 0f), new Vector2(1.8f, 0.75f), new Color(0.32f, 0.25f, 0.2f), axeHits: 2);
+
+        // Mid fire (L1-sized) — inside house (hose blocked until door opens)
+        var midFire = CreateFire("Fire_Mid", new Vector3(33.5f, 1.05f, 0f), 100f, 1.0f, "CLASE A");
 
         // Civilian near mid fire
-        var civilian = CreateCivilian(new Vector3(20.8f, 0.05f, 0f));
+        var civilian = CreateCivilian(new Vector3(36.2f, 0.05f, 0f));
 
         // Boss spark fire beyond
-        var bossFire = CreateFire("Fire_Boss", new Vector3(30.5f, 1.35f, 0f), 160f, 1.45f, "CLASE A · GRANDE");
+        var bossFire = CreateFire("Fire_Boss", new Vector3(50.5f, 1.35f, 0f), 160f, 1.45f, "CLASE A · GRANDE");
         bossFire.ConfigureHazard(5.5f, 4.2f, 36f);
         bossFire.ConfigureRegen(8f, 0.7f);
         var sparkGo = new GameObject("SparkEmitter");
@@ -66,7 +76,7 @@ public class Level2HouseBuilder : MonoBehaviour
         oxygen.ConfigureRates(0.2f, 2.4f, 1.3f, 28f);
         oxygen.ResetOxygen(100f);
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureDistanceAmbient(20f, 30f, center: 30.5f, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
+        heat.ConfigureDistanceAmbient(20f, 30f, center: 50.5f, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
 
         var cam = Camera.main;
         if (cam == null)
@@ -85,19 +95,22 @@ public class Level2HouseBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(34f, 4.5f));
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(54f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
 
         var combat = player.GetComponent<FirefighterCombatController>();
         // Dummy truck water so hose works (no hydrant teach — start with water).
-        var truckGo = CreateSprite("SupplyTruck", new Vector3(0.6f, GroundTopY, 0f), new Vector3(2.2f, 2.2f, 1f),
+        var truckGo = CreateSprite("SupplyTruck", TruckPos, new Vector3(2.2f, 2.2f, 1f),
             FireTruckPixelArt.Side, Color.white);
         truckGo.GetComponent<SpriteRenderer>().sortingOrder = 3;
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 480f);
-        combat.Bind(water, null);
+        combat.Bind(water, null, door);
+
+        // Extinguisher pickup just after the truck (outdoor).
+        CreateExtinguisherPickup(ExtPickupPos);
 
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
@@ -121,6 +134,7 @@ public class Level2HouseBuilder : MonoBehaviour
 
     void BuildBackdrop()
     {
+        // Blue sky across the whole level (L1 SkyBand style).
         float skyW = GroundWidth + 24f;
         float skyH = 16f;
         var skyBand = EnvironmentArt.SkyBand;
@@ -130,9 +144,14 @@ public class Level2HouseBuilder : MonoBehaviour
         var nb = skyBand.bounds.size;
         sky.transform.localScale = new Vector3(skyW / Mathf.Max(0.01f, nb.x), skyH / Mathf.Max(0.01f, nb.y), 1f);
 
-        for (int i = 0; i < 42; i++)
+        // Outdoor: no wall panels before the door — open sky approach.
+        // Interior house walls start at the gated door.
+        float interiorStart = DoorX - 0.4f;
+        float interiorEnd = GroundCenterX + GroundWidth * 0.5f;
+        int panels = Mathf.CeilToInt((interiorEnd - interiorStart) / 1.6f) + 2;
+        for (int i = 0; i < panels; i++)
         {
-            float x = -14f + i * 1.6f;
+            float x = interiorStart + i * 1.6f;
             var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), Vector3.one,
                 TutorialSpriteFactory.WallPanel, new Color(0.86f, 0.78f, 0.68f));
             var sr = panel.GetComponent<SpriteRenderer>();
@@ -140,10 +159,19 @@ public class Level2HouseBuilder : MonoBehaviour
             sr.drawMode = SpriteDrawMode.Tiled;
             sr.size = new Vector2(1.6f, 7.2f);
         }
+
+        // Soft house facade strip at the door so outdoor→indoor reads clearly.
+        var facade = CreateSprite("HouseFacade", new Vector3(DoorX + 0.2f, 3.4f, 1.2f), Vector3.one,
+            GreyboxSpriteUtil.White, new Color(0.55f, 0.42f, 0.32f, 0.85f));
+        var facadeSr = facade.GetComponent<SpriteRenderer>();
+        facadeSr.drawMode = SpriteDrawMode.Tiled;
+        facadeSr.size = new Vector2(1.2f, 6.8f);
+        facadeSr.sortingOrder = -4;
     }
 
     void BuildGround()
     {
+        // Stone floor (floor-stone-v2 when present) across outdoor + interior.
         var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
             EnvironmentArt.StoneFloor, EnvironmentArt.GroundTint);
         var col = ground.AddComponent<BoxCollider2D>();
@@ -193,6 +221,16 @@ public class Level2HouseBuilder : MonoBehaviour
         go.AddComponent<DestructibleObstacle>().Configure(axeHits);
     }
 
+    ExtinguisherPickup CreateExtinguisherPickup(Vector3 pos)
+    {
+        var go = CreateSprite("ExtPickup", pos, new Vector3(0.85f, 1.15f, 1f),
+            TutorialSpriteFactory.HeldExtA, Color.white);
+        go.GetComponent<SpriteRenderer>().sortingOrder = 7;
+        var pickup = go.AddComponent<ExtinguisherPickup>();
+        pickup.Configure(200f);
+        return pickup;
+    }
+
     FireSource CreateFire(string name, Vector3 pos, float hp, float scale, string label)
     {
         var fireGo = new GameObject(name);
@@ -230,10 +268,10 @@ public class Level2HouseBuilder : MonoBehaviour
         var go = CreateSprite("Door", pos, Vector3.one, GreyboxSpriteUtil.White, new Color(0.45f, 0.28f, 0.14f));
         var sr = go.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = new Vector2(0.7f, 3.2f);
+        sr.size = new Vector2(0.85f, 3.2f);
         sr.sortingOrder = 8;
         var col = go.AddComponent<BoxCollider2D>();
-        col.size = new Vector2(0.7f, 3.2f);
+        col.size = new Vector2(0.85f, 3.2f);
         var door = go.AddComponent<FireGateDoor>();
         door.Bind(required);
         return door;
@@ -285,12 +323,21 @@ public class Level2HouseBuilder : MonoBehaviour
         equipment.AllowedSelectMask = -1;
         equipment.SetUseSpaceToFire(true);
         equipment.ApplySpanishDisplayNames();
-        // ExtB slot = Hacha: melee (no charge drain). Keep a full bar for HUD readability.
         for (int i = 0; i < equipment.Tools.Length; i++)
         {
-            if (equipment.Tools[i].kind != ToolKind.ExtB) continue;
-            equipment.Tools[i].maxCharge = 100f;
-            equipment.Tools[i].charge = 100f;
+            if (equipment.Tools[i].kind == ToolKind.ExtB)
+            {
+                // Hacha: never depletes.
+                equipment.Tools[i].infiniteWhileSupplied = true;
+                equipment.Tools[i].maxCharge = 100f;
+                equipment.Tools[i].charge = 100f;
+            }
+            else if (equipment.Tools[i].kind == ToolKind.ExtA)
+            {
+                // Start empty — refill at outdoor pickup after the truck.
+                equipment.Tools[i].maxCharge = 200f;
+                equipment.Tools[i].charge = 0f;
+            }
         }
         equipment.Select(ToolKind.Hose);
         var nozzle = root.AddComponent<NozzleSystem>();
