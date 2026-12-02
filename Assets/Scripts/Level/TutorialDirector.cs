@@ -48,7 +48,7 @@ public class TutorialDirector : MonoBehaviour
     const string LineHydrant =
         "Acércate al hidrante junto a la unidad y mantén [E] (o [R]) para cargar agua al tanque. Espera a que el abastecimiento suba el nivel de AGUA antes de volver al fuego.";
     const string LineWin =
-        "¡Excelente trabajo! Acaba de entrar un reporte urgente: incendio en casa habitación. Sube a la unidad, vamos al Nivel 2.";
+        "¡Excelente trabajo! Acaba de entrar un reporte urgente: incendio en casa habitación. Sube a la unidad — siguiente: Nivel 2 (preliminar / WIP).";
 
     const string SpaceTip = "Espacio = usar herramienta · Espacio+[W]/[S] apunta";
     const string ContinueTip = "Pulsa Enter para continuar";
