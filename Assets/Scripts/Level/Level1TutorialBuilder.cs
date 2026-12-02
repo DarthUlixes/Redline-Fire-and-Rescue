@@ -7,22 +7,28 @@ using UnityEngine;
 /// </summary>
 public class Level1TutorialBuilder : MonoBehaviour
 {
-    // Longer runway: spawn left, Class A barrel far right.
-    const float GroundCenterX = 14f;
+    // Longer runway: spawn left, Class A barrel far right (do not shrink).
+    const float GroundCenterX = 18f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 56f; // wide so camera follow never shows empty edges
+    const float GroundWidth = 72f; // covers spawn → far fire + camera fringe
     const float GroundHeight = 1f;
     /// <summary>Top surface of the ground collider (world Y).</summary>
     const float GroundTopY = GroundCenterY + GroundHeight * 0.5f; // 0
     // Feet on GroundTopY (capsule offset centers body above transform).
     const float PlayerSpawnY = 0.02f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.5f, PlayerSpawnY, 0f);
-    static readonly Vector3 FireWorldPos = new Vector3(24f, 1.05f, 0f);
+    static readonly Vector3 FireWorldPos = new Vector3(36f, 1.05f, 0f);
+
+    // CameraFollow2D clamp (world). Longer travel: min X near spawn → max past Class A.
+    static readonly Vector2 CamBoundsMin = new Vector2(2.8f, 2.0f);
+    static readonly Vector2 CamBoundsMax = new Vector2(38f, 4.5f);
 
     // --- Hydrant (code-spawned): edit these if placing by hand in Play/Inspector ---
-    // GameObject name: "Hydrant". Transform.position uses HydrantX / GroundTopY (bottom pivot).
+    // GameObject name: "Hydrant". Bottom of sprite seats on HydrantY (not X for height tweaks).
     // BoxCollider2D Size ≈ (6.5, 5.5), Offset ≈ (0, 2.4) in local units at hydrantScale.
     public const float HydrantX = 9.25f;
+    /// <summary>World Y for hydrant feet / floor edge. Lower (negative) to sink onto the sidewalk.</summary>
+    public const float HydrantY = 0f; // seats opaque feet on GroundTopY after pad crop; Jorge edits Y here
     public const float HydrantScale = 1.35f * 0.25f; // 0.3375
 
     [SerializeField] bool buildOnAwake = true;
@@ -67,19 +73,19 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Hydrant on sidewalk further right of truck (Jorge green-line target), pivot at feet.
-        // Manual tweak: select "Hydrant" in Hierarchy → Transform / BoxCollider2D Size+Offset.
+        // Hydrant on sidewalk further right of truck (Jorge green-line X). Height = HydrantY.
+        // Manual tweak: select "Hydrant" → Transform.y / BoxCollider2D Size+Offset; or edit HydrantY.
         var hydrantSprite = LoadHydrantSpriteBottomPivot();
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(HydrantX, GroundTopY, 0f),
+        var hydrantGo = CreateSprite("Hydrant", new Vector3(HydrantX, HydrantY, 0f),
             new Vector3(HydrantScale, HydrantScale, 1f),
             hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
         var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
         hydrantSr.sortingOrder = 5;
         if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
             hydrantSr.sprite.texture.filterMode = FilterMode.Point;
-        // Force flush with floor edge even if a center-pivot sprite was used.
+        // Snap sprite bottom to HydrantY (works for bottom- or center-pivot sprites).
         float bottom = hydrantSr.bounds.min.y;
-        hydrantGo.transform.position = new Vector3(HydrantX, GroundTopY + (GroundTopY - bottom), 0f);
+        hydrantGo.transform.position = new Vector3(HydrantX, HydrantY + (HydrantY - bottom), 0f);
         var hCol = hydrantGo.AddComponent<BoxCollider2D>();
         hCol.isTrigger = true;
         // Local size scaled up so world interact radius stays usable at ×0.3375.
@@ -135,7 +141,7 @@ public class Level1TutorialBuilder : MonoBehaviour
 
         // Distance ambient °C: corridor 20–30 with drift; Peligro >260°C (see HeatSystem).
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureDistanceAmbient(20f, 30f, center: 24f, risePerSec: 95f, fallPerSec: 60f, permanentLose: true);
+        heat.ConfigureDistanceAmbient(20f, 30f, center: FireWorldPos.x, risePerSec: 95f, fallPerSec: 60f, permanentLose: true);
 
         var cam = Camera.main;
         if (cam == null)
@@ -158,8 +164,8 @@ public class Level1TutorialBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        // Allow follow from spawn through the Class A barrel runway.
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(24f, 4.5f));
+        // Longer follow runway: spawn fringe → past Class A barrel.
+        follow.SetBounds(CamBoundsMin, CamBoundsMax);
 
         // Fill is a camera child so it rides along with follow (does not overwrite cam position).
         var fillGo = new GameObject("ViewportFill");
@@ -193,8 +199,30 @@ public class Level1TutorialBuilder : MonoBehaviour
             return sp;
         }
         tex.filterMode = FilterMode.Point;
-        // Bottom-center pivot so y = GroundTopY sits flush on the sidewalk.
-        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0f), 64f);
+        // Crop transparent padding so opaque feet sit on HydrantY (full 1000² had ~15px empty bottom).
+        int x0 = 0, y0 = 0, x1 = tex.width - 1, y1 = tex.height - 1;
+        var px = tex.GetPixels32();
+        int w = tex.width, h = tex.height;
+        bool RowEmpty(int y)
+        {
+            int row = y * w;
+            for (int x = 0; x < w; x++)
+                if (px[row + x].a > 8) return false;
+            return true;
+        }
+        bool ColEmpty(int x)
+        {
+            for (int y = 0; y < h; y++)
+                if (px[y * w + x].a > 8) return false;
+            return true;
+        }
+        while (y0 < y1 && RowEmpty(y0)) y0++;
+        while (y1 > y0 && RowEmpty(y1)) y1--;
+        while (x0 < x1 && ColEmpty(x0)) x0++;
+        while (x1 > x0 && ColEmpty(x1)) x1--;
+        var rect = new Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+        // Bottom-center pivot so y = HydrantY sits flush on the sidewalk.
+        return Sprite.Create(tex, rect, new Vector2(0.5f, 0f), 64f);
     }
 
     void BuildSolidGroundAndWalls()

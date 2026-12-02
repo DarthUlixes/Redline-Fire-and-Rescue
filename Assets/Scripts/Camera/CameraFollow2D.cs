@@ -10,7 +10,7 @@ public class CameraFollow2D : MonoBehaviour
     [SerializeField] Vector3 offset = new Vector3(1.2f, 1.35f, -10f);
     [SerializeField] float smoothTime = 0.1f;
     [SerializeField] Vector2 minBounds = new Vector2(2.8f, 2.0f);
-    [SerializeField] Vector2 maxBounds = new Vector2(24f, 4.5f);
+    [SerializeField] Vector2 maxBounds = new Vector2(38f, 4.5f);
     [SerializeField] float lookAhead = 1.4f;
 
     Vector3 velocity;
