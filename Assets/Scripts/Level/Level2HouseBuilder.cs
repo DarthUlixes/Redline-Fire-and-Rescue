@@ -2,20 +2,21 @@ using UnityEngine;
 
 /// <summary>
 /// Level 2 — casa habitación: long outdoor approach (stone + blue sky) to gated door,
-/// then interior fires / civilian / boss. Axe obstacles, Ext pickup after truck.
+/// then interior fires / civilian / boss door. Axe obstacles; hydrant after truck.
 /// </summary>
 public class Level2HouseBuilder : MonoBehaviour
 {
-    // Spacious outdoor run to the gated door; interior continues past it.
-    const float DoorX = 30f;
-    const float GroundCenterX = 34f;
+    // Extra spacing outdoor → entry door → room → boss door → boss.
+    const float DoorX = 34f;
+    const float BossDoorX = 68f;
+    const float GroundCenterX = 42f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 88f;
+    const float GroundWidth = 108f;
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
     static readonly Vector3 TruckPos = new Vector3(0.6f, GroundTopY, 0f);
-    static readonly Vector3 ExtPickupPos = new Vector3(4.6f, 0.55f, 0f);
+    static readonly Vector3 HydrantPos = new Vector3(5.2f, GroundTopY, 0f);
     // Short dresser top height — flames sit low so hose needs Space+S.
     const float DresserTopY = 0.72f;
 
@@ -39,28 +40,33 @@ public class Level2HouseBuilder : MonoBehaviour
         BuildBackdrop();
         BuildGround();
 
-        // Outdoor: short dressers as axe obstacles + low dresser-top small fires (aim Space+S).
-        CreateShortDresserObstacle("Dresser_YardA", 9.5f, axeHits: 1);
-        CreateShortDresserObstacle("Dresser_YardB", 15.2f, axeHits: 2);
-        var smallFire = CreateDresserFire("Fire_Small", 22.8f, 42f, 0.72f, "CLASE A · BAJO");
-        CreateShortDresserObstacle("Dresser_Porch", 26.2f, axeHits: 2);
+        // Outdoor: axe dressers + low dresser-top small fire (aim Space+S).
+        CreateShortDresserObstacle("Dresser_YardA", 10.5f, axeHits: 1);
+        CreateShortDresserObstacle("Dresser_YardB", 17.5f, axeHits: 2);
+        var smallFire = CreateDresserFire("Fire_Small", 25.5f, 42f, 0.72f, "CLASE A · BAJO");
+        CreateShortDresserObstacle("Dresser_Porch", 30.0f, axeHits: 2);
 
-        // Door blocked until small fire out
+        // Entry door — opens when small fire is out.
         var door = CreateDoor(new Vector3(DoorX, 1.5f, 0f), smallFire);
+        door.SetLockedHint("PUERTA BLOQUEADA\nApaga el foco de la entrada");
 
-        // Interior: more spacing; short dressers + low fire + standing civilian.
-        CreateShortDresserObstacle("Dresser_Hall", 34.5f, axeHits: 2);
-        var midFire = CreateDresserFire("Fire_Mid", 40.5f, 90f, 0.78f, "CLASE A · BAJO");
-        CreateShortDresserObstacle("Dresser_Room", 45.8f, axeHits: 2);
+        // Interior spacing: dressers + mid fire + civilian.
+        CreateShortDresserObstacle("Dresser_Hall", 39.5f, axeHits: 2);
+        var midFire = CreateDresserFire("Fire_Mid", 47.0f, 90f, 0.78f, "CLASE A · BAJO");
+        CreateShortDresserObstacle("Dresser_Room", 53.5f, axeHits: 2);
 
-        // Standing civilian with ayuda!!! bubble — walks to truck when rescued.
-        var civilian = CreateCivilian(new Vector3(51.5f, 0.05f, 0f));
+        var civilian = CreateCivilian(new Vector3(59.5f, 0.05f, 0f));
         civilian.BindTruckTarget(new Vector3(TruckPos.x + 1.1f, 0.05f, 0f));
 
-        CreateShortDresserObstacle("Dresser_Back", 56.5f, axeHits: 3);
+        CreateShortDresserObstacle("Dresser_Back", 64.0f, axeHits: 3);
 
-        // Boss spark fire beyond (taller — not dresser)
-        var bossFire = CreateFire("Fire_Boss", new Vector3(64f, 1.35f, 0f), 160f, 1.45f, "CLASE A · GRANDE");
+        // Boss door — stays shut until OTHER fires (small + mid) are out.
+        var bossDoor = CreateDoor(new Vector3(BossDoorX, 1.5f, 0f), null);
+        bossDoor.BindAll(smallFire, midFire);
+        bossDoor.SetLockedHint("PUERTA DEL JEFE\nApaga los otros focos primero");
+
+        // Boss spark fire beyond boss door (taller — not dresser)
+        var bossFire = CreateFire("Fire_Boss", new Vector3(76f, 1.35f, 0f), 160f, 1.45f, "CLASE A · GRANDE");
         bossFire.ConfigureHazard(5.5f, 4.2f, 36f);
         bossFire.ConfigureRegen(8f, 0.7f);
         var sparkGo = new GameObject("SparkEmitter");
@@ -74,7 +80,7 @@ public class Level2HouseBuilder : MonoBehaviour
         oxygen.ConfigureRates(0.2f, 2.4f, 1.3f, 28f);
         oxygen.ResetOxygen(100f);
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureDistanceAmbient(20f, 30f, center: 64f, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
+        heat.ConfigureDistanceAmbient(20f, 30f, center: 76f, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
 
         var cam = Camera.main;
         if (cam == null)
@@ -93,22 +99,25 @@ public class Level2HouseBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(68f, 4.5f));
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(82f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
 
         var combat = player.GetComponent<FirefighterCombatController>();
-        // Dummy truck water so hose works (no hydrant teach — start with water).
         var truckGo = CreateSprite("SupplyTruck", TruckPos, new Vector3(2.2f, 2.2f, 1f),
             FireTruckPixelArt.Side, Color.white);
         truckGo.GetComponent<SpriteRenderer>().sortingOrder = 3;
+        var truckCol = truckGo.AddComponent<BoxCollider2D>();
+        truckCol.isTrigger = true;
+        truckCol.size = new Vector2(2.0f, 1.6f);
+        truckCol.offset = new Vector2(0f, 0.9f);
         var water = truckGo.AddComponent<TruckWaterSystem>();
-        water.Configure(500f, 480f);
-        combat.Bind(water, null, door);
+        // Partial tank so outdoor hydrant after the truck matters.
+        water.Configure(500f, 160f);
 
-        // Extinguisher pickup just after the truck (outdoor).
-        CreateExtinguisherPickup(ExtPickupPos);
+        var hydrant = CreateHydrant(HydrantPos, water);
+        combat.Bind(water, hydrant, door);
 
         var hudGo = new GameObject("CombatHUD");
         hudGo.transform.SetParent(transform, false);
@@ -127,7 +136,7 @@ public class Level2HouseBuilder : MonoBehaviour
 
         var directorGo = new GameObject("Level2Director");
         directorGo.transform.SetParent(transform, false);
-        directorGo.AddComponent<Level2Director>().Bind(combat, smallFire, midFire, bossFire, door, civilian);
+        directorGo.AddComponent<Level2Director>().Bind(combat, smallFire, midFire, bossFire, door, bossDoor, civilian);
     }
 
     void BuildBackdrop()
@@ -259,14 +268,24 @@ public class Level2HouseBuilder : MonoBehaviour
         return go;
     }
 
-    ExtinguisherPickup CreateExtinguisherPickup(Vector3 pos)
+    HydrantInteractable CreateHydrant(Vector3 seatPos, TruckWaterSystem water)
     {
-        var go = CreateSprite("ExtPickup", pos, new Vector3(0.85f, 1.15f, 1f),
-            TutorialSpriteFactory.HeldExtA, Color.white);
-        go.GetComponent<SpriteRenderer>().sortingOrder = 7;
-        var pickup = go.AddComponent<ExtinguisherPickup>();
-        pickup.Configure(200f);
-        return pickup;
+        var go = CreateSprite("Hydrant", seatPos, new Vector3(1.15f, 1.15f, 1f),
+            TutorialSpriteFactory.Hydrant, Color.white);
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.sortingOrder = 7;
+        // Seat bottom on ground.
+        float bottom = sr.bounds.min.y;
+        go.transform.position = new Vector3(seatPos.x, seatPos.y + (seatPos.y - bottom), 0f);
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(2.4f, 2.8f);
+        col.offset = new Vector2(0f, 1.1f);
+        var hydrant = go.AddComponent<HydrantInteractable>();
+        hydrant.BindTruck(water);
+        hydrant.SpanishLabels = true;
+        hydrant.AllowInteract = true;
+        return hydrant;
     }
 
     /// <summary>
@@ -353,33 +372,39 @@ public class Level2HouseBuilder : MonoBehaviour
         var col = go.AddComponent<BoxCollider2D>();
         col.size = new Vector2(0.85f, 3.2f);
         var door = go.AddComponent<FireGateDoor>();
-        door.Bind(required);
+        if (required != null) door.Bind(required);
         return door;
     }
 
     CivilianRescue CreateCivilian(Vector3 pos)
     {
-        // Standing civilian: legs + torso + head (simple readable silhouette).
+        // Polished standing civilian: shoes, legs, torso, arms, head, hair.
         var root = new GameObject("Civilian");
         root.transform.SetParent(transform, false);
         root.transform.position = pos;
 
-        var body = CreateSprite("Body", pos + new Vector3(0f, 0.85f, 0f), new Vector3(0.55f, 1.1f, 1f),
-            GreyboxSpriteUtil.White, new Color(0.35f, 0.55f, 0.85f));
-        body.transform.SetParent(root.transform, true);
-        body.GetComponent<SpriteRenderer>().sortingOrder = 8;
+        void Part(string name, Vector3 local, Vector3 scale, Color color, int order)
+        {
+            var go = CreateSprite(name, pos + local, scale, GreyboxSpriteUtil.White, color);
+            go.transform.SetParent(root.transform, true);
+            go.GetComponent<SpriteRenderer>().sortingOrder = order;
+        }
 
-        var legs = CreateSprite("Legs", pos + new Vector3(0f, 0.28f, 0f), new Vector3(0.5f, 0.55f, 1f),
-            GreyboxSpriteUtil.White, new Color(0.22f, 0.25f, 0.4f));
-        legs.transform.SetParent(root.transform, true);
-        legs.GetComponent<SpriteRenderer>().sortingOrder = 7;
+        Part("ShoeL", new Vector3(-0.14f, 0.08f, 0f), new Vector3(0.28f, 0.14f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
+        Part("ShoeR", new Vector3(0.14f, 0.08f, 0f), new Vector3(0.28f, 0.14f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
+        Part("LegL", new Vector3(-0.12f, 0.38f, 0f), new Vector3(0.2f, 0.55f, 1f), new Color(0.18f, 0.22f, 0.38f), 8);
+        Part("LegR", new Vector3(0.12f, 0.38f, 0f), new Vector3(0.2f, 0.55f, 1f), new Color(0.16f, 0.2f, 0.34f), 8);
+        Part("Torso", new Vector3(0f, 0.95f, 0f), new Vector3(0.58f, 0.72f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
+        Part("ShirtHi", new Vector3(-0.08f, 1.05f, 0f), new Vector3(0.18f, 0.45f, 1f), new Color(0.42f, 0.68f, 0.95f), 10);
+        Part("ArmL", new Vector3(-0.38f, 0.92f, 0f), new Vector3(0.16f, 0.5f, 1f), new Color(0.92f, 0.74f, 0.58f), 8);
+        Part("ArmR", new Vector3(0.38f, 0.92f, 0f), new Vector3(0.16f, 0.5f, 1f), new Color(0.9f, 0.72f, 0.56f), 11);
+        Part("SleeveL", new Vector3(-0.34f, 1.05f, 0f), new Vector3(0.18f, 0.22f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
+        Part("SleeveR", new Vector3(0.34f, 1.05f, 0f), new Vector3(0.18f, 0.22f, 1f), new Color(0.28f, 0.52f, 0.82f), 12);
+        Part("Head", new Vector3(0f, 1.52f, 0f), new Vector3(0.4f, 0.4f, 1f), new Color(0.94f, 0.78f, 0.62f), 13);
+        Part("Hair", new Vector3(0f, 1.72f, 0f), new Vector3(0.44f, 0.22f, 1f), new Color(0.22f, 0.14f, 0.1f), 14);
+        Part("EyeL", new Vector3(-0.08f, 1.54f, 0f), new Vector3(0.07f, 0.07f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
+        Part("EyeR", new Vector3(0.08f, 1.54f, 0f), new Vector3(0.07f, 0.07f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
 
-        var head = CreateSprite("Head", pos + new Vector3(0f, 1.55f, 0f), new Vector3(0.42f, 0.42f, 1f),
-            GreyboxSpriteUtil.White, new Color(0.92f, 0.78f, 0.62f));
-        head.transform.SetParent(root.transform, true);
-        head.GetComponent<SpriteRenderer>().sortingOrder = 9;
-
-        // Root needs a SpriteRenderer for flipX while walking — use invisible/tiny or body as main.
         var rootSr = root.AddComponent<SpriteRenderer>();
         rootSr.sprite = GreyboxSpriteUtil.White;
         rootSr.color = new Color(1f, 1f, 1f, 0f);
@@ -437,9 +462,8 @@ public class Level2HouseBuilder : MonoBehaviour
             }
             else if (equipment.Tools[i].kind == ToolKind.ExtA)
             {
-                // Start empty — refill at outdoor pickup after the truck.
                 equipment.Tools[i].maxCharge = 200f;
-                equipment.Tools[i].charge = 0f;
+                equipment.Tools[i].charge = 100f;
             }
         }
         equipment.Select(ToolKind.Hose);

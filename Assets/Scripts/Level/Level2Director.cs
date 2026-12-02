@@ -17,6 +17,7 @@ public class Level2Director : MonoBehaviour
         DoorOpen,
         RescueCivilian,
         ClearMid,
+        BossDoor,
         ClearBoss,
         Success,
         Defeat
@@ -30,6 +31,7 @@ public class Level2Director : MonoBehaviour
     [SerializeField] FireSource midFire;
     [SerializeField] FireSource bossFire;
     [SerializeField] FireGateDoor door;
+    [SerializeField] FireGateDoor bossDoor;
     [SerializeField] CivilianRescue civilian;
     [SerializeField] Texture2D beatrizPortrait;
     [SerializeField] Texture2D iconKeyEnter;
@@ -48,13 +50,14 @@ public class Level2Director : MonoBehaviour
     bool showAxeKeyPrompt;
 
     public void Bind(FirefighterCombatController c, FireSource small, FireSource mid, FireSource boss,
-        FireGateDoor gate, CivilianRescue civ)
+        FireGateDoor gate, FireGateDoor bossGate, CivilianRescue civ)
     {
         combat = c;
         smallFire = small;
         midFire = mid;
         bossFire = boss;
         door = gate;
+        bossDoor = bossGate;
         civilian = civ;
     }
 
@@ -123,10 +126,16 @@ public class Level2Director : MonoBehaviour
                 if (civilian != null && civilian.IsRescued)
                     Enter(Phase.ClearMid);
                 if (midFire != null && midFire.IsExtinguished && (civilian == null || civilian.IsRescued))
-                    Enter(Phase.ClearBoss);
+                    Enter(Phase.BossDoor);
                 break;
             case Phase.ClearMid:
                 if (midFire != null && midFire.IsExtinguished)
+                    Enter(Phase.BossDoor);
+                break;
+            case Phase.BossDoor:
+                if (bossDoor != null && bossDoor.IsOpen && Time.time - phaseEnter > 1.2f)
+                    Enter(Phase.ClearBoss);
+                else if (bossDoor == null || bossDoor.IsOpen)
                     Enter(Phase.ClearBoss);
                 break;
             case Phase.ClearBoss:
@@ -218,7 +227,7 @@ public class Level2Director : MonoBehaviour
                 body = "Vista previa / WIP — la casa habitación aún está en construcción. Puedes explorar el layout y los focos, pero no es el nivel final. Oprime Enter (o Espacio) para continuar.";
                 break;
             case Phase.Intro:
-                body = "Nivel 2 (preliminar) — largo acceso hasta la puerta. Toma el extintor junto al camión ([E]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
+                body = "Nivel 2 (preliminar) — largo acceso hasta la casa. Recarga agua en el hidrante junto al camión ([E]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
                 break;
             case Phase.TeachAxe:
                 body = LineAxe;
@@ -235,7 +244,10 @@ public class Level2Director : MonoBehaviour
                 body = "¡Ese civil pide ayuda! Acércate, mantén [E] para rescatarlo y déjalo correr al camión.";
                 break;
             case Phase.ClearMid:
-                body = "Extingue el fuego de la sala y prepárate: detrás hay un foco grande que lanza chispas.";
+                body = "Extingue el fuego de la sala. La puerta del jefe solo abre cuando los otros focos estén apagados.";
+                break;
+            case Phase.BossDoor:
+                body = "¡Puerta del jefe libre! Avanza — el foco grande lanza chispas.";
                 break;
             case Phase.ClearBoss:
                 body = "¡Cuidado con las chispas! Usa niebla para enfriar y apaga el foco grande.";

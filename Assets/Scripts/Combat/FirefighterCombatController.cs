@@ -479,9 +479,14 @@ public class FirefighterCombatController : MonoBehaviour
 
     bool IsBlockedByClosedDoor(Vector2 from, Vector2 to)
     {
-        if (fireGate == null)
-            fireGate = FindObjectOfType<FireGateDoor>();
-        return fireGate != null && fireGate.BlocksLineTo(from, to);
+        // Any closed Level 2 gate (entry or boss) can block the stream.
+        var gates = FindObjectsOfType<FireGateDoor>();
+        for (int i = 0; i < gates.Length; i++)
+        {
+            if (gates[i] != null && gates[i].BlocksLineTo(from, to))
+                return true;
+        }
+        return false;
     }
 
     string Fb(string english, string spanish) => spanishFeedback ? spanish : english;

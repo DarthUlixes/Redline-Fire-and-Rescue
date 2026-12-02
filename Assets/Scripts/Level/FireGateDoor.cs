@@ -1,15 +1,17 @@
 using UnityEngine;
 
 /// <summary>
-/// Blocking door that opens only after a required fire is extinguished.
+/// Blocking door that opens only after required fire(s) are extinguished.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class FireGateDoor : MonoBehaviour
 {
     [SerializeField] FireSource requiredFire;
+    [SerializeField] FireSource[] requiredFires;
     [SerializeField] Collider2D blockCollider;
     [SerializeField] SpriteRenderer doorVisual;
     [SerializeField] TextMesh label;
+    [SerializeField] string lockedHint = "PUERTA BLOQUEADA\nApaga el fuego cercano";
 
     bool open;
 
@@ -19,9 +21,26 @@ public class FireGateDoor : MonoBehaviour
     public void Bind(FireSource fire)
     {
         requiredFire = fire;
+        requiredFires = fire != null ? new[] { fire } : null;
         if (blockCollider == null) blockCollider = GetComponent<Collider2D>();
         if (doorVisual == null) doorVisual = GetComponent<SpriteRenderer>();
         EnsureLabel();
+    }
+
+    /// <summary>Open only when every listed fire is extinguished.</summary>
+    public void BindAll(params FireSource[] fires)
+    {
+        requiredFires = fires;
+        requiredFire = fires != null && fires.Length > 0 ? fires[0] : null;
+        if (blockCollider == null) blockCollider = GetComponent<Collider2D>();
+        if (doorVisual == null) doorVisual = GetComponent<SpriteRenderer>();
+        EnsureLabel();
+    }
+
+    public void SetLockedHint(string hint)
+    {
+        if (!string.IsNullOrEmpty(hint))
+            lockedHint = hint;
     }
 
     /// <summary>
@@ -32,6 +51,32 @@ public class FireGateDoor : MonoBehaviour
         if (open) return false;
         float dx = GateX;
         return (from.x < dx && to.x > dx) || (from.x > dx && to.x < dx);
+    }
+
+    bool AllRequiredOut()
+    {
+        if (requiredFires != null && requiredFires.Length > 0)
+        {
+            for (int i = 0; i < requiredFires.Length; i++)
+            {
+                if (requiredFires[i] == null) continue;
+                if (!requiredFires[i].IsExtinguished) return false;
+            }
+            return true;
+        }
+        return requiredFire != null && requiredFire.IsExtinguished;
+    }
+
+    int RemainingRequired()
+    {
+        int n = 0;
+        if (requiredFires != null)
+        {
+            for (int i = 0; i < requiredFires.Length; i++)
+                if (requiredFires[i] != null && !requiredFires[i].IsExtinguished) n++;
+            return n;
+        }
+        return requiredFire != null && !requiredFire.IsExtinguished ? 1 : 0;
     }
 
     void EnsureLabel()
@@ -47,15 +92,22 @@ public class FireGateDoor : MonoBehaviour
         label.fontSize = 36;
         label.color = new Color(1f, 0.7f, 0.35f);
         label.text = "PUERTA\nApaga el fuego";
+        var mr = go.GetComponent<MeshRenderer>();
+        if (mr != null) mr.sortingOrder = 18;
     }
 
     void Update()
     {
         if (open) return;
-        if (requiredFire != null && requiredFire.IsExtinguished)
+        if (AllRequiredOut())
             Open();
         else if (label != null)
-            label.text = "PUERTA BLOQUEADA\nApaga el fuego cercano";
+        {
+            int left = RemainingRequired();
+            label.text = left > 1
+                ? $"{lockedHint}\n({left} focos)"
+                : lockedHint;
+        }
     }
 
     void Open()

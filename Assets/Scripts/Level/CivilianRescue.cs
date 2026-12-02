@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Level 2 civilian: standing figure with "ayuda!!!" comic bubble; hold E to rescue, then walks to the truck.
+/// Level 2 civilian: polished standing figure with readable "ayuda!!!" comic bubble;
+/// hold E to rescue, then walks to the truck.
 /// </summary>
 public class CivilianRescue : MonoBehaviour
 {
@@ -12,13 +13,17 @@ public class CivilianRescue : MonoBehaviour
 
     TextMesh label;
     Transform bubbleRoot;
-    SpriteRenderer bubbleBg;
     TextMesh bubbleText;
+    TextMesh[] bubbleOutline;
     float progress;
     bool rescued;
     bool walkingToTruck;
     bool arrivedAtTruck;
     float bubbleBob;
+
+    static readonly Color BubbleFill = new Color(1f, 0.96f, 0.78f, 1f);
+    static readonly Color BubbleEdge = new Color(0.12f, 0.1f, 0.08f, 1f);
+    static readonly Color TextDark = new Color(0.08f, 0.06f, 0.05f, 1f);
 
     public bool IsRescued => rescued;
     public bool ArrivedAtTruck => arrivedAtTruck;
@@ -31,17 +36,8 @@ public class CivilianRescue : MonoBehaviour
 
     void Awake()
     {
-        EnsureStandingVisual();
         EnsureHelpBubble();
         EnsurePromptLabel();
-    }
-
-    void EnsureStandingVisual()
-    {
-        var sr = GetComponent<SpriteRenderer>();
-        if (sr == null) return;
-        // Tall standing silhouette (legs + torso tint via scale/color already set by builder).
-        sr.drawMode = SpriteDrawMode.Simple;
     }
 
     void EnsurePromptLabel()
@@ -49,14 +45,16 @@ public class CivilianRescue : MonoBehaviour
         if (label != null) return;
         var go = new GameObject("CivilianPrompt");
         go.transform.SetParent(transform, false);
-        go.transform.localPosition = new Vector3(0f, -0.15f, 0f);
+        go.transform.localPosition = new Vector3(0f, -0.2f, 0f);
         label = go.AddComponent<TextMesh>();
         label.anchor = TextAnchor.UpperCenter;
         label.alignment = TextAlignment.Center;
         label.characterSize = 0.08f;
         label.fontSize = 32;
-        label.color = new Color(0.95f, 0.9f, 0.55f);
+        label.color = new Color(0.95f, 0.88f, 0.35f);
         label.text = "";
+        var mr = go.GetComponent<MeshRenderer>();
+        if (mr != null) mr.sortingOrder = 22;
     }
 
     void EnsureHelpBubble()
@@ -65,46 +63,71 @@ public class CivilianRescue : MonoBehaviour
 
         bubbleRoot = new GameObject("HelpBubble").transform;
         bubbleRoot.SetParent(transform, false);
-        bubbleRoot.localPosition = new Vector3(0.15f, 2.05f, 0f);
+        bubbleRoot.localPosition = new Vector3(0.25f, 2.15f, 0f);
 
-        var bgGo = new GameObject("BubbleBg");
-        bgGo.transform.SetParent(bubbleRoot, false);
-        bgGo.transform.localPosition = Vector3.zero;
-        bgGo.transform.localScale = new Vector3(1.55f, 0.72f, 1f);
-        bubbleBg = bgGo.AddComponent<SpriteRenderer>();
-        bubbleBg.sprite = GreyboxSpriteUtil.White;
-        bubbleBg.color = new Color(1f, 1f, 1f, 0.94f);
-        bubbleBg.sortingOrder = 20;
+        // Dark outline plate then cream fill — readable on light walls.
+        MakeBubblePlate("BubbleEdge", Vector3.zero, new Vector3(1.72f, 0.82f, 1f), BubbleEdge, 20);
+        MakeBubblePlate("BubbleFill", Vector3.zero, new Vector3(1.58f, 0.70f, 1f), BubbleFill, 21);
 
-        // Tail under bubble
-        var tail = new GameObject("BubbleTail");
-        tail.transform.SetParent(bubbleRoot, false);
-        tail.transform.localPosition = new Vector3(-0.15f, -0.42f, 0f);
-        tail.transform.localScale = new Vector3(0.22f, 0.22f, 1f);
-        tail.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        var tailSr = tail.AddComponent<SpriteRenderer>();
-        tailSr.sprite = GreyboxSpriteUtil.White;
-        tailSr.color = new Color(1f, 1f, 1f, 0.94f);
-        tailSr.sortingOrder = 19;
+        var tailEdge = MakeBubblePlate("TailEdge", new Vector3(-0.18f, -0.48f, 0f), new Vector3(0.28f, 0.28f, 1f), BubbleEdge, 19);
+        tailEdge.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        var tailFill = MakeBubblePlate("TailFill", new Vector3(-0.18f, -0.46f, 0f), new Vector3(0.2f, 0.2f, 1f), BubbleFill, 20);
+        tailFill.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-        var textGo = new GameObject("BubbleText");
-        textGo.transform.SetParent(bubbleRoot, false);
-        textGo.transform.localPosition = new Vector3(0f, 0.02f, -0.01f);
-        bubbleText = textGo.AddComponent<TextMesh>();
-        bubbleText.anchor = TextAnchor.MiddleCenter;
-        bubbleText.alignment = TextAlignment.Center;
-        bubbleText.characterSize = 0.085f;
-        bubbleText.fontSize = 42;
-        bubbleText.fontStyle = FontStyle.Bold;
-        bubbleText.color = new Color(0.12f, 0.1f, 0.1f, 1f);
-        bubbleText.text = "ayuda!!!";
+        // Black outline copies behind dark text (TextMesh has no native outline).
+        bubbleOutline = new TextMesh[4];
+        Vector3[] offs = { new Vector3(0.03f, 0f, 0f), new Vector3(-0.03f, 0f, 0f), new Vector3(0f, 0.03f, 0f), new Vector3(0f, -0.03f, 0f) };
+        for (int i = 0; i < 4; i++)
+            bubbleOutline[i] = MakeBubbleText($"Outline{i}", offs[i], Color.black, 23);
+
+        bubbleText = MakeBubbleText("BubbleText", Vector3.zero, TextDark, 24);
+        SetBubbleCopy("ayuda!!!");
+    }
+
+    GameObject MakeBubblePlate(string name, Vector3 localPos, Vector3 scale, Color color, int order)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(bubbleRoot, false);
+        go.transform.localPosition = localPos;
+        go.transform.localScale = scale;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = GreyboxSpriteUtil.White;
+        sr.color = color;
+        sr.sortingOrder = order;
+        return go;
+    }
+
+    TextMesh MakeBubbleText(string name, Vector3 localPos, Color color, int order)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(bubbleRoot, false);
+        go.transform.localPosition = localPos + new Vector3(0f, 0.02f, -0.01f);
+        var tm = go.AddComponent<TextMesh>();
+        tm.anchor = TextAnchor.MiddleCenter;
+        tm.alignment = TextAlignment.Center;
+        tm.characterSize = 0.09f;
+        tm.fontSize = 48;
+        tm.fontStyle = FontStyle.Bold;
+        tm.color = color;
+        tm.text = "ayuda!!!";
+        var mr = go.GetComponent<MeshRenderer>();
+        if (mr != null) mr.sortingOrder = order;
+        return tm;
+    }
+
+    void SetBubbleCopy(string text)
+    {
+        if (bubbleText != null) bubbleText.text = text;
+        if (bubbleOutline == null) return;
+        for (int i = 0; i < bubbleOutline.Length; i++)
+            if (bubbleOutline[i] != null) bubbleOutline[i].text = text;
     }
 
     void Update()
     {
         bubbleBob += Time.deltaTime * 3.2f;
         if (bubbleRoot != null && !rescued)
-            bubbleRoot.localPosition = new Vector3(0.15f, 2.05f + Mathf.Sin(bubbleBob) * 0.06f, 0f);
+            bubbleRoot.localPosition = new Vector3(0.25f, 2.15f + Mathf.Sin(bubbleBob) * 0.06f, 0f);
 
         if (walkingToTruck)
         {
@@ -128,7 +151,7 @@ public class CivilianRescue : MonoBehaviour
         {
             progress += Time.deltaTime / Mathf.Max(0.2f, rescueSeconds);
             if (label != null) label.text = $"RESCATANDO\n{Mathf.Clamp01(progress) * 100f:0}%";
-            if (bubbleText != null) bubbleText.text = "gracias…";
+            SetBubbleCopy("gracias…");
             if (progress >= 1f)
                 BeginRescueWalk();
         }
@@ -136,7 +159,7 @@ public class CivilianRescue : MonoBehaviour
         {
             progress = Mathf.MoveTowards(progress, 0f, Time.deltaTime * 0.6f);
             if (label != null) label.text = near ? "[E] Rescatar" : "";
-            if (bubbleText != null) bubbleText.text = "ayuda!!!";
+            SetBubbleCopy("ayuda!!!");
         }
     }
 
@@ -157,7 +180,6 @@ public class CivilianRescue : MonoBehaviour
         float dx = next.x - pos.x;
         if (Mathf.Abs(dx) > 0.001f)
         {
-            // Flip whole standing figure (children included).
             var s = transform.localScale;
             s.x = Mathf.Abs(s.x) * (dx < 0f ? -1f : 1f);
             transform.localScale = s;
@@ -173,11 +195,10 @@ public class CivilianRescue : MonoBehaviour
             if (label != null) label.text = "A SALVO";
             foreach (var sr in GetComponentsInChildren<SpriteRenderer>())
             {
-                if (sr == null) continue;
+                if (sr == null || sr.color.a < 0.01f) continue;
                 var c = sr.color;
                 c.a = Mathf.Min(c.a, 0.55f);
-                // Keep prompt/bubble faded if any linger.
-                if (sr.color.a > 0.01f) sr.color = c;
+                sr.color = c;
             }
         }
     }
