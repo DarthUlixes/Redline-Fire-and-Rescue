@@ -119,9 +119,9 @@ public class MainMenuStationBackdrop : MonoBehaviour
             Vector3.one * 1.05f, Color.white, -10);
         list.Add(MakeLayer(station.transform, 0.22f));
 
-        // Mexico flag on tower (small + wave frames)
+        // Mexico flag REPLACES the old roof flag (same pole tip; one flag only, small).
         var flagGo = MakeSprite("Flag", FireStationMenuArt.MexicoFlagFrame(0),
-            new Vector3(3.62f, 4.62f, 0f), Vector3.one * 0.18f, Color.white, -8);
+            new Vector3(3.55f, 4.55f, 0f), Vector3.one * 0.72f, Color.white, -8);
         flagSr = flagGo.GetComponent<SpriteRenderer>();
         list.Add(MakeLayer(flagGo.transform, 0.22f));
 

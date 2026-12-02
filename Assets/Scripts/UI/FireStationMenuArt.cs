@@ -112,9 +112,10 @@ public static class FireStationMenuArt
         Rect(px, w, h, 18, 108, 144, 3, RoofHi);
         Rect(px, w, h, 152, 120, 54, 10, Roof);
         Rect(px, w, h, 154, 126, 50, 3, RoofHi);
-        // Cupola
+        // Cupola + thin flagpole only (no baked white flag — Mexico flag is a separate sprite)
         Rect(px, w, h, 168, 128, 22, 8, Roof);
-        Rect(px, w, h, 172, 134, 14, 4, White);
+        Rect(px, w, h, 178, 128, 2, 14, new Color(0.55f, 0.55f, 0.58f, 1f));
+        Rect(px, w, h, 177, 141, 4, 2, new Color(0.45f, 0.45f, 0.48f, 1f));
 
         // Garage bay (quiet / clean — no fire inside)
         Rect(px, w, h, 48, 18, 72, 62, Bay);
@@ -312,16 +313,35 @@ public static class FireStationMenuArt
         readable.filterMode = FilterMode.Point;
         readable.Apply(false, false);
 
+        // Downscale to old menu-flag pixel footprint so it replaces (not dwarfs) the roof flag.
+        const int dw = 32, dh = 20;
+        var small = DownscalePoint(readable, dw, dh);
+
         var frames = new Sprite[4];
         for (int f = 0; f < 4; f++)
-            frames[f] = WarpFlagFrame(readable, f);
+            frames[f] = WarpFlagFrame(small, dw, dh, f);
         return frames;
     }
 
-    static Sprite WarpFlagFrame(Texture2D src, int frame)
+    static Color[] DownscalePoint(Texture2D src, int dw, int dh)
     {
-        int w = src.width, h = src.height;
         var srcPx = src.GetPixels();
+        int sw = src.width, sh = src.height;
+        var dst = new Color[dw * dh];
+        for (int y = 0; y < dh; y++)
+        {
+            int sy = Mathf.Clamp((y * sh) / dh, 0, sh - 1);
+            for (int x = 0; x < dw; x++)
+            {
+                int sx = Mathf.Clamp((x * sw) / dw, 0, sw - 1);
+                dst[y * dw + x] = srcPx[sy * sw + sx];
+            }
+        }
+        return dst;
+    }
+
+    static Sprite WarpFlagFrame(Color[] srcPx, int w, int h, int frame)
+    {
         var dst = new Color[w * h];
         Fill(dst, Color.clear);
 
@@ -332,8 +352,8 @@ public static class FireStationMenuArt
             for (int x = 0; x < w; x++)
             {
                 float edge = x / (float)Mathf.Max(1, w - 1);
-                int xOff = Mathf.RoundToInt(Mathf.Sin(phase + y * 0.18f + edge * 2.2f) * edge * 2.2f);
-                int yOff = Mathf.RoundToInt(Mathf.Sin(phase * 1.3f + x * 0.12f) * edge * 1.1f);
+                int xOff = Mathf.RoundToInt(Mathf.Sin(phase + y * 0.22f + edge * 2.2f) * edge * 1.6f);
+                int yOff = Mathf.RoundToInt(Mathf.Sin(phase * 1.3f + x * 0.15f) * edge * 0.8f);
                 int sx = Mathf.Clamp(x - xOff, 0, w - 1);
                 int sy = Mathf.Clamp(y - yOff, 0, h - 1);
                 dst[y * w + x] = srcPx[sy * w + sx];
