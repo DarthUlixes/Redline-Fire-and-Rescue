@@ -228,7 +228,7 @@ public class MainMenuStationBackdrop : MonoBehaviour
     {
         trafficY = groundY - 0.52f;
         trafficRoot = MakeSprite("TrafficCar", FireStationMenuArt.TrafficCarBody,
-            new Vector3(-20f, trafficY, 0f), Vector3.one * 1.15f, Color.white, 4).transform;
+            new Vector3(-20f, trafficY, 0f), Vector3.one * 3.45f, Color.white, 4).transform;
         trafficBodySr = trafficRoot.GetComponent<SpriteRenderer>();
         trafficRoot.gameObject.SetActive(false);
 
