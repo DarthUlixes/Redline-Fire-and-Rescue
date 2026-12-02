@@ -6,16 +6,18 @@ using UnityEngine;
 /// </summary>
 public class Level2HouseBuilder : MonoBehaviour
 {
-    // Longer outdoor run to the gated door; interior continues past it.
-    const float DoorX = 24f;
-    const float GroundCenterX = 28f;
+    // Spacious outdoor run to the gated door; interior continues past it.
+    const float DoorX = 30f;
+    const float GroundCenterX = 34f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 72f;
+    const float GroundWidth = 88f;
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
     static readonly Vector3 TruckPos = new Vector3(0.6f, GroundTopY, 0f);
-    static readonly Vector3 ExtPickupPos = new Vector3(4.2f, 0.55f, 0f);
+    static readonly Vector3 ExtPickupPos = new Vector3(4.6f, 0.55f, 0f);
+    // Short dresser top height — flames sit low so hose needs Space+S.
+    const float DresserTopY = 0.72f;
 
     [SerializeField] bool buildOnAwake = true;
 
@@ -37,32 +39,28 @@ public class Level2HouseBuilder : MonoBehaviour
         BuildBackdrop();
         BuildGround();
 
-        // Outdoor approach obstacles (axe teach) — before the door.
-        CreateObstacle("Crate", new Vector3(8.2f, 0.55f, 0f), new Vector2(1.4f, 0.9f), new Color(0.4f, 0.28f, 0.16f), axeHits: 1);
-        CreateObstacle("DebrisYard", new Vector3(12.5f, 0.45f, 0f), new Vector2(1.6f, 0.7f), new Color(0.32f, 0.28f, 0.24f), axeHits: 2);
-        CreateObstacle("Barricade", new Vector3(17.8f, 0.7f, 0f), new Vector2(2.0f, 1.1f), new Color(0.36f, 0.22f, 0.14f), axeHits: 2);
-
-        // Small fire just outside the gated door (must extinguish to open).
-        var smallFire = CreateFire("Fire_Small", new Vector3(21.4f, 0.95f, 0f), 45f, 0.85f, "CLASE A · PEQUEÑO");
+        // Outdoor: short dressers as axe obstacles + low dresser-top small fires (aim Space+S).
+        CreateShortDresserObstacle("Dresser_YardA", 9.5f, axeHits: 1);
+        CreateShortDresserObstacle("Dresser_YardB", 15.2f, axeHits: 2);
+        var smallFire = CreateDresserFire("Fire_Small", 22.8f, 42f, 0.72f, "CLASE A · BAJO");
+        CreateShortDresserObstacle("Dresser_Porch", 26.2f, axeHits: 2);
 
         // Door blocked until small fire out
         var door = CreateDoor(new Vector3(DoorX, 1.5f, 0f), smallFire);
 
-        // Interior obstacles past door
-        CreateObstacle("Sofa", new Vector3(27.2f, 0.7f, 0f), new Vector2(2.4f, 1.1f), new Color(0.35f, 0.22f, 0.18f), axeHits: 2);
-        CreateObstacle("Table", new Vector3(31.0f, 0.55f, 0f), new Vector2(1.6f, 0.8f), new Color(0.42f, 0.28f, 0.16f), axeHits: 2);
-        CreateObstacle("Shelf", new Vector3(35.5f, 1.1f, 0f), new Vector2(1.1f, 2.0f), new Color(0.38f, 0.3f, 0.22f), axeHits: 3);
-        CreateObstacle("DebrisA", new Vector3(39.2f, 0.45f, 0f), new Vector2(1.3f, 0.7f), new Color(0.3f, 0.28f, 0.26f), axeHits: 2);
-        CreateObstacle("DebrisB", new Vector3(46.5f, 0.5f, 0f), new Vector2(1.8f, 0.75f), new Color(0.32f, 0.25f, 0.2f), axeHits: 2);
+        // Interior: more spacing; short dressers + low fire + standing civilian.
+        CreateShortDresserObstacle("Dresser_Hall", 34.5f, axeHits: 2);
+        var midFire = CreateDresserFire("Fire_Mid", 40.5f, 90f, 0.78f, "CLASE A · BAJO");
+        CreateShortDresserObstacle("Dresser_Room", 45.8f, axeHits: 2);
 
-        // Mid fire (L1-sized) — inside house (hose blocked until door opens)
-        var midFire = CreateFire("Fire_Mid", new Vector3(33.5f, 1.05f, 0f), 100f, 1.0f, "CLASE A");
+        // Standing civilian with ayuda!!! bubble — walks to truck when rescued.
+        var civilian = CreateCivilian(new Vector3(51.5f, 0.05f, 0f));
+        civilian.BindTruckTarget(new Vector3(TruckPos.x + 1.1f, 0.05f, 0f));
 
-        // Civilian near mid fire
-        var civilian = CreateCivilian(new Vector3(36.2f, 0.05f, 0f));
+        CreateShortDresserObstacle("Dresser_Back", 56.5f, axeHits: 3);
 
-        // Boss spark fire beyond
-        var bossFire = CreateFire("Fire_Boss", new Vector3(50.5f, 1.35f, 0f), 160f, 1.45f, "CLASE A · GRANDE");
+        // Boss spark fire beyond (taller — not dresser)
+        var bossFire = CreateFire("Fire_Boss", new Vector3(64f, 1.35f, 0f), 160f, 1.45f, "CLASE A · GRANDE");
         bossFire.ConfigureHazard(5.5f, 4.2f, 36f);
         bossFire.ConfigureRegen(8f, 0.7f);
         var sparkGo = new GameObject("SparkEmitter");
@@ -76,7 +74,7 @@ public class Level2HouseBuilder : MonoBehaviour
         oxygen.ConfigureRates(0.2f, 2.4f, 1.3f, 28f);
         oxygen.ResetOxygen(100f);
         var heat = player.GetComponent<HeatSystem>();
-        heat.ConfigureDistanceAmbient(20f, 30f, center: 50.5f, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
+        heat.ConfigureDistanceAmbient(20f, 30f, center: 64f, risePerSec: 100f, fallPerSec: 55f, permanentLose: true);
 
         var cam = Camera.main;
         if (cam == null)
@@ -95,7 +93,7 @@ public class Level2HouseBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(54f, 4.5f));
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(68f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
@@ -221,6 +219,40 @@ public class Level2HouseBuilder : MonoBehaviour
         go.AddComponent<DestructibleObstacle>().Configure(axeHits);
     }
 
+    /// <summary>Short dresser obstacle — low silhouette, axe [3]+Space.</summary>
+    GameObject CreateShortDresserObstacle(string name, float x, int axeHits = 2)
+    {
+        var dresser = BuildShortDresserVisual(name, x);
+        dresser.AddComponent<DestructibleObstacle>().Configure(axeHits);
+        return dresser;
+    }
+
+    GameObject BuildShortDresserVisual(string name, float x)
+    {
+        // Short wide dresser (~0.7u tall) so fires/obstacles sit low.
+        var size = new Vector2(1.9f, 0.7f);
+        var go = CreateSprite(name, new Vector3(x, size.y * 0.5f, 0f), Vector3.one,
+            GreyboxSpriteUtil.White, new Color(0.48f, 0.32f, 0.18f));
+        var col = go.AddComponent<BoxCollider2D>();
+        col.size = size;
+        var sr = go.GetComponent<SpriteRenderer>();
+        sr.drawMode = SpriteDrawMode.Tiled;
+        sr.size = size;
+        sr.sortingOrder = 6;
+
+        // Drawer lines
+        var line = CreateSprite(name + "_Drawer", new Vector3(x, size.y * 0.55f, -0.01f), Vector3.one,
+            GreyboxSpriteUtil.White, new Color(0.32f, 0.2f, 0.1f, 0.85f));
+        var lineSr = line.GetComponent<SpriteRenderer>();
+        lineSr.drawMode = SpriteDrawMode.Tiled;
+        lineSr.size = new Vector2(1.5f, 0.06f);
+        lineSr.sortingOrder = 7;
+        var knob = CreateSprite(name + "_Knob", new Vector3(x + 0.55f, size.y * 0.55f, -0.02f),
+            new Vector3(0.12f, 0.12f, 1f), GreyboxSpriteUtil.White, new Color(0.75f, 0.65f, 0.35f));
+        knob.GetComponent<SpriteRenderer>().sortingOrder = 8;
+        return go;
+    }
+
     ExtinguisherPickup CreateExtinguisherPickup(Vector3 pos)
     {
         var go = CreateSprite("ExtPickup", pos, new Vector3(0.85f, 1.15f, 1f),
@@ -229,6 +261,45 @@ public class Level2HouseBuilder : MonoBehaviour
         var pickup = go.AddComponent<ExtinguisherPickup>();
         pickup.Configure(200f);
         return pickup;
+    }
+
+    /// <summary>Small/mid fire on a short dresser — aim low (Space+S) to hit.</summary>
+    FireSource CreateDresserFire(string name, float x, float hp, float scale, string label)
+    {
+        BuildShortDresserVisual(name + "_Dresser", x);
+
+        // Fire root sits on dresser top (low) — cone/hit prefer aiming down.
+        var firePos = new Vector3(x, DresserTopY, 0f);
+        var fireGo = new GameObject(name);
+        fireGo.transform.SetParent(transform, false);
+        fireGo.transform.position = firePos;
+
+        // Compact flame only (no tall barrel) so the silhouette stays low.
+        var flame = CreateSprite("Flame", new Vector3(0.02f, 0.35f * scale, 0f),
+            new Vector3(0.95f * scale, 0.9f * scale, 1f), TutorialSpriteFactory.Fire, Color.white);
+        flame.transform.SetParent(fireGo.transform, false);
+        var flameSr = flame.GetComponent<SpriteRenderer>();
+        flameSr.sortingOrder = 9;
+        flameSr.color = new Color(1f, 0.5f, 0.12f);
+
+        var ember = CreateSprite("Ember", new Vector3(0f, 0.05f, 0f),
+            new Vector3(0.7f * scale, 0.25f * scale, 1f), GreyboxSpriteUtil.White,
+            new Color(0.35f, 0.12f, 0.05f, 0.9f));
+        ember.transform.SetParent(fireGo.transform, false);
+        ember.GetComponent<SpriteRenderer>().sortingOrder = 8;
+
+        var fCol = fireGo.AddComponent<BoxCollider2D>();
+        fCol.isTrigger = true;
+        fCol.size = new Vector2(1.1f * scale, 1.1f * scale);
+        fCol.offset = new Vector2(0f, 0.35f * scale);
+
+        var fire = fireGo.AddComponent<FireSource>();
+        fire.BindFlameVisual(flame.transform, flameSr);
+        fire.Configure(FireClass.A, hp, label, new Color(1f, 0.5f, 0.12f));
+        fire.SetIntensity(hp);
+        fire.ConfigureHazard(2.8f * scale, 2.2f * scale, 18f);
+        fire.ConfigureRegen(8f, 0.85f);
+        return fire;
     }
 
     FireSource CreateFire(string name, Vector3 pos, float hp, float scale, string label)
@@ -279,10 +350,33 @@ public class Level2HouseBuilder : MonoBehaviour
 
     CivilianRescue CreateCivilian(Vector3 pos)
     {
-        var go = CreateSprite("Civilian", pos, new Vector3(0.9f, 1.6f, 1f), GreyboxSpriteUtil.White,
-            new Color(0.55f, 0.65f, 0.85f));
-        go.GetComponent<SpriteRenderer>().sortingOrder = 8;
-        return go.AddComponent<CivilianRescue>();
+        // Standing civilian: legs + torso + head (simple readable silhouette).
+        var root = new GameObject("Civilian");
+        root.transform.SetParent(transform, false);
+        root.transform.position = pos;
+
+        var body = CreateSprite("Body", pos + new Vector3(0f, 0.85f, 0f), new Vector3(0.55f, 1.1f, 1f),
+            GreyboxSpriteUtil.White, new Color(0.35f, 0.55f, 0.85f));
+        body.transform.SetParent(root.transform, true);
+        body.GetComponent<SpriteRenderer>().sortingOrder = 8;
+
+        var legs = CreateSprite("Legs", pos + new Vector3(0f, 0.28f, 0f), new Vector3(0.5f, 0.55f, 1f),
+            GreyboxSpriteUtil.White, new Color(0.22f, 0.25f, 0.4f));
+        legs.transform.SetParent(root.transform, true);
+        legs.GetComponent<SpriteRenderer>().sortingOrder = 7;
+
+        var head = CreateSprite("Head", pos + new Vector3(0f, 1.55f, 0f), new Vector3(0.42f, 0.42f, 1f),
+            GreyboxSpriteUtil.White, new Color(0.92f, 0.78f, 0.62f));
+        head.transform.SetParent(root.transform, true);
+        head.GetComponent<SpriteRenderer>().sortingOrder = 9;
+
+        // Root needs a SpriteRenderer for flipX while walking — use invisible/tiny or body as main.
+        var rootSr = root.AddComponent<SpriteRenderer>();
+        rootSr.sprite = GreyboxSpriteUtil.White;
+        rootSr.color = new Color(1f, 1f, 1f, 0f);
+        rootSr.sortingOrder = 6;
+
+        return root.AddComponent<CivilianRescue>();
     }
 
     GameObject CreateFirefighter(Vector3 position)

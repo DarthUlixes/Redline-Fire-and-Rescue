@@ -456,7 +456,12 @@ public class FirefighterCombatController : MonoBehaviour
 
         for (int i = 0; i < fires.Length; i++)
         {
-            Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 1.05f) - origin;
+            // Prefer collider center so short dresser-top fires need aim-down (Space+S).
+            Vector2 aimPoint;
+            var col = fires[i].GetComponent<Collider2D>();
+            if (col != null) aimPoint = col.bounds.center;
+            else aimPoint = (Vector2)fires[i].transform.position + new Vector2(0f, 1.05f);
+            Vector2 toFire = aimPoint - origin;
             float dist = toFire.magnitude;
             float rangeSlack = tool == ToolKind.Hose && mode == NozzleMode.Straight ? 2.2f : 0.4f;
             if (dist > range + rangeSlack) continue;

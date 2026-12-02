@@ -232,7 +232,7 @@ public class Level2Director : MonoBehaviour
                 body = "¡Puerta libre! Avanza con cuidado: hay obstáculos y más fuego adentro. Rompe escombros con el hacha si bloquean el paso.";
                 break;
             case Phase.RescueCivilian:
-                body = "Rescata al civil ([E] cerca) y controla el incendio de la sala.";
+                body = "¡Ese civil pide ayuda! Acércate, mantén [E] para rescatarlo y déjalo correr al camión.";
                 break;
             case Phase.ClearMid:
                 body = "Extingue el fuego de la sala y prepárate: detrás hay un foco grande que lanza chispas.";
