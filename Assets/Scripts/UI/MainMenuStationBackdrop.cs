@@ -227,19 +227,20 @@ public class MainMenuStationBackdrop : MonoBehaviour
     void SetupTraffic(float groundY)
     {
         trafficY = groundY - 0.52f;
+        // Draw in front of parked fire truck (order 5) and station (-10).
         trafficRoot = MakeSprite("TrafficCar", FireStationMenuArt.TrafficCarBody,
-            new Vector3(-20f, trafficY, 0f), Vector3.one * 3.45f, Color.white, 4).transform;
+            new Vector3(-20f, trafficY, 0f), Vector3.one * 3.45f, Color.white, 12).transform;
         trafficBodySr = trafficRoot.GetComponent<SpriteRenderer>();
         trafficRoot.gameObject.SetActive(false);
 
         var wL = MakeSprite("WheelL", FireStationMenuArt.TrafficWheel,
-            Vector3.zero, Vector3.one, Color.white, 5);
+            Vector3.zero, Vector3.one, Color.white, 13);
         wL.transform.SetParent(trafficRoot, false);
         wL.transform.localPosition = new Vector3(-12f / 32f, 4f / 32f, 0f);
         trafficWheelL = wL.transform;
 
         var wR = MakeSprite("WheelR", FireStationMenuArt.TrafficWheel,
-            Vector3.zero, Vector3.one, Color.white, 5);
+            Vector3.zero, Vector3.one, Color.white, 13);
         wR.transform.SetParent(trafficRoot, false);
         wR.transform.localPosition = new Vector3(12f / 32f, 4f / 32f, 0f);
         trafficWheelR = wR.transform;
