@@ -278,7 +278,8 @@ public class FireSource : MonoBehaviour
             case FireClass.A:
                 return tool == ToolKind.Hose || tool == ToolKind.ExtA;
             case FireClass.B:
-                return tool == ToolKind.ExtB;
+                // Greybox uses ExtB foam; Level 2 keeps ExtB as axe and puts Clase B foam on ExtC [4].
+                return tool == ToolKind.ExtB || tool == ToolKind.ExtC;
             case FireClass.C:
                 return tool == ToolKind.ExtC;
             default:

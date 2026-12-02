@@ -67,8 +67,8 @@ public class Level2HouseBuilder : MonoBehaviour
         bossDoor.BindAll(smallFire, midFire);
         bossDoor.SetLockedHint("PUERTA DEL JEFE\nApaga los otros focos primero");
 
-        // Boss spark fire — large gap past final door; bigger + evil face.
-        var bossFire = CreateBossFire("Fire_Boss", new Vector3(BossFireX, 1.55f, 0f), 200f, 2.15f, "CLASE A · JEFE");
+        // Boss Class B spark fire — concept face; Ext Tipo B [4] required.
+        var bossFire = CreateBossFire("Fire_Boss", new Vector3(BossFireX, 1.55f, 0f), 200f, 2.15f, "CLASE B · JEFE");
         bossFire.ConfigureHazard(7.2f, 5.5f, 48f);
         bossFire.ConfigureRegen(9f, 0.65f);
         var sparkGo = new GameObject("SparkEmitter");
@@ -76,6 +76,10 @@ public class Level2HouseBuilder : MonoBehaviour
         sparkGo.transform.localPosition = new Vector3(0f, 1.8f, 0f);
         var sparks = sparkGo.AddComponent<SparkEmitter>();
         sparks.Bind(bossFire);
+
+        // Class B extinguisher pickup — inactive until boss intro dialogue reveals it.
+        var classBPickup = CreateClassBPickup(new Vector3(BossFireX - 4.2f, GroundTopY + 0.35f, 0f));
+        classBPickup.SetActive(false);
 
         // Interior walls: reddish-white while mid/boss lit; white when both out.
         var tintGo = new GameObject("InteriorWallFireTint");
@@ -143,7 +147,7 @@ public class Level2HouseBuilder : MonoBehaviour
 
         var directorGo = new GameObject("Level2Director");
         directorGo.transform.SetParent(transform, false);
-        directorGo.AddComponent<Level2Director>().Bind(combat, smallFire, midFire, bossFire, door, bossDoor, civilian);
+        directorGo.AddComponent<Level2Director>().Bind(combat, smallFire, midFire, bossFire, door, bossDoor, civilian, classBPickup);
     }
 
     /// <returns>Interior wall renderers (for fire-lit tint).</returns>
@@ -376,53 +380,47 @@ public class Level2HouseBuilder : MonoBehaviour
         return fire;
     }
 
-    /// <summary>Oversized boss fire with an angry evil face on the flame.</summary>
+    /// <summary>Oversized Class B boss fire using the concept BossFireFace sprite.</summary>
     FireSource CreateBossFire(string name, Vector3 pos, float hp, float scale, string label)
     {
         var fire = CreateFire(name, pos, hp, scale, label);
-        // Darker, meaner flame tint.
+        fire.Configure(FireClass.B, hp, label, new Color(1f, 0.32f, 0.08f));
+        fire.SetIntensity(hp);
+
         var flame = fire.transform.Find("Flame");
         if (flame != null)
         {
             var sr = flame.GetComponent<SpriteRenderer>();
-            if (sr != null) sr.color = new Color(1f, 0.28f, 0.05f);
-
-            void FacePart(string n, Vector3 local, Vector3 sz, Color c, int order)
+            var faceSprite = Resources.Load<Sprite>("UI/BossFireFace");
+            if (faceSprite != null && sr != null)
             {
-                var go = CreateSprite(n, flame.position + local, sz, GreyboxSpriteUtil.White, c);
-                go.transform.SetParent(flame, true);
-                go.GetComponent<SpriteRenderer>().sortingOrder = order;
+                sr.sprite = faceSprite;
+                sr.color = Color.white;
+                // Keep a readable face size on the oversized flame.
+                flame.localScale = new Vector3(1.55f * scale, 1.55f * scale, 1f);
+                flame.localPosition = new Vector3(0.05f, 1.05f * scale, 0f);
+                sr.sortingOrder = 12;
             }
-
-            // Evil face — brows, glaring eyes, jagged grin.
-            FacePart("BrowL", new Vector3(-0.35f * scale, 0.55f * scale, 0f),
-                new Vector3(0.35f * scale, 0.1f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 12);
-            FacePart("BrowR", new Vector3(0.35f * scale, 0.55f * scale, 0f),
-                new Vector3(0.35f * scale, 0.1f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 12);
-            var browL = flame.Find("BrowL");
-            var browR = flame.Find("BrowR");
-            if (browL != null) browL.localRotation = Quaternion.Euler(0f, 0f, 28f);
-            if (browR != null) browR.localRotation = Quaternion.Euler(0f, 0f, -28f);
-
-            FacePart("EyeL", new Vector3(-0.28f * scale, 0.28f * scale, 0f),
-                new Vector3(0.28f * scale, 0.22f * scale, 1f), new Color(1f, 0.95f, 0.35f), 12);
-            FacePart("EyeR", new Vector3(0.28f * scale, 0.28f * scale, 0f),
-                new Vector3(0.28f * scale, 0.22f * scale, 1f), new Color(1f, 0.95f, 0.35f), 12);
-            FacePart("PupilL", new Vector3(-0.28f * scale, 0.26f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 13);
-            FacePart("PupilR", new Vector3(0.28f * scale, 0.26f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 13);
-
-            FacePart("Mouth", new Vector3(0f, -0.05f * scale, 0f),
-                new Vector3(0.7f * scale, 0.18f * scale, 1f), new Color(0.08f, 0.02f, 0.02f), 12);
-            FacePart("Tooth1", new Vector3(-0.18f * scale, 0.02f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
-            FacePart("Tooth2", new Vector3(0.05f * scale, 0.02f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
-            FacePart("Tooth3", new Vector3(0.28f * scale, 0.02f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
+            else if (sr != null)
+            {
+                sr.color = new Color(1f, 0.28f, 0.05f);
+            }
         }
         return fire;
+    }
+
+    GameObject CreateClassBPickup(Vector3 pos)
+    {
+        var go = CreateSprite("ExtClaseB_Pickup", pos, new Vector3(1.35f, 1.35f, 1f),
+            TutorialSpriteFactory.ExtAIcon, new Color(0.95f, 0.55f, 0.2f));
+        go.GetComponent<SpriteRenderer>().sortingOrder = 10;
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(1.2f, 1.6f);
+        col.offset = new Vector2(0f, 0.55f);
+        var pickup = go.AddComponent<ExtinguisherPickup>();
+        pickup.Configure(ToolKind.ExtC, 500f, "EXTINTOR CLASE B");
+        return go;
     }
 
     FireGateDoor CreateDoor(Vector3 pos, FireSource required)
@@ -543,6 +541,12 @@ public class Level2HouseBuilder : MonoBehaviour
             {
                 equipment.Tools[i].maxCharge = 200f;
                 equipment.Tools[i].charge = 100f;
+            }
+            else if (equipment.Tools[i].kind == ToolKind.ExtC)
+            {
+                // Clase B foam — empty until world pickup (cap 500).
+                equipment.Tools[i].maxCharge = 500f;
+                equipment.Tools[i].charge = 0f;
             }
         }
         equipment.Select(ToolKind.Hose);

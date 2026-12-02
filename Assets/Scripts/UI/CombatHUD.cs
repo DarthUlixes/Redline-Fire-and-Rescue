@@ -15,6 +15,7 @@ public class CombatHUD : MonoBehaviour
     [SerializeField] Texture2D iconManguera;
     [SerializeField] Texture2D iconExtintor;
     [SerializeField] Texture2D iconHacha;
+    [SerializeField] Texture2D iconClaseB;
     [SerializeField] Texture2D iconIncendios;
     [SerializeField] Texture2D iconKey1;
     [SerializeField] Texture2D iconKey2;
@@ -57,6 +58,8 @@ public class CombatHUD : MonoBehaviour
         if (iconManguera == null) iconManguera = Resources.Load<Texture2D>("HUD/icon-manguera");
         if (iconExtintor == null) iconExtintor = Resources.Load<Texture2D>("HUD/icon-extintor");
         if (iconHacha == null) iconHacha = Resources.Load<Texture2D>("HUD/icon-hacha");
+        // Clase B reuses extinguisher art until a dedicated icon ships.
+        if (iconClaseB == null) iconClaseB = Resources.Load<Texture2D>("HUD/icon-extintor");
         if (iconIncendios == null) iconIncendios = Resources.Load<Texture2D>("HUD/icon-incendios");
         if (iconKey1 == null) iconKey1 = Resources.Load<Texture2D>("HUD/icon-key-1");
         if (iconKey2 == null) iconKey2 = Resources.Load<Texture2D>("HUD/icon-key-2");
@@ -210,10 +213,10 @@ public class CombatHUD : MonoBehaviour
     {
         if (eq == null) return;
 
-        Texture2D[] icons = { iconManguera, iconExtintor, iconHacha };
+        Texture2D[] icons = { iconManguera, iconExtintor, iconHacha, iconClaseB };
         Texture2D[] keyIcons = { iconKey1, iconKey2, iconKey3, iconKey4 };
         string[] keys = { "1", "2", "3", "4" };
-        int slots = Mathf.Min(3, eq.Tools.Length);
+        int slots = Mathf.Min(4, eq.Tools.Length);
 
         float stripW = slots * 92f + 20f;
         GUILayout.BeginArea(new Rect(pad, Screen.height - 128f, stripW, 118f));

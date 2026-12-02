@@ -65,7 +65,7 @@ public class EquipmentSystem : MonoBehaviour
                 case ToolKind.Hose: tools[i].displayName = "Manguera"; break;
                 case ToolKind.ExtA: tools[i].displayName = "Extintor"; break;
                 case ToolKind.ExtB: tools[i].displayName = "Hacha"; break;
-                case ToolKind.ExtC: tools[i].displayName = "Ext C"; break;
+                case ToolKind.ExtC: tools[i].displayName = "Clase B"; break;
             }
         }
     }

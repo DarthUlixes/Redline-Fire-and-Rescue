@@ -2,9 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 2 — casa habitación. Marked preliminar/WIP: splash intro + badge; limited preview play.
-/// Includes Beatriz axe teach ([3] then Space) in TutorialDirector style.
-/// L1→L2 transition via TutorialDirector.TryLoadLevel2 stays unchanged.
+/// Level 2 — casa habitación. Beatriz axe teach + boss Class B Dante/Fire dialogue.
 /// </summary>
 public class Level2Director : MonoBehaviour
 {
@@ -18,6 +16,10 @@ public class Level2Director : MonoBehaviour
         RescueCivilian,
         ClearMid,
         BossDoor,
+        BossIntroChem,
+        BossIntroFire,
+        BossIntroPickup,
+        BossIntroBattlecry,
         ClearBoss,
         Success,
         Defeat
@@ -25,6 +27,14 @@ public class Level2Director : MonoBehaviour
 
     const string LineAxe =
         "Hay obstáculos y escombros bloqueando el paso. Presiona [3] para equipar tu hacha y Espacio para romperlos.";
+    const string LineBossChem =
+        "Charco químico… Fuego Clase B. El agua lo empeora — necesito agente Tipo B, no chorro.";
+    const string LineBossFire =
+        "…ssshh…";
+    const string LineBossPickup =
+        "Menos mal: un Extintor Tipo B con 500 de carga. ¡Suerte! [4] para equiparlo.";
+    const string LineBossCry =
+        "¡Fuego, abandonad toda esperanza!";
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource smallFire;
@@ -33,7 +43,10 @@ public class Level2Director : MonoBehaviour
     [SerializeField] FireGateDoor door;
     [SerializeField] FireGateDoor bossDoor;
     [SerializeField] CivilianRescue civilian;
+    [SerializeField] GameObject classBPickup;
     [SerializeField] Texture2D beatrizPortrait;
+    [SerializeField] Texture2D dantePortrait;
+    [SerializeField] Texture2D firePortrait;
     [SerializeField] Texture2D iconKeyEnter;
     [SerializeField] Texture2D iconKeySpace;
     [SerializeField] Texture2D iconKey3;
@@ -44,13 +57,13 @@ public class Level2Director : MonoBehaviour
     bool showDialogue = true;
     float phaseEnter;
     bool endLogged;
-    bool splashDismissed;
     bool axeEquipped;
     bool axeSwung;
     bool showAxeKeyPrompt;
+    bool showContinuePrompt;
 
     public void Bind(FirefighterCombatController c, FireSource small, FireSource mid, FireSource boss,
-        FireGateDoor gate, FireGateDoor bossGate, CivilianRescue civ)
+        FireGateDoor gate, FireGateDoor bossGate, CivilianRescue civ, GameObject classBPickupGo = null)
     {
         combat = c;
         smallFire = small;
@@ -59,12 +72,19 @@ public class Level2Director : MonoBehaviour
         door = gate;
         bossDoor = bossGate;
         civilian = civ;
+        classBPickup = classBPickupGo;
+        if (classBPickup != null)
+            classBPickup.SetActive(false);
     }
 
     void Awake()
     {
         if (beatrizPortrait == null)
             beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
+        if (dantePortrait == null)
+            dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
+        if (firePortrait == null)
+            firePortrait = Resources.Load<Texture2D>("UI/BossFireFace");
         if (iconKeyEnter == null)
             iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
         if (iconKeySpace == null)
@@ -76,7 +96,6 @@ public class Level2Director : MonoBehaviour
     void Start()
     {
         if (combat == null) combat = FindObjectOfType<FirefighterCombatController>();
-        // Freeze tools until splash dismissed — preview gate, not a soft-lock of the scene.
         if (combat?.Equipment != null)
         {
             combat.Equipment.AllowUse = false;
@@ -84,6 +103,9 @@ public class Level2Director : MonoBehaviour
         }
         Enter(Phase.PreliminarSplash);
     }
+
+    bool PressContinue() =>
+        Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
 
     void Update()
     {
@@ -98,15 +120,11 @@ public class Level2Director : MonoBehaviour
         switch (phase)
         {
             case Phase.PreliminarSplash:
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                    Input.GetKeyDown(KeyCode.Space) || Time.time - phaseEnter > 8f)
-                {
-                    splashDismissed = true;
+                if (PressContinue() || Input.GetKeyDown(KeyCode.Space) || Time.time - phaseEnter > 8f)
                     Enter(Phase.Intro);
-                }
                 break;
             case Phase.Intro:
-                if (Time.time - phaseEnter > 3.2f || Input.GetKeyDown(KeyCode.Return))
+                if (Time.time - phaseEnter > 3.2f || PressContinue())
                     Enter(Phase.TeachAxe);
                 break;
             case Phase.TeachAxe:
@@ -133,9 +151,25 @@ public class Level2Director : MonoBehaviour
                     Enter(Phase.BossDoor);
                 break;
             case Phase.BossDoor:
-                if (bossDoor != null && bossDoor.IsOpen && Time.time - phaseEnter > 1.2f)
-                    Enter(Phase.ClearBoss);
+                if (bossDoor != null && bossDoor.IsOpen && Time.time - phaseEnter > 0.8f)
+                    Enter(Phase.BossIntroChem);
                 else if (bossDoor == null || bossDoor.IsOpen)
+                    Enter(Phase.BossIntroChem);
+                break;
+            case Phase.BossIntroChem:
+                if (PressContinue() && Time.time - phaseEnter > 0.35f)
+                    Enter(Phase.BossIntroFire);
+                break;
+            case Phase.BossIntroFire:
+                if (PressContinue() && Time.time - phaseEnter > 0.35f)
+                    Enter(Phase.BossIntroPickup);
+                break;
+            case Phase.BossIntroPickup:
+                if (PressContinue() && Time.time - phaseEnter > 0.35f)
+                    Enter(Phase.BossIntroBattlecry);
+                break;
+            case Phase.BossIntroBattlecry:
+                if (PressContinue() && Time.time - phaseEnter > 0.35f)
                     Enter(Phase.ClearBoss);
                 break;
             case Phase.ClearBoss:
@@ -156,13 +190,11 @@ public class Level2Director : MonoBehaviour
     {
         if (combat?.Equipment == null) return;
 
-        // Step A: wait for [3] to equip hacha.
         bool press3 = Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3);
         if (!axeEquipped && press3)
         {
             combat.Equipment.Select(ToolKind.ExtB);
             axeEquipped = true;
-            // Unlock Space for swing after equip (TutorialDirector-style gate).
             combat.Equipment.AllowUse = true;
             showAxeKeyPrompt = true;
             body = "¡Bien! Ahora acércate a un obstáculo y pulsa Espacio para golpear con el hacha.";
@@ -176,7 +208,6 @@ public class Level2Director : MonoBehaviour
             showAxeKeyPrompt = true;
         }
 
-        // Step B: wait for axe swing (Space while equipped).
         if (axeEquipped && !axeSwung && combat.IsSwingingAxe)
             axeSwung = true;
 
@@ -198,13 +229,21 @@ public class Level2Director : MonoBehaviour
         showAxeKeyPrompt = false;
     }
 
+    void FreezeCombatForDialogue()
+    {
+        if (combat?.Equipment == null) return;
+        combat.Equipment.AllowUse = false;
+        combat.Equipment.AllowHotkeys = false;
+        combat.SetHoseAimEnabled(false);
+    }
+
     void ApplyTeachAxeGates()
     {
         if (combat?.Equipment == null) return;
         var eq = combat.Equipment;
         eq.AllowUse = false;
         eq.AllowHotkeys = true;
-        eq.AllowedSelectMask = 1 << 2; // only [3] hacha
+        eq.AllowedSelectMask = 1 << 2;
         combat.SetHoseAimEnabled(false);
         if (combat.Nozzle != null) combat.Nozzle.AllowModeToggle = false;
         axeEquipped = false;
@@ -219,6 +258,7 @@ public class Level2Director : MonoBehaviour
         showDialogue = true;
         title = "Beatriz";
         showAxeKeyPrompt = false;
+        showContinuePrompt = false;
 
         switch (next)
         {
@@ -247,10 +287,37 @@ public class Level2Director : MonoBehaviour
                 body = "Extingue el fuego de la sala. La puerta del jefe solo abre cuando los otros focos estén apagados.";
                 break;
             case Phase.BossDoor:
-                body = "¡Puerta del jefe libre! Avanza — el foco grande lanza chispas.";
+                body = "¡Puerta del jefe libre! Avanza…";
+                break;
+            case Phase.BossIntroChem:
+                FreezeCombatForDialogue();
+                title = "Dante";
+                body = LineBossChem;
+                showContinuePrompt = true;
+                break;
+            case Phase.BossIntroFire:
+                FreezeCombatForDialogue();
+                title = "Fuego";
+                body = LineBossFire;
+                showContinuePrompt = true;
+                break;
+            case Phase.BossIntroPickup:
+                FreezeCombatForDialogue();
+                title = "Dante";
+                body = LineBossPickup;
+                showContinuePrompt = true;
+                if (classBPickup != null)
+                    classBPickup.SetActive(true);
+                break;
+            case Phase.BossIntroBattlecry:
+                FreezeCombatForDialogue();
+                title = "Dante";
+                body = LineBossCry;
+                showContinuePrompt = true;
                 break;
             case Phase.ClearBoss:
-                body = "¡Cuidado con las chispas! Usa niebla para enfriar y apaga el foco grande.";
+                body = "¡Cuidado con las chispas! Agua empeora Clase B — usa Extintor Tipo B [4]. Niebla enfría.";
+                UnlockFullCombat();
                 break;
             case Phase.Success:
                 body = "Vista preliminar completa — civil a salvo y focos controlados. El Nivel 2 final llegará pronto. Buen trabajo, Dante.";
@@ -266,6 +333,14 @@ public class Level2Director : MonoBehaviour
 
         if (showDialogue && title == "Beatriz")
             GameplaySfx.NotifyBeatrizRadio(body);
+    }
+
+    Texture2D ActivePortrait()
+    {
+        if (title == "Beatriz") return beatrizPortrait;
+        if (title == "Dante") return dantePortrait;
+        if (title == "Fuego") return firePortrait;
+        return null;
     }
 
     void OnGUI()
@@ -306,7 +381,6 @@ public class Level2Director : MonoBehaviour
 
     void DrawSplash()
     {
-        // Dim full screen — WIP gate before limited play.
         GUI.color = new Color(0.02f, 0.03f, 0.05f, 0.78f);
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
@@ -332,7 +406,6 @@ public class Level2Director : MonoBehaviour
         GUI.Label(new Rect(rect.x + 16f, rect.y + 16f, rect.width - 32f, 36f), title, titleStyle);
         GUI.Label(new Rect(rect.x + 20f, rect.y + 56f, rect.width - 40f, bodyH), body, bodyStyle);
 
-        // Oprime: [Enter] para continuar
         float y = rect.yMax - 40f;
         var tip = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
         const string prefix = "Oprime:";
@@ -357,24 +430,29 @@ public class Level2Director : MonoBehaviour
     {
         float w = Mathf.Min(560f, Screen.width - 240f);
         float pad = 10f;
-        bool beatriz = title == "Beatriz";
-        float textW = w - pad * 2f - (beatrizPortrait != null && beatriz ? 66f : 0f);
+        var portrait = ActivePortrait();
+        bool hasPortrait = portrait != null && (title == "Beatriz" || title == "Dante" || title == "Fuego");
+        float textW = w - pad * 2f - (hasPortrait ? 66f : 0f);
         var bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         float bodyH = Mathf.Max(48f, bodyStyle.CalcHeight(new GUIContent(body), textW) + 4f);
-        bool showPrompt = phase == Phase.TeachAxe && showAxeKeyPrompt;
+        bool showPrompt = (phase == Phase.TeachAxe && showAxeKeyPrompt) || showContinuePrompt;
         float promptH = showPrompt ? 30f : 0f;
         float h = pad + 22f + bodyH + promptH + pad;
+        if (hasPortrait) h = Mathf.Max(h, 56f + pad * 2f + promptH);
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
         GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
         GUI.Box(rect, GUIContent.none);
-        GUI.color = new Color(0.95f, 0.72f, 0.2f, 0.9f);
+        Color accent = title == "Fuego"
+            ? new Color(1f, 0.35f, 0.12f, 0.95f)
+            : new Color(0.95f, 0.72f, 0.2f, 0.9f);
+        GUI.color = accent;
         GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
         float textLeft = rect.x + pad;
-        if (beatrizPortrait != null && beatriz)
+        if (hasPortrait)
         {
-            GUI.DrawTexture(new Rect(rect.x + 10f, rect.y + 12f, 56f, 56f), beatrizPortrait, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(new Rect(rect.x + 10f, rect.y + 12f, 56f, 56f), portrait, ScaleMode.ScaleToFit, true);
             textLeft = rect.x + 76f;
         }
 
@@ -382,11 +460,39 @@ public class Level2Director : MonoBehaviour
         GUI.Label(new Rect(textLeft, rect.y + 8f, rect.width - (textLeft - rect.x) - 12f, 20f), title, titleStyle);
         GUI.Label(new Rect(textLeft, rect.y + 30f, rect.width - (textLeft - rect.x) - 12f, bodyH), body, bodyStyle);
 
-        if (showPrompt)
+        if (phase == Phase.TeachAxe && showAxeKeyPrompt)
             DrawAxeOprime(textLeft, rect.yMax - pad - 26f, rect.width - (textLeft - rect.x) - pad);
+        else if (showContinuePrompt)
+            DrawEnterOprime(textLeft, rect.yMax - pad - 26f);
     }
 
-    /// <summary>TutorialDirector-style: Oprime: [3] / [Space] para continuar</summary>
+    void DrawEnterOprime(float x, float y)
+    {
+        const float keyH = 24f;
+        var labelStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 12,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft
+        };
+        const string prefix = "Oprime:";
+        const string suffix = "para continuar";
+        float prefixW = labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
+        float suffixW = labelStyle.CalcSize(new GUIContent(suffix)).x + 4f;
+        float cursor = x;
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+        GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
+        cursor += prefixW;
+        if (iconKeyEnter != null)
+        {
+            float kw = keyH * Mathf.Clamp(iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height), 0.8f, 2.4f);
+            GUI.DrawTexture(new Rect(cursor, y, kw, keyH), iconKeyEnter, ScaleMode.ScaleToFit, true);
+            cursor += kw + 6f;
+        }
+        GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
+        GUI.color = Color.white;
+    }
+
     void DrawAxeOprime(float x, float y, float maxWidth)
     {
         const float keyH = 24f;
@@ -413,13 +519,6 @@ public class Level2Director : MonoBehaviour
             float kw = keyH * Mathf.Clamp(first.width / (float)Mathf.Max(1, first.height), 0.8f, 2.4f);
             GUI.DrawTexture(new Rect(cursor, y, kw, keyH), first, ScaleMode.ScaleToFit, true);
             cursor += kw + 6f;
-        }
-        else
-        {
-            string fallback = axeEquipped ? "[Espacio]" : "[3]";
-            float fw = labelStyle.CalcSize(new GUIContent(fallback)).x + 4f;
-            GUI.Label(new Rect(cursor, y, fw, keyH), fallback, labelStyle);
-            cursor += fw;
         }
 
         if (!axeEquipped && iconKeySpace != null)
