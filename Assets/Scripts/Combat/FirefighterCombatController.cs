@@ -20,6 +20,9 @@ public class FirefighterCombatController : MonoBehaviour
     [SerializeField] FireGateDoor fireGate;
     [SerializeField] float hoseBaseWaterPerSec = 28f;
     [SerializeField] float extinguisherConsumePerSec = 12f;
+    /// <summary>Ext A / Class B damage + visual reach (was 2.4 / 1.9).</summary>
+    const float ExtReach = 4.4f;
+    const float ExtPlumeLen = 3.6f;
     [SerializeField] Transform sprayVisual;
     [SerializeField] Transform heldToolVisual;
 
@@ -352,7 +355,7 @@ public class FirefighterCombatController : MonoBehaviour
 
         float applyReach = tool == ToolKind.Hose
             ? nozzle.Range + (mode == NozzleMode.Straight ? 2.2f : 0.4f)
-            : 2.4f;
+            : ExtReach;
         var result = best.ApplyAgent(tool, mode, strength, origin, applyReach);
         LastAgentResult = result;
         if (result == AgentResult.OutOfRange && tool == ToolKind.Hose && mode == NozzleMode.Straight &&
@@ -448,7 +451,7 @@ public class FirefighterCombatController : MonoBehaviour
     {
         FireSource best = null;
         float bestScore = float.MaxValue;
-        float range = tool == ToolKind.Hose ? nozzle.Range : 2.4f;
+        float range = tool == ToolKind.Hose ? nozzle.Range : ExtReach;
         // Fog cone unchanged; Chorro wider + longer slack so visual overlap can damage.
         float coneHalf = tool == ToolKind.Hose
             ? (mode == NozzleMode.Fog ? 32f : 28f)
@@ -619,8 +622,8 @@ public class FirefighterCombatController : MonoBehaviour
         else
         {
             sprayRenderer.sprite = FirefighterPixelArt.ExtPlume;
-            len = 1.9f;
-            thick = 1.15f;
+            len = ExtPlumeLen;
+            thick = 1.2f;
         }
 
         sprayVisual.localScale = new Vector3(sx * len, thick, 1f);

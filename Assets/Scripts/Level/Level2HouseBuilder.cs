@@ -392,41 +392,105 @@ public class Level2HouseBuilder : MonoBehaviour
             var sr = flame.GetComponent<SpriteRenderer>();
             if (sr != null) sr.color = new Color(1f, 0.28f, 0.05f);
 
-            void FacePart(string n, Vector3 local, Vector3 sz, Color c, int order)
+            // 2 rounded black triangle eyes + rounded black mouth.
+            var voidBlack = new Color(0.02f, 0.01f, 0.01f, 1f);
+            var tri = BuildRoundedTriangleSprite(48);
+            var mouth = BuildRoundedMouthSprite(64, 28);
+
+            void FaceSprite(string n, Vector3 local, Vector3 sz, Sprite sp, int order)
             {
-                var go = CreateSprite(n, flame.position + local, sz, GreyboxSpriteUtil.White, c);
+                var go = CreateSprite(n, flame.position + local, sz, sp, voidBlack);
                 go.transform.SetParent(flame, true);
                 go.GetComponent<SpriteRenderer>().sortingOrder = order;
             }
 
-            // Procedural sinister face — black eyes + black mouth (concept-inspired).
-            var voidBlack = new Color(0.02f, 0.01f, 0.01f, 1f);
-            FacePart("BrowL", new Vector3(-0.35f * scale, 0.55f * scale, 0f),
-                new Vector3(0.38f * scale, 0.1f * scale, 1f), voidBlack, 12);
-            FacePart("BrowR", new Vector3(0.35f * scale, 0.55f * scale, 0f),
-                new Vector3(0.38f * scale, 0.1f * scale, 1f), voidBlack, 12);
-            var browL = flame.Find("BrowL");
-            var browR = flame.Find("BrowR");
-            if (browL != null) browL.localRotation = Quaternion.Euler(0f, 0f, 28f);
-            if (browR != null) browR.localRotation = Quaternion.Euler(0f, 0f, -28f);
-
-            FacePart("EyeL", new Vector3(-0.28f * scale, 0.28f * scale, 0f),
-                new Vector3(0.3f * scale, 0.24f * scale, 1f), voidBlack, 12);
-            FacePart("EyeR", new Vector3(0.28f * scale, 0.28f * scale, 0f),
-                new Vector3(0.3f * scale, 0.24f * scale, 1f), voidBlack, 12);
-
-            FacePart("Mouth", new Vector3(0f, -0.08f * scale, 0f),
-                new Vector3(0.75f * scale, 0.22f * scale, 1f), voidBlack, 12);
-            // Jagged black grin notches (no white teeth).
-            FacePart("Grin1", new Vector3(-0.22f * scale, 0.02f * scale, 0f),
-                new Vector3(0.14f * scale, 0.16f * scale, 1f), voidBlack, 13);
-            FacePart("Grin2", new Vector3(0.02f * scale, 0.02f * scale, 0f),
-                new Vector3(0.14f * scale, 0.16f * scale, 1f), voidBlack, 13);
-            FacePart("Grin3", new Vector3(0.26f * scale, 0.02f * scale, 0f),
-                new Vector3(0.14f * scale, 0.16f * scale, 1f), voidBlack, 13);
+            FaceSprite("EyeL", new Vector3(-0.32f * scale, 0.32f * scale, 0f),
+                new Vector3(0.42f * scale, 0.42f * scale, 1f), tri, 12);
+            FaceSprite("EyeR", new Vector3(0.32f * scale, 0.32f * scale, 0f),
+                new Vector3(0.42f * scale, 0.42f * scale, 1f), tri, 12);
+            FaceSprite("Mouth", new Vector3(0f, -0.12f * scale, 0f),
+                new Vector3(0.85f * scale, 0.38f * scale, 1f), mouth, 12);
         }
         return fire;
     }
+
+    /// <summary>Point-down triangle with soft rounded corners (boss eye).</summary>
+    static Sprite BuildRoundedTriangleSprite(int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            name = "BossRoundedTriEye"
+        };
+        var clear = new Color(0, 0, 0, 0);
+        var black = new Color(0.02f, 0.01f, 0.01f, 1f);
+        // Vertices: top-left, top-right, bottom-center (point down).
+        Vector2 a = new Vector2(0.12f * size, 0.88f * size);
+        Vector2 b = new Vector2(0.88f * size, 0.88f * size);
+        Vector2 c = new Vector2(0.5f * size, 0.10f * size);
+        float round = size * 0.11f;
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            var p = new Vector2(x + 0.5f, y + 0.5f);
+            float d = SignedDistTriangle(p, a, b, c);
+            // Soft edge → rounded look.
+            float aA = Mathf.Clamp01(0.5f - d / round);
+            tex.SetPixel(x, y, aA > 0.02f ? new Color(black.r, black.g, black.b, aA) : clear);
+        }
+        tex.Apply(false, true);
+        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+    }
+
+    /// <summary>Rounded capsule / oval mouth.</summary>
+    static Sprite BuildRoundedMouthSprite(int w, int h)
+    {
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            name = "BossRoundedMouth"
+        };
+        var clear = new Color(0, 0, 0, 0);
+        var black = new Color(0.02f, 0.01f, 0.01f, 1f);
+        float cx = (w - 1) * 0.5f;
+        float cy = (h - 1) * 0.5f;
+        float rx = w * 0.46f;
+        float ry = h * 0.40f;
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            float nx = (x - cx) / rx;
+            float ny = (y - cy) / ry;
+            float d = nx * nx + ny * ny;
+            float aA = Mathf.Clamp01((1.05f - d) / 0.18f);
+            tex.SetPixel(x, y, aA > 0.02f ? new Color(black.r, black.g, black.b, aA) : clear);
+        }
+        tex.Apply(false, true);
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), Mathf.Max(w, h));
+    }
+
+    static float SignedDistTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+    {
+        // Positive outside, negative inside.
+        float d0 = EdgeDist(p, a, b);
+        float d1 = EdgeDist(p, b, c);
+        float d2 = EdgeDist(p, c, a);
+        bool inside = Cross(b - a, p - a) <= 0f && Cross(c - b, p - b) <= 0f && Cross(a - c, p - c) <= 0f;
+        float dist = Mathf.Min(d0, Mathf.Min(d1, d2));
+        return inside ? -dist : dist;
+    }
+
+    static float EdgeDist(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 pa = p - a;
+        Vector2 ba = b - a;
+        float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Mathf.Max(0.0001f, Vector2.Dot(ba, ba)));
+        return (pa - ba * h).magnitude;
+    }
+
+    static float Cross(Vector2 u, Vector2 v) => u.x * v.y - u.y * v.x;
 
     GameObject CreateClassBPickup(Vector3 pos)
     {

@@ -114,31 +114,75 @@ public class Level2Director : MonoBehaviour
         var px = new Color[s * s];
         for (int i = 0; i < px.Length; i++) px[i] = bg;
 
-        void Fill(int x0, int y0, int w, int h, Color c)
+        void Plot(int x, int y, float a)
         {
-            for (int y = y0; y < y0 + h && y < s; y++)
-            for (int x = x0; x < x0 + w && x < s; x++)
-                if (x >= 0 && y >= 0) px[y * s + x] = c;
+            if (x < 0 || y < 0 || x >= s || y >= s || a < 0.02f) return;
+            var prev = px[y * s + x];
+            float oa = Mathf.Clamp01(a);
+            var blended = Color.Lerp(prev, voidBlack, oa);
+            blended.a = 1f;
+            px[y * s + x] = blended;
         }
 
-        // Angled brows
-        Fill(8, 42, 18, 4, voidBlack);
-        Fill(38, 42, 18, 4, voidBlack);
-        Fill(10, 44, 14, 3, voidBlack);
-        Fill(40, 44, 14, 3, voidBlack);
-        // Sinister solid black eyes
-        Fill(12, 26, 14, 14, voidBlack);
-        Fill(38, 26, 14, 14, voidBlack);
-        // Black mouth + jagged grin
-        Fill(14, 10, 36, 12, voidBlack);
-        Fill(18, 16, 6, 8, voidBlack);
-        Fill(29, 16, 6, 8, voidBlack);
-        Fill(40, 16, 6, 8, voidBlack);
+        // Rounded point-down triangle eye.
+        void TriEye(float cx, float cy, float halfW, float halfH)
+        {
+            Vector2 a = new Vector2(cx - halfW, cy + halfH);
+            Vector2 b = new Vector2(cx + halfW, cy + halfH);
+            Vector2 c = new Vector2(cx, cy - halfH);
+            float round = 2.2f;
+            int x0 = Mathf.FloorToInt(cx - halfW - 2);
+            int x1 = Mathf.CeilToInt(cx + halfW + 2);
+            int y0 = Mathf.FloorToInt(cy - halfH - 2);
+            int y1 = Mathf.CeilToInt(cy + halfH + 2);
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                var p = new Vector2(x + 0.5f, y + 0.5f);
+                float d0 = DistToSegment(p, a, b);
+                float d1 = DistToSegment(p, b, c);
+                float d2 = DistToSegment(p, c, a);
+                bool inside = Cross2(b - a, p - a) <= 0f && Cross2(c - b, p - b) <= 0f && Cross2(a - c, p - c) <= 0f;
+                float dist = Mathf.Min(d0, Mathf.Min(d1, d2));
+                float sd = inside ? -dist : dist;
+                Plot(x, y, Mathf.Clamp01(0.5f - sd / round));
+            }
+        }
+
+        void OvalMouth(float cx, float cy, float rx, float ry)
+        {
+            int x0 = Mathf.FloorToInt(cx - rx - 1);
+            int x1 = Mathf.CeilToInt(cx + rx + 1);
+            int y0 = Mathf.FloorToInt(cy - ry - 1);
+            int y1 = Mathf.CeilToInt(cy + ry + 1);
+            for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                float nx = (x + 0.5f - cx) / rx;
+                float ny = (y + 0.5f - cy) / ry;
+                float d = nx * nx + ny * ny;
+                Plot(x, y, Mathf.Clamp01((1.05f - d) / 0.2f));
+            }
+        }
+
+        TriEye(20f, 38f, 9f, 10f);
+        TriEye(44f, 38f, 9f, 10f);
+        OvalMouth(32f, 16f, 16f, 7f);
 
         tex.SetPixels(px);
         tex.Apply(false, true);
         return tex;
     }
+
+    static float DistToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 pa = p - a;
+        Vector2 ba = b - a;
+        float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Mathf.Max(0.0001f, Vector2.Dot(ba, ba)));
+        return (pa - ba * h).magnitude;
+    }
+
+    static float Cross2(Vector2 u, Vector2 v) => u.x * v.y - u.y * v.x;
 
     bool PlayerCrossedBossDoor()
     {

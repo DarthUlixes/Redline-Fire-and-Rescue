@@ -158,7 +158,7 @@ public class FireSource : MonoBehaviour
             ? reachOverride
             : tool == ToolKind.Hose
                 ? (nozzle == NozzleMode.Straight ? 38f : 3.2f)
-                : 2.4f;
+                : 4.4f;
 
         if (dist > reach)
             return AgentResult.OutOfRange;

@@ -1,17 +1,19 @@
 using UnityEngine;
 
 /// <summary>
-/// Large fire hazard: periodically launches damaging sparks toward the player.
+/// Boss fire hazard: directed spark shots (original) plus a 3-spark rise-then-fall dodge volley.
 /// </summary>
 public class SparkEmitter : MonoBehaviour
 {
     [SerializeField] FireSource hostFire;
-    [SerializeField] float interval = 1.6f;
+    [SerializeField] float directedInterval = 1.6f;
+    [SerializeField] float volleyInterval = 4.2f;
     [SerializeField] float sparkSpeed = 7.5f;
     [SerializeField] float sparkDamageHeat = 18f;
     [SerializeField] float range = 14f;
 
-    float timer;
+    float directedTimer;
+    float volleyTimer = 2.0f;
 
     public void Bind(FireSource fire)
     {
@@ -21,9 +23,6 @@ public class SparkEmitter : MonoBehaviour
     void Update()
     {
         if (hostFire == null || hostFire.IsExtinguished) return;
-        timer -= Time.deltaTime;
-        if (timer > 0f) return;
-        timer = interval + Random.Range(-0.25f, 0.35f);
 
         var player = FindObjectOfType<FirefighterCombatController>();
         if (player == null) return;
@@ -31,10 +30,24 @@ public class SparkEmitter : MonoBehaviour
         Vector2 to = player.transform.position;
         if (Vector2.Distance(from, to) > range) return;
 
-        LaunchSpark(from, (to - from).normalized);
+        float dt = Time.deltaTime;
+        directedTimer -= dt;
+        volleyTimer -= dt;
+
+        if (directedTimer <= 0f)
+        {
+            directedTimer = directedInterval + Random.Range(-0.25f, 0.35f);
+            LaunchDirectedSpark(from, (to - from).normalized);
+        }
+
+        if (volleyTimer <= 0f)
+        {
+            volleyTimer = volleyInterval + Random.Range(-0.4f, 0.5f);
+            LaunchDodgeVolley(from, to.x);
+        }
     }
 
-    void LaunchSpark(Vector2 from, Vector2 dir)
+    void LaunchDirectedSpark(Vector2 from, Vector2 dir)
     {
         var go = new GameObject("Spark");
         go.transform.position = from + dir * 0.4f;
@@ -54,6 +67,108 @@ public class SparkEmitter : MonoBehaviour
 
         var spark = go.AddComponent<SparkProjectile>();
         spark.Configure(sparkDamageHeat, 3.5f);
+    }
+
+    /// <summary>
+    /// Three sparks rise, then fall slowly with horizontal gaps the player can dodge through.
+    /// </summary>
+    void LaunchDodgeVolley(Vector2 origin, float playerX)
+    {
+        // Center the pattern near the player approach lane, with clear gaps (~1.6u).
+        float midX = Mathf.Clamp(playerX, origin.x - 7f, origin.x - 1.2f);
+        float[] xs = { midX - 1.7f, midX, midX + 1.7f };
+        for (int i = 0; i < xs.Length; i++)
+        {
+            float x = xs[i];
+            var go = new GameObject("SparkVolley");
+            go.transform.position = new Vector3(x, origin.y + 0.2f, 0f);
+
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = GreyboxSpriteUtil.White;
+            sr.color = new Color(1f, 0.45f, 0.08f, 0.95f);
+            sr.sortingOrder = 14;
+            go.transform.localScale = new Vector3(0.4f, 0.4f, 1f);
+
+            var rb = go.AddComponent<Rigidbody2D>();
+            rb.gravityScale = 0f;
+            rb.bodyType = RigidbodyType2D.Kinematic;
+
+            var col = go.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.28f;
+
+            var spark = go.AddComponent<SparkProjectile>();
+            spark.Configure(sparkDamageHeat * 0.9f, 6.5f);
+
+            var arc = go.AddComponent<RisingFallingSpark>();
+            arc.Configure(
+                riseHeight: 3.4f + i * 0.15f,
+                riseSeconds: 0.55f,
+                hangSeconds: 0.18f,
+                fallSpeed: 2.1f);
+        }
+    }
+}
+
+/// <summary>Scripted rise → brief hang → slow fall (dodgeable boss volley spark).</summary>
+public class RisingFallingSpark : MonoBehaviour
+{
+    float riseHeight = 3.4f;
+    float riseSeconds = 0.55f;
+    float hangSeconds = 0.18f;
+    float fallSpeed = 2.1f;
+
+    Vector3 start;
+    float t;
+    enum Phase { Rise, Hang, Fall }
+    Phase phase = Phase.Rise;
+
+    public void Configure(float riseHeight, float riseSeconds, float hangSeconds, float fallSpeed)
+    {
+        this.riseHeight = riseHeight;
+        this.riseSeconds = Mathf.Max(0.1f, riseSeconds);
+        this.hangSeconds = Mathf.Max(0f, hangSeconds);
+        this.fallSpeed = Mathf.Max(0.4f, fallSpeed);
+    }
+
+    void Start()
+    {
+        start = transform.position;
+    }
+
+    void Update()
+    {
+        t += Time.deltaTime;
+        switch (phase)
+        {
+            case Phase.Rise:
+            {
+                float u = Mathf.Clamp01(t / riseSeconds);
+                float eased = 1f - (1f - u) * (1f - u);
+                transform.position = start + Vector3.up * (riseHeight * eased);
+                if (u >= 1f)
+                {
+                    phase = Phase.Hang;
+                    t = 0f;
+                    start = transform.position;
+                }
+                break;
+            }
+            case Phase.Hang:
+                if (t >= hangSeconds)
+                {
+                    phase = Phase.Fall;
+                    t = 0f;
+                    start = transform.position;
+                }
+                break;
+            case Phase.Fall:
+                transform.position = start + Vector3.down * (fallSpeed * t);
+                // Despawn when well below ground.
+                if (transform.position.y < -2f)
+                    Destroy(gameObject);
+                break;
+        }
     }
 }
 
@@ -79,12 +194,7 @@ public class SparkProjectile : MonoBehaviour
         var heat = other.GetComponent<HeatSystem>() ?? other.GetComponentInParent<HeatSystem>();
         if (heat == null) return;
 
-        // Instant suit / heat punch via ambient spike helper if available.
-        if (heat.IsCelsiusMode)
-            heat.ApplySparkHit(heatDamage);
-        else
-            heat.ApplySparkHit(heatDamage);
-
+        heat.ApplySparkHit(heatDamage);
         Destroy(gameObject);
     }
 }
