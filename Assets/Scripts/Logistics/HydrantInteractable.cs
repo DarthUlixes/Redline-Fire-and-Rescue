@@ -32,15 +32,19 @@ public class HydrantInteractable : MonoBehaviour
 
         var go = new GameObject("HydrantLabel");
         go.transform.SetParent(transform, false);
-        // Local Y above hydrant crown (works at HydrantScale ~0.7).
-        go.transform.localPosition = new Vector3(0f, 5.2f, 0f);
+        // Counter parent HydrantScale so TextMesh world size stays readable.
+        float inv = 1f / Mathf.Max(0.05f, Mathf.Abs(transform.localScale.x));
+        go.transform.localScale = new Vector3(inv, inv, 1f);
+        go.transform.localPosition = new Vector3(0f, 2.35f * inv, 0f);
         label = go.AddComponent<TextMesh>();
         label.anchor = TextAnchor.LowerCenter;
         label.alignment = TextAlignment.Center;
-        label.characterSize = 0.11f;
-        label.fontSize = 42;
-        label.color = new Color(0.4f, 0.75f, 1f);
+        label.characterSize = 0.22f;
+        label.fontSize = 48;
+        label.color = new Color(0.45f, 0.85f, 1f, 1f);
         label.text = SpanishLabels ? "HIDRANTE\n[E] Mantén" : "HYDRANT\n[E] Hold";
+        var mr = go.GetComponent<MeshRenderer>();
+        if (mr != null) mr.sortingOrder = 20;
     }
 
     void Update()

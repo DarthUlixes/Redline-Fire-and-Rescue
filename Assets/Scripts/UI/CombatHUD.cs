@@ -28,7 +28,9 @@ public class CombatHUD : MonoBehaviour
     static readonly Color BarBorder = new Color(0.75f, 0.82f, 0.92f, 0.85f);
 
     const float IconSize = 30f;
-    const float RowH = 36f;
+    const float RowH = 40f;
+    const float TitleColW = 72f;
+    const float ValueColW = 128f;
     const float ToolIconSize = 40f;
     const int Segments = 12;
 
@@ -72,15 +74,15 @@ public class CombatHUD : MonoBehaviour
         float pad = 12f;
         var labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, richText = true };
         float y = pad;
-        float leftW = 360f;
+        float leftW = 420f;
 
         DrawStatRow(new Rect(pad, y, leftW, RowH), iconO2, "O2", o2.Normalized,
             $"{Mathf.RoundToInt(o2.Oxygen)}%", BlueUi);
-        y += RowH + 4f;
+        y += RowH + 6f;
         if (o2.IsLow)
         {
             GUI.color = YellowUi;
-            GUI.Label(new Rect(pad + 36f, y - 2f, 120f, 18f), spanish ? "O2 BAJO" : "LOW O2", labelStyle);
+            GUI.Label(new Rect(pad + IconSize + 8f, y - 2f, 120f, 18f), spanish ? "O2 BAJO" : "LOW O2", labelStyle);
             GUI.color = Color.white;
             y += 16f;
         }
@@ -91,14 +93,14 @@ public class CombatHUD : MonoBehaviour
             string zone = spanish ? heat.ZoneLabelSpanish : heat.CurrentZone.ToString();
             DrawStatRow(new Rect(pad, y, leftW, RowH), iconCalor, "°C", heat.Normalized,
                 $"{heat.Celsius:0}°C · {zone}", zc);
-            y += RowH + 4f;
+            y += RowH + 6f;
             DrawStatRow(new Rect(pad, y, leftW, RowH), iconTraje, spanish ? "Traje" : "Suit",
                 heat.SuitHpNormalized, $"{Mathf.RoundToInt(heat.SuitHp)}%", Color.white);
-            y += RowH + 4f;
+            y += RowH + 6f;
             if (heat.CurrentZone >= HeatSystem.Zone.Peligro)
             {
                 GUI.color = RedUi;
-                GUI.Label(new Rect(pad + 36f, y, 280f, 20f),
+                GUI.Label(new Rect(pad + IconSize + 8f, y, 280f, 20f),
                     spanish ? $"PELIGRO >{heat.PeligroThreshold:0}°C — RETIRA" : "DANGER — RETREAT", labelStyle);
                 GUI.color = Color.white;
             }
@@ -109,19 +111,20 @@ public class CombatHUD : MonoBehaviour
                 heat.Normalized, $"{Mathf.RoundToInt(heat.Heat)}%", Color.white);
         }
 
-        float rightX = Screen.width - 340f - pad;
+        float rightW = 400f;
+        float rightX = Screen.width - rightW - pad;
         float ry = pad;
         if (truck != null)
         {
-            DrawStatRow(new Rect(rightX, ry, 340f, RowH), iconAgua, spanish ? "AGUA" : "WATER",
+            DrawStatRow(new Rect(rightX, ry, rightW, RowH), iconAgua, spanish ? "AGUA" : "WATER",
                 truck.Normalized, $"{truck.Liters:0} / {truck.MaxLiters:0} L", BlueUi);
-            ry += RowH + 4f;
+            ry += RowH + 6f;
             float psiN = Mathf.InverseLerp(40f, 120f, truck.Psi);
-            DrawStatRow(new Rect(rightX, ry, 340f, RowH), iconPsi, "PSI", psiN, $"{truck.Psi:0}", BlueUi);
-            ry += RowH + 4f;
+            DrawStatRow(new Rect(rightX, ry, rightW, RowH), iconPsi, "PSI", psiN, $"{truck.Psi:0}", BlueUi);
+            ry += RowH + 6f;
             if (truck.IsSupplying)
             {
-                DrawStatRow(new Rect(rightX, ry, 340f, RowH), iconAgua,
+                DrawStatRow(new Rect(rightX, ry, rightW, RowH), iconAgua,
                     spanish ? "ABASTECIENDO" : "SUPPLYING", truck.SupplyProgress,
                     $"{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%", BlueUi);
             }
@@ -139,7 +142,7 @@ public class CombatHUD : MonoBehaviour
 
     void DrawStatRow(Rect row, Texture2D icon, string title, float normalized, string value, Color fill)
     {
-        // Icon badge
+        // Layout: [icon] [title] [bar] [value] — labels/values never draw on segments.
         if (icon != null)
         {
             GUI.color = Color.white;
@@ -147,20 +150,29 @@ public class CombatHUD : MonoBehaviour
                 icon, ScaleMode.ScaleToFit, true);
         }
 
-        float barX = row.x + IconSize + 8f;
-        float barW = row.width - IconSize - 96f;
-        float barH = 18f;
+        float titleX = row.x + IconSize + 6f;
+        var titleStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 13,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft,
+            clipping = TextClipping.Clip
+        };
+        GUI.color = new Color(0.9f, 0.94f, 1f, 1f);
+        GUI.Label(new Rect(titleX, row.y, TitleColW, row.height), title, titleStyle);
+
+        float barX = titleX + TitleColW + 4f;
+        float barW = Mathf.Max(80f, row.width - (barX - row.x) - ValueColW - 6f);
+        float barH = 16f;
         float barY = row.y + (row.height - barH) * 0.5f;
         var track = new Rect(barX, barY, barW, barH);
 
-        // Border + track (ref-style dark rail with light edge)
         GUI.color = BarBorder;
         GUI.DrawTexture(new Rect(track.x - 2f, track.y - 2f, track.width + 4f, track.height + 4f),
             Texture2D.whiteTexture);
         GUI.color = BarTrack;
         GUI.DrawTexture(track, Texture2D.whiteTexture);
 
-        // Segmented fill (vertical blocks)
         float n = Mathf.Clamp01(normalized);
         int lit = Mathf.Clamp(Mathf.RoundToInt(n * Segments), 0, Segments);
         float gap = 2f;
@@ -179,18 +191,10 @@ public class CombatHUD : MonoBehaviour
         {
             fontSize = 13,
             fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleLeft
+            alignment = TextAnchor.MiddleLeft,
+            clipping = TextClipping.Overflow
         };
-        GUI.Label(new Rect(track.xMax + 8f, row.y, 88f, row.height), value, valueStyle);
-
-        var titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 10,
-            alignment = TextAnchor.UpperLeft
-        };
-        GUI.color = new Color(0.85f, 0.9f, 1f, 0.9f);
-        GUI.Label(new Rect(barX, row.y - 1f, 80f, 14f), title, titleStyle);
-        GUI.color = Color.white;
+        GUI.Label(new Rect(track.xMax + 8f, row.y, ValueColW, row.height), value, valueStyle);
     }
 
     void DrawToolStrip(EquipmentSystem eq, NozzleSystem nozzle, float pad, GUIStyle labelStyle)

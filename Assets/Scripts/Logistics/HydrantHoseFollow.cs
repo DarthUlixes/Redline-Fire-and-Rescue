@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Visual supply hose: hydrant side outlet → Dante's nozzle hands, sagging curve.
-/// Color matches nozzle tip bluish-gray. Does not change refill logic.
+/// Always visible in Level 1 (no distance hide). Color matches nozzle tip bluish-gray.
 /// </summary>
 [DefaultExecutionOrder(60)]
 public class HydrantHoseFollow : MonoBehaviour
@@ -13,20 +13,21 @@ public class HydrantHoseFollow : MonoBehaviour
 
     [SerializeField] Transform hydrant;
     [SerializeField] Transform player;
-    [SerializeField] float maxLength = 9.5f;
     [SerializeField] int sortingOrder = 9;
     [SerializeField] int curvePoints = 14;
     [SerializeField] float floorClearance = 0.28f;
+    /// <summary>Only shapes sag amount — never hides the hose.</summary>
+    [SerializeField] float sagReferenceLength = 12f;
 
     LineRenderer line;
     static Material sharedMat;
     SpriteRenderer hydrantSr;
 
-    public void Bind(Transform hydrantRoot, Transform firefighter, float maxLen = 9.5f)
+    public void Bind(Transform hydrantRoot, Transform firefighter, float maxLen = -1f)
     {
         hydrant = hydrantRoot;
         player = firefighter;
-        maxLength = maxLen;
+        // maxLen ignored — hose stays visible at any distance (Jorge).
         hydrantSr = hydrant != null ? hydrant.GetComponent<SpriteRenderer>() : null;
         EnsureLine();
         LateUpdate();
@@ -71,19 +72,14 @@ public class HydrantHoseFollow : MonoBehaviour
         Vector3 a = HydrantSideOutlet();
         Vector3 b = PlayerNozzleHands();
         float dist = Vector2.Distance(a, b);
-        if (dist > maxLength || dist < 0.2f)
-        {
-            line.enabled = false;
-            return;
-        }
 
-        // Deep U sag (catenary-like): lowest ~midway between attach heights and floor, not on ground.
+        // Deep U sag (catenary-like): lowest ~midway between attach heights and floor.
         float attachLow = Mathf.Min(a.y, b.y);
         float floorY = 0f; // GroundTopY in Level 1
         float sagFloor = floorY + floorClearance;
+        float sagT = Mathf.Clamp01(dist / Mathf.Max(1f, sagReferenceLength));
         float sagY = Mathf.Lerp(attachLow, sagFloor, 0.62f);
-        // Extra dip with distance so long runs read like the green ref curve.
-        sagY -= Mathf.Lerp(0.05f, 0.35f, Mathf.Clamp01(dist / maxLength));
+        sagY -= Mathf.Lerp(0.05f, 0.45f, sagT);
         sagY = Mathf.Max(sagY, sagFloor);
 
         Vector3 ctrl = new Vector3((a.x + b.x) * 0.5f, sagY, 0f);
@@ -91,7 +87,6 @@ public class HydrantHoseFollow : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             float t = i / (float)(n - 1);
-            // Quadratic Bezier a → ctrl → b (smooth sag).
             Vector3 p = (1f - t) * (1f - t) * a + 2f * (1f - t) * t * ctrl + t * t * b;
             line.SetPosition(i, p);
         }
@@ -111,9 +106,7 @@ public class HydrantHoseFollow : MonoBehaviour
             b = new Bounds(hydrant.position + Vector3.up * 1.2f, new Vector3(0.8f, 2.4f, 0f));
 
         float midY = Mathf.Lerp(b.min.y, b.max.y, 0.48f);
-        // Outlet on the side toward the firefighter.
         float sideX = player.position.x < hydrant.position.x ? b.min.x : b.max.x;
-        // Nudge slightly out from the body so the hose leaves the stub.
         float nudge = player.position.x < hydrant.position.x ? -0.06f : 0.06f;
         return new Vector3(sideX + nudge, midY, 0f);
     }
@@ -125,10 +118,8 @@ public class HydrantHoseFollow : MonoBehaviour
         var fc = player.GetComponent<FirefighterController>();
         if (fc != null) facing = fc.Facing;
 
-        // Tip is nozzle end; slide back toward hands along facing.
         Vector2 tip = FirefighterPixelArt.NozzleTipLocal(facing, 0f, hose: true);
         Vector3 worldTip = player.TransformPoint(new Vector3(tip.x, tip.y, 0f));
-        // Hose attaches behind the tip (hands / coupling), not past the muzzle.
         worldTip.x -= facing * 0.28f;
         worldTip.y -= 0.04f;
         return worldTip;
