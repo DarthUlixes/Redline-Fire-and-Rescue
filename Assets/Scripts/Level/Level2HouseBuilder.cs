@@ -219,22 +219,28 @@ public class Level2HouseBuilder : MonoBehaviour
         go.AddComponent<DestructibleObstacle>().Configure(axeHits);
     }
 
-    /// <summary>Short dresser obstacle — low silhouette, axe [3]+Space.</summary>
+    /// <summary>Physical short dresser — solid blocker + axe [3]+Space destroyable.</summary>
     GameObject CreateShortDresserObstacle(string name, float x, int axeHits = 2)
     {
-        var dresser = BuildShortDresserVisual(name, x);
+        var dresser = BuildShortDresserVisual(name, x, solidBlocker: true);
         dresser.AddComponent<DestructibleObstacle>().Configure(axeHits);
         return dresser;
     }
 
-    GameObject BuildShortDresserVisual(string name, float x)
+    /// <param name="solidBlocker">
+    /// True only for standalone obstacle dressers. Fire-prop dressers stay non-blocking / non-axe.
+    /// </param>
+    GameObject BuildShortDresserVisual(string name, float x, bool solidBlocker)
     {
         // Short wide dresser (~0.7u tall) so fires/obstacles sit low.
         var size = new Vector2(1.9f, 0.7f);
         var go = CreateSprite(name, new Vector3(x, size.y * 0.5f, 0f), Vector3.one,
             GreyboxSpriteUtil.White, new Color(0.48f, 0.32f, 0.18f));
-        var col = go.AddComponent<BoxCollider2D>();
-        col.size = size;
+        if (solidBlocker)
+        {
+            var col = go.AddComponent<BoxCollider2D>();
+            col.size = size;
+        }
         var sr = go.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
         sr.size = size;
@@ -263,10 +269,13 @@ public class Level2HouseBuilder : MonoBehaviour
         return pickup;
     }
 
-    /// <summary>Small/mid fire on a short dresser — aim low (Space+S) to hit.</summary>
+    /// <summary>
+    /// Small/mid fire on a short dresser prop — visual only under the flame (not a player blocker,
+    /// not axe-destructible). Separate physical dressers handle blocking/axe.
+    /// </summary>
     FireSource CreateDresserFire(string name, float x, float hp, float scale, string label)
     {
-        BuildShortDresserVisual(name + "_Dresser", x);
+        BuildShortDresserVisual(name + "_Dresser", x, solidBlocker: false);
 
         // Fire root sits on dresser top (low) — cone/hit prefer aiming down.
         var firePos = new Vector3(x, DresserTopY, 0f);
