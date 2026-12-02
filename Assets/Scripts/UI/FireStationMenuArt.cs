@@ -16,8 +16,8 @@ public static class FireStationMenuArt
     static readonly Color Bay = new Color(0.10f, 0.11f, 0.14f, 1f);
     static readonly Color Glass = new Color(0.55f, 0.78f, 0.90f, 0.95f);
     static readonly Color White = new Color(0.94f, 0.94f, 0.96f, 1f);
-    static readonly Color Pavement = new Color(0.28f, 0.30f, 0.34f, 1f);
-    static readonly Color PavementHi = new Color(0.40f, 0.42f, 0.46f, 1f);
+    static readonly Color Asphalt = new Color(0.28f, 0.30f, 0.34f, 1f);
+    static readonly Color AsphaltHi = new Color(0.40f, 0.42f, 0.46f, 1f);
     static readonly Color Tree = new Color(0.28f, 0.52f, 0.28f, 1f);
     static readonly Color TreeHi = new Color(0.40f, 0.66f, 0.36f, 1f);
     static readonly Color TreeSh = new Color(0.16f, 0.34f, 0.18f, 1f);
@@ -169,9 +169,9 @@ public static class FireStationMenuArt
         const int w = 320, h = 40;
         var px = new Color[w * h];
         Fill(px, Color.clear);
-        Rect(px, w, h, 0, 0, w, h, Pavement);
+        Rect(px, w, h, 0, 0, w, h, Asphalt);
         for (int x = 0; x < w; x += 24)
-            Rect(px, w, h, x, 18, 16, 2, PavementHi);
+            Rect(px, w, h, x, 18, 16, 2, AsphaltHi);
         Rect(px, w, h, 0, h - 4, w, 4, new Color(0.18f, 0.19f, 0.22f, 1f));
         // curb
         Rect(px, w, h, 0, 28, w, 3, new Color(0.55f, 0.56f, 0.58f, 1f));
