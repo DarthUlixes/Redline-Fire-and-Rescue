@@ -202,6 +202,8 @@ public class Level1TutorialBuilder : MonoBehaviour
         combat.SetHoseAimEnabled(true);
         hud.Bind(combat, useSpanish: true);
 
+        GameplaySfx.Ensure().Bind(combat);
+
         var fxGo = new GameObject("HeatAmbientFx");
         fxGo.transform.SetParent(transform, false);
         var fx = fxGo.AddComponent<HeatAmbientFx>();

@@ -1,0 +1,235 @@
+using UnityEngine;
+
+/// <summary>
+/// Level 1/2 gameplay SFX: footsteps, Beatriz radio, fire ambient, held spray tools, game over.
+/// Does not touch MainMenu BGM.
+/// </summary>
+public class GameplaySfx : MonoBehaviour
+{
+    const string ResFoot = "Audio/foot-step";
+    const string ResRadio = "Audio/beatriz-radio";
+    const string ResFire = "Audio/fire-ambient";
+    const string ResChorro = "Audio/hose-chorro";
+    const string ResNiebla = "Audio/hose-niebla";
+    const string ResExt = "Audio/extinguisher";
+    const string ResGameOver = "Audio/game-over";
+
+    static GameplaySfx instance;
+
+    FirefighterCombatController combat;
+    FirefighterController movement;
+    Camera cam;
+
+    AudioSource footSrc;
+    AudioSource fireSrc;
+    AudioSource chorroSrc;
+    AudioSource nieblaSrc;
+    AudioSource extSrc;
+    AudioSource oneshotSrc;
+
+    AudioClip footClip, radioClip, fireClip, chorroClip, nieblaClip, extClip, gameOverClip;
+
+    bool gameOverPlayed;
+    string lastRadioKey;
+
+    public static GameplaySfx Ensure()
+    {
+        if (instance != null) return instance;
+        var go = new GameObject("GameplaySfx");
+        instance = go.AddComponent<GameplaySfx>();
+        return instance;
+    }
+
+    public void Bind(FirefighterCombatController combatController)
+    {
+        combat = combatController;
+        if (combat != null)
+            movement = combat.GetComponent<FirefighterController>();
+        cam = Camera.main;
+    }
+
+    /// <summary>Play Beatriz radio sting when her dialogue panel opens.</summary>
+    public static void NotifyBeatrizRadio(string lineKey = null)
+    {
+        var sfx = Ensure();
+        sfx.PlayBeatrizRadio(lineKey);
+    }
+
+    /// <summary>One-shot game-over sting (idempotent per bind session).</summary>
+    public static void NotifyGameOver()
+    {
+        var sfx = Ensure();
+        sfx.PlayGameOver();
+    }
+
+    void Awake()
+    {
+        if (instance != null && instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        instance = this;
+
+        footClip = Resources.Load<AudioClip>(ResFoot);
+        radioClip = Resources.Load<AudioClip>(ResRadio);
+        fireClip = Resources.Load<AudioClip>(ResFire);
+        chorroClip = Resources.Load<AudioClip>(ResChorro);
+        nieblaClip = Resources.Load<AudioClip>(ResNiebla);
+        extClip = Resources.Load<AudioClip>(ResExt);
+        gameOverClip = Resources.Load<AudioClip>(ResGameOver);
+
+        footSrc = MakeLoopSource("Footsteps", 0.45f);
+        fireSrc = MakeLoopSource("FireAmbient", 0.35f);
+        chorroSrc = MakeLoopSource("HoseChorro", 0.55f);
+        nieblaSrc = MakeLoopSource("HoseNiebla", 0.55f);
+        extSrc = MakeLoopSource("Extinguisher", 0.6f);
+        oneshotSrc = gameObject.AddComponent<AudioSource>();
+        oneshotSrc.playOnAwake = false;
+        oneshotSrc.loop = false;
+        oneshotSrc.spatialBlend = 0f;
+        oneshotSrc.volume = 0.75f;
+
+        if (footClip != null) footSrc.clip = footClip;
+        if (fireClip != null) fireSrc.clip = fireClip;
+        if (chorroClip != null) chorroSrc.clip = chorroClip;
+        if (nieblaClip != null) nieblaSrc.clip = nieblaClip;
+        if (extClip != null) extSrc.clip = extClip;
+    }
+
+    AudioSource MakeLoopSource(string name, float volume)
+    {
+        var src = gameObject.AddComponent<AudioSource>();
+        src.playOnAwake = false;
+        src.loop = true;
+        src.spatialBlend = 0f;
+        src.volume = volume;
+        return src;
+    }
+
+    void OnDestroy()
+    {
+        if (instance == this) instance = null;
+    }
+
+    void Update()
+    {
+        if (gameOverPlayed)
+        {
+            StopLoop(footSrc);
+            StopLoop(fireSrc);
+            StopLoop(chorroSrc);
+            StopLoop(nieblaSrc);
+            StopLoop(extSrc);
+            return;
+        }
+
+        if (combat == null)
+            combat = FindObjectOfType<FirefighterCombatController>();
+        if (combat != null && movement == null)
+            movement = combat.GetComponent<FirefighterController>();
+        if (cam == null) cam = Camera.main;
+
+        UpdateFootsteps();
+        UpdateFireAmbient();
+        UpdateToolLoops();
+    }
+
+    void UpdateFootsteps()
+    {
+        bool walking = false;
+        if (movement != null && movement.Body != null && !movement.MovementLocked)
+        {
+            float vx = Mathf.Abs(movement.Body.velocity.x);
+            float vy = Mathf.Abs(movement.Body.velocity.y);
+            walking = (movement.IsGrounded && vx > 0.2f) || (movement.IsClimbing && (vx > 0.15f || vy > 0.15f));
+        }
+        SetLooping(footSrc, walking);
+    }
+
+    void UpdateFireAmbient()
+    {
+        bool anyVisibleLit = false;
+        if (cam != null)
+        {
+            float halfH = cam.orthographicSize;
+            float halfW = halfH * Mathf.Max(0.5f, cam.aspect);
+            Vector3 c = cam.transform.position;
+            var fires = FindObjectsOfType<FireSource>();
+            for (int i = 0; i < fires.Length; i++)
+            {
+                var f = fires[i];
+                if (f == null || f.IsExtinguished) continue;
+                Vector3 p = f.transform.position;
+                if (Mathf.Abs(p.x - c.x) <= halfW + 1.5f && Mathf.Abs(p.y - c.y) <= halfH + 1.5f)
+                {
+                    anyVisibleLit = true;
+                    break;
+                }
+            }
+        }
+        SetLooping(fireSrc, anyVisibleLit);
+    }
+
+    void UpdateToolLoops()
+    {
+        bool chorro = false, niebla = false, ext = false;
+        if (combat != null && combat.IsSpraying && combat.Equipment != null)
+        {
+            var tool = combat.Equipment.ActiveTool;
+            if (tool == ToolKind.Hose && combat.Nozzle != null)
+            {
+                if (combat.Nozzle.IsFog) niebla = true;
+                else chorro = true;
+            }
+            else if (tool == ToolKind.ExtA || tool == ToolKind.ExtB || tool == ToolKind.ExtC)
+            {
+                ext = true;
+            }
+        }
+        SetLooping(chorroSrc, chorro);
+        SetLooping(nieblaSrc, niebla);
+        SetLooping(extSrc, ext);
+    }
+
+    void SetLooping(AudioSource src, bool want)
+    {
+        if (src == null || src.clip == null) return;
+        if (want)
+        {
+            if (!src.isPlaying) src.Play();
+        }
+        else
+        {
+            if (src.isPlaying) src.Stop();
+        }
+    }
+
+    static void StopLoop(AudioSource src)
+    {
+        if (src != null && src.isPlaying) src.Stop();
+    }
+
+    void PlayBeatrizRadio(string lineKey)
+    {
+        if (radioClip == null || oneshotSrc == null) return;
+        // Avoid re-trigger spam for the exact same line reopen in the same frame sequence.
+        string key = lineKey ?? ("t" + Time.unscaledTime.ToString("0.00"));
+        if (key == lastRadioKey) return;
+        lastRadioKey = key;
+        oneshotSrc.PlayOneShot(radioClip, 0.85f);
+    }
+
+    void PlayGameOver()
+    {
+        if (gameOverPlayed) return;
+        gameOverPlayed = true;
+        StopLoop(footSrc);
+        StopLoop(fireSrc);
+        StopLoop(chorroSrc);
+        StopLoop(nieblaSrc);
+        StopLoop(extSrc);
+        if (gameOverClip != null && oneshotSrc != null)
+            oneshotSrc.PlayOneShot(gameOverClip, 1f);
+    }
+}

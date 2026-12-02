@@ -459,6 +459,7 @@ public class TutorialDirector : MonoBehaviour
                         ? $"Peligro (>{combat.Heat.PeligroThreshold:0}°C) — el traje no aguantó."
                         : $"Peligro térmico (>{combat.Heat.PeligroThreshold:0}°C) — retira o usa niebla.";
                 SetSystemLine("Derrota", reason + "\nReinicia el nivel para intentarlo de nuevo.");
+                GameplaySfx.NotifyGameOver();
                 if (!endLogged)
                 {
                     endLogged = true;
@@ -483,6 +484,8 @@ public class TutorialDirector : MonoBehaviour
         dialogueBody = body;
         showSpaceTip = spaceTip;
         showContinueTip = continueTip;
+        if (who == DialogueSpeaker.Beatriz)
+            GameplaySfx.NotifyBeatrizRadio(body);
     }
 
     void SetSystemLine(string title, string body)

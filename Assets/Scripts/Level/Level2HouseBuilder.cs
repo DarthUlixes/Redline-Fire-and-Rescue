@@ -108,6 +108,8 @@ public class Level2HouseBuilder : MonoBehaviour
             pauseGo.transform.SetParent(transform, false);
             pauseGo.AddComponent<GamePauseMenu>();
         }
+        GameplaySfx.Ensure().Bind(combat);
+
         var fxGo = new GameObject("HeatAmbientFx");
         fxGo.transform.SetParent(transform, false);
         fxGo.AddComponent<HeatAmbientFx>().Bind(combat);

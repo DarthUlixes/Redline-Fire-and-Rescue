@@ -170,9 +170,13 @@ public class Level2Director : MonoBehaviour
             case Phase.Defeat:
                 title = "Derrota";
                 body = "Misión fallida (preview). Reinicia el nivel para intentarlo de nuevo.";
+                GameplaySfx.NotifyGameOver();
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 2 PRELIMINAR DEFEAT"); }
                 break;
         }
+
+        if (showDialogue && title == "Beatriz")
+            GameplaySfx.NotifyBeatrizRadio(body);
     }
 
     void OnGUI()
