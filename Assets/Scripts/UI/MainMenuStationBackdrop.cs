@@ -25,9 +25,12 @@ public class MainMenuStationBackdrop : MonoBehaviour
     Transform skyTf;
     Transform pavementTf;
     Transform grassTf;
+    Transform grassUnderTf;
+    Transform stationTf;
     Camera cam;
     float flagTimer;
     int flagFrame;
+    const float StationScale = 1.75f;
 
     public static MainMenuStationBackdrop Ensure()
     {
@@ -53,10 +56,11 @@ public class MainMenuStationBackdrop : MonoBehaviour
             camGo.AddComponent<AudioListener>();
         }
         cam.orthographic = true;
-        cam.orthographicSize = 5.2f;
+        cam.orthographicSize = 5.6f;
         cam.backgroundColor = FireStationMenuArt.MenuSkyFill;
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.transform.position = new Vector3(0.6f, 2.1f, -10f);
+        // Raised so the taller station tower stays in frame.
+        cam.transform.position = new Vector3(0.9f, 2.85f, -10f);
 
         var follow = cam.GetComponent<CameraFollow2D>();
         if (follow != null) follow.enabled = false;
@@ -92,63 +96,68 @@ public class MainMenuStationBackdrop : MonoBehaviour
             list.Add(L);
         }
 
-        // Distant bushes / trees (gentle sway)
-        var trees = MakeSprite("Trees", FireStationMenuArt.Trees, new Vector3(1.2f, 0.85f, 0f),
-            Vector3.one * 1.15f, Color.white, -20);
-        var treesLayer = MakeLayer(trees.transform, 0.12f);
-        treesLayer.swayAmp = 0.035f;
-        treesLayer.swaySpeed = 1.1f;
-        treesLayer.swayPhase = 0.4f;
-        list.Add(treesLayer);
+        float groundY = 0.55f;
 
-        // Extra left/right bush strips for fuller horizon
-        var treesL = MakeSprite("TreesL", FireStationMenuArt.Trees, new Vector3(-5.5f, 0.8f, 0f),
-            new Vector3(-1.05f, 1.05f, 1f), Color.white, -21);
-        var tl = MakeLayer(treesL.transform, 0.1f);
-        tl.swayAmp = 0.03f; tl.swaySpeed = 0.95f; tl.swayPhase = 1.7f;
-        list.Add(tl);
+        // Round bush blobs (uniform XY scale only — never stretch flat).
+        float[] bushXs = { -7.2f, -5.1f, -3.0f, -0.8f, 1.2f, 3.6f, 5.8f, 8.0f, 10.0f };
+        float[] bushScales = { 1.55f, 1.85f, 1.65f, 1.95f, 1.75f, 2.05f, 1.7f, 1.9f, 1.6f };
+        for (int i = 0; i < bushXs.Length; i++)
+        {
+            float sc = bushScales[i];
+            var b = MakeSprite("Bush" + i, FireStationMenuArt.Bush,
+                new Vector3(bushXs[i], groundY - 0.02f, 0f),
+                new Vector3(sc, sc, 1f), Color.white, -20 - (i & 1));
+            var bl = MakeLayer(b.transform, 0.1f + (i % 3) * 0.01f);
+            bl.swayAmp = 0.03f + (i % 3) * 0.008f;
+            bl.swaySpeed = 0.9f + (i % 4) * 0.08f;
+            bl.swayPhase = i * 0.7f;
+            list.Add(bl);
+        }
 
-        var treesR = MakeSprite("TreesR", FireStationMenuArt.Trees, new Vector3(7.2f, 0.82f, 0f),
-            Vector3.one * 1.08f, Color.white, -21);
-        var tr = MakeLayer(treesR.transform, 0.1f);
-        tr.swayAmp = 0.032f; tr.swaySpeed = 1.05f; tr.swayPhase = 2.4f;
-        list.Add(tr);
+        // Station — significantly larger
+        var station = MakeSprite("Station", FireStationMenuArt.Station, new Vector3(2.1f, groundY, 0f),
+            Vector3.one * StationScale, Color.white, -10);
+        stationTf = station.transform;
+        list.Add(MakeLayer(stationTf, 0.22f));
 
-        // Station
-        var station = MakeSprite("Station", FireStationMenuArt.Station, new Vector3(1.8f, 0.55f, 0f),
-            Vector3.one * 1.05f, Color.white, -10);
-        list.Add(MakeLayer(station.transform, 0.22f));
-
-        // Mexico flag REPLACES the old roof flag (same pole tip; one flag only, small).
+        // Mexico flag on station pole tip only (small; parented so it tracks scale/position).
+        // Pole tip in station sprite px ≈ (179, 142), pivot bottom-center, ppu 32.
         var flagGo = MakeSprite("Flag", FireStationMenuArt.MexicoFlagFrame(0),
-            new Vector3(3.55f, 4.55f, 0f), Vector3.one * 0.72f, Color.white, -8);
+            Vector3.zero, Vector3.one, Color.white, -8);
+        flagGo.transform.SetParent(stationTf, false);
+        flagGo.transform.localPosition = new Vector3((179f - 110f) / 32f, 142f / 32f, 0f);
+        flagGo.transform.localScale = Vector3.one * 0.22f; // world ≈ 0.39 — stays small on big station
         flagSr = flagGo.GetComponent<SpriteRenderer>();
-        list.Add(MakeLayer(flagGo.transform, 0.22f));
 
-        // Grass / césped strip behind the curb (full-bleed with road)
-        var grass = MakeSprite("Grass", FireStationMenuArt.GrassStrip, new Vector3(0.6f, 0.55f, 0f),
-            new Vector3(2.2f, 1.1f, 1f), Color.white, -2);
+        // Grass / césped strip behind the curb (above road)
+        var grass = MakeSprite("Grass", FireStationMenuArt.GrassStrip, new Vector3(0.9f, groundY, 0f),
+            new Vector3(2.2f, 1.35f, 1f), Color.white, -2);
         grassTf = grass.transform;
         list.Add(MakeLayer(grassTf, 0.32f));
 
-        // Pavement / road — resized to full camera width
-        var pave = MakeSprite("Pavement", FireStationMenuArt.Pavement, new Vector3(0.6f, 0.55f, 0f),
-            new Vector3(2.2f, 1.05f, 1f), Color.white, 0);
+        // Pavement / road
+        var pave = MakeSprite("Pavement", FireStationMenuArt.Pavement, new Vector3(0.9f, groundY, 0f),
+            new Vector3(2.2f, 1.15f, 1f), Color.white, 0);
         pavementTf = pave.transform;
         list.Add(MakeLayer(pavementTf, 0.35f));
 
-        // Truck only (no firefighter)
-        float truckScale = 0.95f;
-        var truck = MakeSprite("Truck", FireTruckPixelArt.Side, new Vector3(0.15f, 0.55f, 0f),
+        // Grass / césped BELOW the road (fills bottom of Game view)
+        var grassUnder = MakeSprite("GrassUnder", FireStationMenuArt.GrassUnderRoad,
+            new Vector3(0.9f, groundY - 1.2f, 0f), new Vector3(2.2f, 2.2f, 1f), Color.white, 1);
+        grassUnderTf = grassUnder.transform;
+        list.Add(MakeLayer(grassUnderTf, 0.38f));
+
+        // Truck scaled with the larger station
+        float truckScale = 1.45f;
+        var truck = MakeSprite("Truck", FireTruckPixelArt.Side, new Vector3(0.05f, groundY, 0f),
             new Vector3(truckScale, truckScale, 1f), Color.white, 5);
         list.Add(MakeLayer(truck.transform, 0.48f));
 
-        // Soft truck light blink (station vibe, not bay fire)
         truckLights = new SpriteRenderer[2];
         for (int i = 0; i < 2; i++)
         {
             var lg = MakeSprite("TruckLight" + i, FireStationMenuArt.LightOrb,
-                truck.transform.position + new Vector3(1.15f + i * 0.35f, 1.55f, 0f),
+                truck.transform.position + new Vector3(1.7f + i * 0.5f, 2.2f, 0f),
                 Vector3.one * 0.55f, Color.white, 6);
             lg.transform.SetParent(truck.transform, true);
             truckLights[i] = lg.GetComponent<SpriteRenderer>();
@@ -215,6 +224,30 @@ public class MainMenuStationBackdrop : MonoBehaviour
             var ls = grassTf.localScale;
             grassTf.localScale = new Vector3(sx, ls.y, 1f);
         }
+
+        if (grassUnderTf != null && FireStationMenuArt.GrassUnderRoad != null && pavementTf != null)
+        {
+            float spriteW = FireStationMenuArt.GrassUnderRoad.bounds.size.x;
+            float sx = need / Mathf.Max(0.01f, spriteW);
+            // Hang from pavement bottom down past the camera floor.
+            float roadBottom = pavementTf.position.y - pavementTf.GetComponent<SpriteRenderer>().bounds.size.y;
+            float camBottom = cam.transform.position.y - halfH;
+            float wantH = (roadBottom - camBottom) + 0.6f;
+            float spriteH = FireStationMenuArt.GrassUnderRoad.bounds.size.y;
+            float sy = wantH / Mathf.Max(0.01f, spriteH);
+            grassUnderTf.position = new Vector3(cam.transform.position.x, roadBottom, 0f);
+            grassUnderTf.localScale = new Vector3(sx, sy, 1f);
+            for (int i = 0; i < layers.Length; i++)
+            {
+                if (layers[i].t == grassUnderTf)
+                {
+                    var L = layers[i];
+                    L.baseX = grassUnderTf.localPosition.x;
+                    L.baseY = grassUnderTf.localPosition.y;
+                    layers[i] = L;
+                }
+            }
+        }
     }
 
     void Update()
@@ -248,9 +281,9 @@ public class MainMenuStationBackdrop : MonoBehaviour
                 }
                 else if (L.swayAmp > 0f)
                 {
-                    // Bushes: gentle bob + tiny rotation sway.
+                    // Bushes: gentle bob only (no squash/stretch or heavy tilt — keep round).
                     y = L.baseY + Mathf.Sin(t * L.swaySpeed + L.swayPhase) * L.swayAmp;
-                    float rot = Mathf.Sin(t * L.swaySpeed * 0.85f + L.swayPhase) * 1.8f;
+                    float rot = Mathf.Sin(t * L.swaySpeed * 0.85f + L.swayPhase) * 0.6f;
                     L.t.localRotation = Quaternion.Euler(0f, 0f, rot);
                 }
 

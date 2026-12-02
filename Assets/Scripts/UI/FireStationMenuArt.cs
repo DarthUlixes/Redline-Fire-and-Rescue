@@ -38,14 +38,18 @@ public static class FireStationMenuArt
 
     const float Ppu = 32f;
 
-    static Sprite station, trees, pavement, grass, cone, ladder, cloud, lightOrb, menuSkyBand;
+    static Sprite station, trees, bush, pavement, grass, grassUnder, cone, ladder, cloud, lightOrb, menuSkyBand;
     static Sprite[] mexicoFlagFrames;
     static bool ready;
 
     public static Sprite Station { get { Ensure(); return station; } }
     public static Sprite Trees { get { Ensure(); return trees; } }
+    /// <summary>Single round bush blob (keep uniform XY scale so it stays circular).</summary>
+    public static Sprite Bush { get { Ensure(); return bush; } }
     public static Sprite Pavement { get { Ensure(); return pavement; } }
     public static Sprite GrassStrip { get { Ensure(); return grass; } }
+    /// <summary>Césped under the road (pivot top) to fill bottom of Game view.</summary>
+    public static Sprite GrassUnderRoad { get { Ensure(); return grassUnder; } }
     public static Sprite Cone { get { Ensure(); return cone; } }
     public static Sprite Ladder { get { Ensure(); return ladder; } }
     public static Sprite SoftCloud { get { Ensure(); return cloud; } }
@@ -66,8 +70,10 @@ public static class FireStationMenuArt
         ready = true;
         station = BuildStation();
         trees = BuildTrees();
+        bush = BuildBush();
         pavement = BuildPavement();
         grass = BuildGrass();
+        grassUnder = BuildGrassUnderRoad();
         cone = BuildCone();
         ladder = BuildLadder();
         cloud = BuildCloud();
@@ -170,6 +176,7 @@ public static class FireStationMenuArt
 
     static Sprite BuildTrees()
     {
+        // Kept for compatibility; menu uses round Bush blobs instead.
         const int w = 280, h = 64;
         var px = new Color[w * h];
         Fill(px, Color.clear);
@@ -193,6 +200,24 @@ public static class FireStationMenuArt
             Disc(px, w, h, x + r - 2, cy + 2, cr - 3, Tree);
             Disc(px, w, h, x + r - 4, cy + 4, cr / 2, TreeHi);
         }
+    }
+
+    /// <summary>One circular bush blob (square canvas + stacked discs → stays round under uniform scale).</summary>
+    static Sprite BuildBush()
+    {
+        const int w = 64, h = 64;
+        var px = new Color[w * h];
+        Fill(px, Color.clear);
+        int cx = 32, cy = 28;
+        Disc(px, w, h, cx, cy, 26, TreeSh);
+        Disc(px, w, h, cx - 2, cy + 2, 22, Tree);
+        Disc(px, w, h, cx + 8, cy + 4, 16, Tree);
+        Disc(px, w, h, cx - 10, cy + 6, 14, Tree);
+        Disc(px, w, h, cx - 4, cy + 10, 12, TreeHi);
+        Disc(px, w, h, cx + 6, cy + 12, 9, TreeHi);
+        // Soft ground shadow so it reads as a mound, still round.
+        Disc(px, w, h, cx, 10, 10, new Color(TreeSh.r, TreeSh.g, TreeSh.b, 0.55f));
+        return ToSprite(px, w, h, "MenuBush", Ppu, new Vector2(0.5f, 0f));
     }
 
     static Sprite BuildPavement()
@@ -229,6 +254,25 @@ public static class FireStationMenuArt
         for (int x = 4; x < w; x += 9)
             Rect(px, w, h, x, 6 + (x % 3), 2, 1, GrassSh);
         return ToSprite(px, w, h, "MenuGrass", Ppu, new Vector2(0.5f, 0f));
+    }
+
+    static Sprite BuildGrassUnderRoad()
+    {
+        // Tall strip hanging below asphalt (pivot = top edge).
+        const int w = 640, h = 64;
+        var px = new Color[w * h];
+        Fill(px, Color.clear);
+        Rect(px, w, h, 0, 0, w, h, Grass);
+        Rect(px, w, h, 0, h - 10, w, 10, GrassSh);
+        Rect(px, w, h, 0, 0, w, 5, GrassHi);
+        for (int x = 1; x < w; x += 4)
+        {
+            int bh = 4 + (x * 11) % 7;
+            Rect(px, w, h, x, h - bh - 1, 1, bh, ((x / 4) & 1) == 0 ? GrassHi : TreeHi);
+        }
+        for (int x = 3; x < w; x += 7)
+            Rect(px, w, h, x, 10 + (x % 5), 2, 1, GrassSh);
+        return ToSprite(px, w, h, "MenuGrassUnder", Ppu, new Vector2(0.5f, 1f));
     }
 
     static Sprite BuildCone()
