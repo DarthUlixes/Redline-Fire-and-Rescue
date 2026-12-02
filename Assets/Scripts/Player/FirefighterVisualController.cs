@@ -52,6 +52,8 @@ public class FirefighterVisualController : MonoBehaviour
 
         var eq = combat != null ? combat.Equipment : null;
         bool axe = eq != null && eq.ActiveTool == ToolKind.ExtB;
+        bool extinguisher = eq != null &&
+                            (eq.ActiveTool == ToolKind.ExtA || eq.ActiveTool == ToolKind.ExtC);
         bool spraying = combat != null && (combat.IsSpraying || (eq != null && eq.IsUsing && !axe));
         float aim = combat != null ? combat.AimPitch : 0f;
         bool hose = eq == null || eq.ActiveTool == ToolKind.Hose;
@@ -91,12 +93,15 @@ public class FirefighterVisualController : MonoBehaviour
                 walkTimer -= 1f;
                 walkFrame = (walkFrame + 1) % 5;
             }
-            sr.sprite = axe ? FirefighterPixelArt.AxeWalk(walkFrame) : FirefighterPixelArt.Walk(walkFrame);
+            if (axe) sr.sprite = FirefighterPixelArt.AxeWalk(walkFrame);
+            else if (extinguisher) sr.sprite = FirefighterPixelArt.ExtWalk(walkFrame);
+            else sr.sprite = FirefighterPixelArt.Walk(walkFrame);
         }
         else
         {
             walkFrame = 0;
             if (axe) sr.sprite = FirefighterPixelArt.AxeIdle;
+            else if (extinguisher) sr.sprite = FirefighterPixelArt.ExtForward;
             else sr.sprite = hose ? FirefighterPixelArt.HoseForward : FirefighterPixelArt.ExtForward;
         }
     }

@@ -51,6 +51,9 @@ public class FirefighterCombatController : MonoBehaviour
     /// <summary>True while the Level 2 axe (ExtB / [3]) swing pose is active.</summary>
     public bool IsSwingingAxe => axeSwingTimer > 0f;
     public bool IsAxeEquipped => equipment != null && equipment.ActiveTool == ToolKind.ExtB;
+
+    /// <summary>Director freeze: plant feet during Dante/boss dialogue (Enter still advances).</summary>
+    public bool DialogueFrozen { get; set; }
     public AgentResult LastAgentResult { get; private set; }
 
     /// <summary>Enable W/S · ↑/↓ hose aim (Level 1 on; greybox can leave default).</summary>
@@ -193,9 +196,9 @@ public class FirefighterCombatController : MonoBehaviour
         // Sync spray sprite + hitbox to the visible stream (overlap uses this next frame / cone same frame).
         UpdateSprayVisual(IsSpraying && !defeated);
 
-        // Plant feet while spraying or mid-axe-swing.
+        // Plant feet while spraying, mid-axe-swing, or dialogue-frozen.
         if (movement != null)
-            movement.MovementLocked = defeated || heat.IsStunned || IsSpraying || IsSwingingAxe;
+            movement.MovementLocked = defeated || heat.IsStunned || IsSpraying || IsSwingingAxe || DialogueFrozen;
 
         if (feedbackTimer > 0f)
             feedbackTimer -= dt;

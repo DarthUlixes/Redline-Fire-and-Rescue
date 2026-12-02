@@ -399,33 +399,31 @@ public class Level2HouseBuilder : MonoBehaviour
                 go.GetComponent<SpriteRenderer>().sortingOrder = order;
             }
 
-            // Procedural evil face — angled brows, glare eyes, jagged grin.
+            // Procedural sinister face — black eyes + black mouth (concept-inspired).
+            var voidBlack = new Color(0.02f, 0.01f, 0.01f, 1f);
             FacePart("BrowL", new Vector3(-0.35f * scale, 0.55f * scale, 0f),
-                new Vector3(0.35f * scale, 0.1f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 12);
+                new Vector3(0.38f * scale, 0.1f * scale, 1f), voidBlack, 12);
             FacePart("BrowR", new Vector3(0.35f * scale, 0.55f * scale, 0f),
-                new Vector3(0.35f * scale, 0.1f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 12);
+                new Vector3(0.38f * scale, 0.1f * scale, 1f), voidBlack, 12);
             var browL = flame.Find("BrowL");
             var browR = flame.Find("BrowR");
             if (browL != null) browL.localRotation = Quaternion.Euler(0f, 0f, 28f);
             if (browR != null) browR.localRotation = Quaternion.Euler(0f, 0f, -28f);
 
             FacePart("EyeL", new Vector3(-0.28f * scale, 0.28f * scale, 0f),
-                new Vector3(0.28f * scale, 0.22f * scale, 1f), new Color(1f, 0.95f, 0.35f), 12);
+                new Vector3(0.3f * scale, 0.24f * scale, 1f), voidBlack, 12);
             FacePart("EyeR", new Vector3(0.28f * scale, 0.28f * scale, 0f),
-                new Vector3(0.28f * scale, 0.22f * scale, 1f), new Color(1f, 0.95f, 0.35f), 12);
-            FacePart("PupilL", new Vector3(-0.28f * scale, 0.26f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 13);
-            FacePart("PupilR", new Vector3(0.28f * scale, 0.26f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.05f, 0.02f, 0.02f), 13);
+                new Vector3(0.3f * scale, 0.24f * scale, 1f), voidBlack, 12);
 
-            FacePart("Mouth", new Vector3(0f, -0.05f * scale, 0f),
-                new Vector3(0.7f * scale, 0.18f * scale, 1f), new Color(0.08f, 0.02f, 0.02f), 12);
-            FacePart("Tooth1", new Vector3(-0.18f * scale, 0.02f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
-            FacePart("Tooth2", new Vector3(0.05f * scale, 0.02f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
-            FacePart("Tooth3", new Vector3(0.28f * scale, 0.02f * scale, 0f),
-                new Vector3(0.12f * scale, 0.14f * scale, 1f), new Color(0.95f, 0.92f, 0.85f), 13);
+            FacePart("Mouth", new Vector3(0f, -0.08f * scale, 0f),
+                new Vector3(0.75f * scale, 0.22f * scale, 1f), voidBlack, 12);
+            // Jagged black grin notches (no white teeth).
+            FacePart("Grin1", new Vector3(-0.22f * scale, 0.02f * scale, 0f),
+                new Vector3(0.14f * scale, 0.16f * scale, 1f), voidBlack, 13);
+            FacePart("Grin2", new Vector3(0.02f * scale, 0.02f * scale, 0f),
+                new Vector3(0.14f * scale, 0.16f * scale, 1f), voidBlack, 13);
+            FacePart("Grin3", new Vector3(0.26f * scale, 0.02f * scale, 0f),
+                new Vector3(0.14f * scale, 0.16f * scale, 1f), voidBlack, 13);
         }
         return fire;
     }

@@ -138,7 +138,10 @@ public class EquipmentSystem : MonoBehaviour
         if ((Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) && CanHotkeySelect(0)) Select(0);
         if ((Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) && CanHotkeySelect(1)) Select(1);
         if ((Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) && CanHotkeySelect(2)) Select(2);
-        if ((Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) && CanHotkeySelect(3)) Select(3);
+        // Hide/lock [4] until Class B (ExtC) has charge from the room pickup.
+        if ((Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) && CanHotkeySelect(3)
+            && GetCharge(ToolKind.ExtC) > 0.01f)
+            Select(3);
 
         if (useSpaceToFire)
             IsUsing = AllowUse && Input.GetKey(KeyCode.Space);

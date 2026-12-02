@@ -217,14 +217,25 @@ public class CombatHUD : MonoBehaviour
         Texture2D[] keyIcons = { iconKey1, iconKey2, iconKey3, iconKey4 };
         string[] keys = { "1", "2", "3", "4" };
         int slots = Mathf.Min(4, eq.Tools.Length);
+        // Hide key4 / Clase B until the room pickup gives ExtC charge.
+        bool showClassB = eq.GetCharge(ToolKind.ExtC) > 0.01f;
+        int visibleSlots = 0;
+        for (int i = 0; i < slots; i++)
+        {
+            if (eq.Tools[i].kind == ToolKind.ExtC && !showClassB) continue;
+            visibleSlots++;
+        }
 
-        float stripW = slots * 92f + 20f;
+        float stripW = visibleSlots * 92f + 20f;
         GUILayout.BeginArea(new Rect(pad, Screen.height - 128f, stripW, 118f));
         GUILayout.BeginHorizontal();
         for (int i = 0; i < slots; i++)
         {
-            bool active = i == eq.ActiveIndex;
             var tool = eq.Tools[i];
+            if (tool.kind == ToolKind.ExtC && !showClassB)
+                continue;
+
+            bool active = i == eq.ActiveIndex;
             string charge;
             if (tool.kind == ToolKind.ExtB)
                 charge = "—";

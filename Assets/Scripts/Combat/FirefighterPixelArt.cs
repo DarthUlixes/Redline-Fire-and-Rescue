@@ -63,6 +63,7 @@ public static class FirefighterPixelArt
 
     static Sprite[] walk;
     static Sprite[] axeWalk;
+    static Sprite[] extWalk;
     static Sprite hoseFwd, hoseUp, hoseDown;
     static Sprite extFwd, extUp, extDown;
     static Sprite axeIdle, axeSwing;
@@ -80,6 +81,13 @@ public static class FirefighterPixelArt
     {
         Ensure();
         return axeWalk[Mathf.Clamp(i, 0, axeWalk.Length - 1)];
+    }
+
+    /// <summary>Walk cycle while ExtA / Class B (ExtC) is equipped.</summary>
+    public static Sprite ExtWalk(int i)
+    {
+        Ensure();
+        return extWalk[Mathf.Clamp(i, 0, extWalk.Length - 1)];
     }
 
     public static Sprite HoseForward { get { Ensure(); return hoseFwd; } }
@@ -135,10 +143,12 @@ public static class FirefighterPixelArt
         ready = true;
         walk = new Sprite[5];
         axeWalk = new Sprite[5];
+        extWalk = new Sprite[5];
         for (int i = 0; i < 5; i++)
         {
             walk[i] = BuildPose(AimKind.HoseFwd, i, true);
             axeWalk[i] = BuildPose(AimKind.AxeIdle, i, true);
+            extWalk[i] = BuildPose(AimKind.ExtFwd, i, true);
         }
         hoseFwd = BuildPose(AimKind.HoseFwd, 0, false);
         hoseUp = BuildPose(AimKind.HoseUp, 0, false);

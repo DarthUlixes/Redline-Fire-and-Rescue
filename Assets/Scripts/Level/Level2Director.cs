@@ -8,7 +8,6 @@ public class Level2Director : MonoBehaviour
 {
     enum Phase
     {
-        PreliminarSplash,
         Intro,
         TeachAxe,
         ClearSmall,
@@ -20,6 +19,7 @@ public class Level2Director : MonoBehaviour
         BossIntroFire,
         BossIntroPickup,
         BossIntroBattlecry,
+        BossAwaitPickup,
         ClearBoss,
         Success,
         Defeat
@@ -52,7 +52,7 @@ public class Level2Director : MonoBehaviour
     [SerializeField] Texture2D iconKeySpace;
     [SerializeField] Texture2D iconKey3;
 
-    Phase phase = Phase.PreliminarSplash;
+    Phase phase = Phase.Intro;
     string title = "Beatriz";
     string body = "";
     bool showDialogue = true;
@@ -110,9 +110,7 @@ public class Level2Director : MonoBehaviour
             name = "ProceduralEvilFireFace"
         };
         var bg = new Color(0.85f, 0.22f, 0.05f, 1f);
-        var dark = new Color(0.06f, 0.02f, 0.02f, 1f);
-        var eye = new Color(1f, 0.92f, 0.3f, 1f);
-        var tooth = new Color(0.95f, 0.92f, 0.85f, 1f);
+        var voidBlack = new Color(0.02f, 0.01f, 0.01f, 1f);
         var px = new Color[s * s];
         for (int i = 0; i < px.Length; i++) px[i] = bg;
 
@@ -124,20 +122,18 @@ public class Level2Director : MonoBehaviour
         }
 
         // Angled brows
-        Fill(8, 42, 18, 4, dark);
-        Fill(38, 42, 18, 4, dark);
-        Fill(10, 44, 14, 3, dark);
-        Fill(40, 44, 14, 3, dark);
-        // Eyes + pupils
-        Fill(12, 28, 14, 12, eye);
-        Fill(38, 28, 14, 12, eye);
-        Fill(16, 30, 6, 8, dark);
-        Fill(42, 30, 6, 8, dark);
-        // Mouth + teeth
-        Fill(14, 12, 36, 10, dark);
-        Fill(18, 16, 6, 7, tooth);
-        Fill(29, 16, 6, 7, tooth);
-        Fill(40, 16, 6, 7, tooth);
+        Fill(8, 42, 18, 4, voidBlack);
+        Fill(38, 42, 18, 4, voidBlack);
+        Fill(10, 44, 14, 3, voidBlack);
+        Fill(40, 44, 14, 3, voidBlack);
+        // Sinister solid black eyes
+        Fill(12, 26, 14, 14, voidBlack);
+        Fill(38, 26, 14, 14, voidBlack);
+        // Black mouth + jagged grin
+        Fill(14, 10, 36, 12, voidBlack);
+        Fill(18, 16, 6, 8, voidBlack);
+        Fill(29, 16, 6, 8, voidBlack);
+        Fill(40, 16, 6, 8, voidBlack);
 
         tex.SetPixels(px);
         tex.Apply(false, true);
@@ -175,7 +171,7 @@ public class Level2Director : MonoBehaviour
             combat.Equipment.AllowUse = false;
             combat.Equipment.AllowHotkeys = false;
         }
-        Enter(Phase.PreliminarSplash);
+        Enter(Phase.Intro);
     }
 
     bool PressContinue() =>
@@ -185,7 +181,7 @@ public class Level2Director : MonoBehaviour
     {
         if (combat == null) return;
 
-        if (phase != Phase.Success && phase != Phase.Defeat && phase != Phase.PreliminarSplash)
+        if (phase != Phase.Success && phase != Phase.Defeat)
         {
             if (combat.Oxygen != null && combat.Oxygen.Failed) { Enter(Phase.Defeat); return; }
             if (combat.Heat != null && combat.Heat.Failed) { Enter(Phase.Defeat); return; }
@@ -193,10 +189,6 @@ public class Level2Director : MonoBehaviour
 
         switch (phase)
         {
-            case Phase.PreliminarSplash:
-                if (PressContinue() || Input.GetKeyDown(KeyCode.Space) || Time.time - phaseEnter > 8f)
-                    Enter(Phase.Intro);
-                break;
             case Phase.Intro:
                 if (Time.time - phaseEnter > 3.2f || PressContinue())
                     Enter(Phase.TeachAxe);
@@ -238,19 +230,22 @@ public class Level2Director : MonoBehaviour
                     Enter(Phase.BossIntroPickup);
                 break;
             case Phase.BossIntroPickup:
-                // Must pick up Class B (ExtC) in this room before the fight unlocks.
-                if (HasClassBCharge() && Time.time - phaseEnter > 0.2f)
+                if (PressContinue() && Time.time - phaseEnter > 0.35f)
                     Enter(Phase.BossIntroBattlecry);
                 break;
             case Phase.BossIntroBattlecry:
                 if (PressContinue() && Time.time - phaseEnter > 0.35f)
+                    Enter(Phase.BossAwaitPickup);
+                break;
+            case Phase.BossAwaitPickup:
+                // Unlocked after dialog — must take Class B in this room.
+                if (HasClassBCharge())
                     Enter(Phase.ClearBoss);
                 break;
             case Phase.ClearBoss:
                 if (!HasClassBCharge())
                 {
-                    // Safety: bounced back if Class B was somehow lost.
-                    Enter(Phase.BossIntroPickup);
+                    Enter(Phase.BossAwaitPickup);
                     break;
                 }
                 if (bossFire != null && bossFire.IsExtinguished &&
@@ -300,6 +295,7 @@ public class Level2Director : MonoBehaviour
 
     void UnlockFullCombat()
     {
+        if (combat != null) combat.DialogueFrozen = false;
         if (combat?.Equipment == null) return;
         combat.Equipment.AllowUse = true;
         combat.Equipment.AllowHotkeys = true;
@@ -309,8 +305,20 @@ public class Level2Director : MonoBehaviour
         showAxeKeyPrompt = false;
     }
 
+    /// <summary>Freeze feet + tools; Enter still advances boss/Dante dialogue.</summary>
     void FreezeCombatForDialogue()
     {
+        if (combat != null) combat.DialogueFrozen = true;
+        if (combat?.Equipment == null) return;
+        combat.Equipment.AllowUse = false;
+        combat.Equipment.AllowHotkeys = false;
+        combat.SetHoseAimEnabled(false);
+        if (combat.Nozzle != null) combat.Nozzle.AllowModeToggle = false;
+    }
+
+    void UnlockWalkOnlyForPickup()
+    {
+        if (combat != null) combat.DialogueFrozen = false;
         if (combat?.Equipment == null) return;
         combat.Equipment.AllowUse = false;
         combat.Equipment.AllowHotkeys = false;
@@ -343,12 +351,8 @@ public class Level2Director : MonoBehaviour
 
         switch (next)
         {
-            case Phase.PreliminarSplash:
-                title = "Nivel 2 (preliminar)";
-                body = "Vista previa / WIP — la casa habitación aún está en construcción. Puedes explorar el layout y los focos, pero no es el nivel final. Oprime Enter (o Espacio) para continuar.";
-                break;
             case Phase.Intro:
-                body = "Nivel 2 (preliminar) — largo acceso hasta la casa. Recarga agua en el hidrante junto al camión ([E]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
+                body = "Nivel 2 — Casa habitación. Recarga agua en el hidrante junto al camión ([E]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
                 break;
             case Phase.TeachAxe:
                 body = LineAxe;
@@ -365,10 +369,10 @@ public class Level2Director : MonoBehaviour
                 body = "¡Ese civil pide ayuda! Acércate, mantén [E] para rescatarlo y déjalo correr al camión.";
                 break;
             case Phase.ClearMid:
-                body = "Extingue el fuego de la sala. La puerta del jefe solo abre cuando los otros focos estén apagados.";
+                body = "Extingue el fuego de la sala. Cuando esté apagado, la puerta libre a la causa del incendio se abrirá.";
                 break;
             case Phase.BossDoor:
-                body = "¡Puerta del jefe libre! Cruza y entra a la sala…";
+                body = "¡Puerta libre a la causa del incendio! Cruza y entra a la sala…";
                 break;
             case Phase.BossIntroChem:
                 FreezeCombatForDialogue();
@@ -383,16 +387,10 @@ public class Level2Director : MonoBehaviour
                 showContinuePrompt = true;
                 break;
             case Phase.BossIntroPickup:
-                // Walk free so the player can take the Class B (ExtC) pickup in this room.
-                if (combat?.Equipment != null)
-                {
-                    combat.Equipment.AllowUse = false;
-                    combat.Equipment.AllowHotkeys = false;
-                }
-                if (combat != null) combat.SetHoseAimEnabled(false);
+                FreezeCombatForDialogue();
                 title = "Dante";
                 body = LineBossPickup;
-                showPickupPrompt = true;
+                showContinuePrompt = true;
                 if (classBPickup != null && !classBTaken)
                     classBPickup.SetActive(true);
                 break;
@@ -402,19 +400,27 @@ public class Level2Director : MonoBehaviour
                 body = LineBossCry;
                 showContinuePrompt = true;
                 break;
+            case Phase.BossAwaitPickup:
+                UnlockWalkOnlyForPickup();
+                title = "Dante";
+                body = "Toma el Extintor Clase B aquí en la sala — [E] cerca del equipo.";
+                showPickupPrompt = true;
+                if (classBPickup != null && !classBTaken)
+                    classBPickup.SetActive(true);
+                break;
             case Phase.ClearBoss:
                 body = "¡Cuidado con las chispas! Agua empeora Clase B — usa Extintor Tipo B [4]. Niebla enfría.";
                 UnlockFullCombat();
                 break;
             case Phase.Success:
-                body = "Vista preliminar completa — civil a salvo y focos controlados. El Nivel 2 final llegará pronto. Buen trabajo, Dante.";
-                if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 2 PRELIMINAR SUCCESS"); }
+                body = "Misión cumplida — civil a salvo y focos controlados. Buen trabajo, Dante.";
+                if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 2 SUCCESS"); }
                 break;
             case Phase.Defeat:
                 title = "Derrota";
-                body = "Misión fallida (preview). Reinicia el nivel para intentarlo de nuevo.";
+                body = "Misión fallida. Reinicia el nivel para intentarlo de nuevo.";
                 GameplaySfx.NotifyGameOver();
-                if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 2 PRELIMINAR DEFEAT"); }
+                if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 2 DEFEAT"); }
                 break;
         }
 
@@ -433,13 +439,6 @@ public class Level2Director : MonoBehaviour
     void OnGUI()
     {
         GUI.depth = -80;
-        DrawPreliminarBadge();
-
-        if (phase == Phase.PreliminarSplash)
-        {
-            DrawSplash();
-            return;
-        }
 
         if (phase == Phase.Success || phase == Phase.Defeat)
         {
@@ -451,66 +450,6 @@ public class Level2Director : MonoBehaviour
 
         if (showDialogue && !string.IsNullOrEmpty(body))
             DrawPanel();
-    }
-
-    void DrawPreliminarBadge()
-    {
-        var style = new GUIStyle(GUI.skin.box)
-        {
-            fontSize = 12,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
-        };
-        GUI.color = new Color(0.95f, 0.75f, 0.2f, 0.92f);
-        GUI.Box(new Rect(Screen.width - 168f, Screen.height - 36f, 156f, 24f), "NIVEL 2 · PRELIMINAR", style);
-        GUI.color = Color.white;
-    }
-
-    void DrawSplash()
-    {
-        GUI.color = new Color(0.02f, 0.03f, 0.05f, 0.78f);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        float w = Mathf.Min(560f, Screen.width - 80f);
-        var bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, alignment = TextAnchor.UpperCenter };
-        var titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 26,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
-        };
-        float bodyH = bodyStyle.CalcHeight(new GUIContent(body), w - 40f) + 8f;
-        float h = 56f + bodyH + 48f;
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
-
-        GUI.color = new Color(0.08f, 0.1f, 0.14f, 0.96f);
-        GUI.Box(rect, GUIContent.none);
-        GUI.color = new Color(0.95f, 0.72f, 0.2f, 1f);
-        GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 4f), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        GUI.Label(new Rect(rect.x + 16f, rect.y + 16f, rect.width - 32f, 36f), title, titleStyle);
-        GUI.Label(new Rect(rect.x + 20f, rect.y + 56f, rect.width - 40f, bodyH), body, bodyStyle);
-
-        float y = rect.yMax - 40f;
-        var tip = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
-        const string prefix = "Oprime:";
-        const string suffix = "para continuar";
-        float prefixW = tip.CalcSize(new GUIContent(prefix)).x + 4f;
-        float suffixW = tip.CalcSize(new GUIContent(suffix)).x + 4f;
-        float keyH = 28f;
-        float keyW = iconKeyEnter != null
-            ? keyH * Mathf.Clamp(iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height), 1f, 2.2f)
-            : 0f;
-        float total = prefixW + keyW + 6f + suffixW;
-        float x = rect.x + (rect.width - total) * 0.5f;
-        GUI.Label(new Rect(x, y, prefixW, keyH), prefix, tip);
-        x += prefixW;
-        if (iconKeyEnter != null)
-            GUI.DrawTexture(new Rect(x, y, keyW, keyH), iconKeyEnter, ScaleMode.ScaleToFit, true);
-        x += keyW + 6f;
-        GUI.Label(new Rect(x, y, suffixW, keyH), suffix, tip);
     }
 
     void DrawPanel()

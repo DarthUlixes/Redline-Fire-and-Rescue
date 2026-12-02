@@ -144,7 +144,7 @@ public class MainMenuController : MonoBehaviour
         if (MenuButton(new Rect(left, cy - 60f, 320f, 48f), "Nivel 1 — Tutorial"))
             LoadLevel(Level1Scene);
 
-        if (MenuButton(new Rect(left, cy + 2f, 320f, 48f), "Nivel 2 — Casa (preliminar)"))
+        if (MenuButton(new Rect(left, cy + 2f, 320f, 48f), "Nivel 2 — Casa habitación"))
             LoadLevel(Level2Scene);
 
         if (MenuButton(new Rect(left, cy + 70f, 320f, 40f), "Atrás"))
