@@ -40,6 +40,7 @@ public static class FireStationMenuArt
 
     static Sprite station, trees, bush, pavement, grass, grassUnder, cone, ladder, cloud, lightOrb, menuSkyBand;
     static Sprite clockHourHand, clockMinuteHand, clockHub;
+    static Sprite trafficCarBody, trafficWheel;
     static Sprite[] mexicoFlagFrames;
     static bool ready;
 
@@ -62,6 +63,9 @@ public static class FireStationMenuArt
     public static Sprite SoftCloud { get { Ensure(); return cloud; } }
     public static Sprite LightOrb { get { Ensure(); return lightOrb; } }
     public static Sprite MenuSkyBand { get { Ensure(); return menuSkyBand; } }
+    /// <summary>Tintable civilian car body (no wheels — wheels are separate for spin).</summary>
+    public static Sprite TrafficCarBody { get { Ensure(); return trafficCarBody; } }
+    public static Sprite TrafficWheel { get { Ensure(); return trafficWheel; } }
 
     public static Sprite MexicoFlagFrame(int i)
     {
@@ -90,6 +94,8 @@ public static class FireStationMenuArt
         clockHourHand = BuildClockHand(3, 11, "MenuClockHour");
         clockMinuteHand = BuildClockHand(2, 14, "MenuClockMinute");
         clockHub = BuildClockHub();
+        trafficCarBody = BuildTrafficCarBody();
+        trafficWheel = BuildTrafficWheel();
     }
 
     static Sprite BuildMenuSkyBand()
@@ -357,6 +363,48 @@ public static class FireStationMenuArt
         Disc(px, w, h, 2, 2, 2, Outline);
         Pixel(px, w, h, 2, 2, White);
         return ToSprite(px, w, h, "MenuClockHub", Ppu, new Vector2(0.5f, 0.5f));
+    }
+
+    static Sprite BuildTrafficCarBody()
+    {
+        // Neutral light body so SpriteRenderer.color tint yields distinct car colors.
+        const int w = 48, h = 22;
+        var px = new Color[w * h];
+        Fill(px, Color.clear);
+        var body = new Color(0.92f, 0.92f, 0.94f, 1f);
+        var bodySh = new Color(0.72f, 0.72f, 0.76f, 1f);
+        var glass = new Color(0.45f, 0.62f, 0.78f, 0.95f);
+        // Chassis
+        Rect(px, w, h, 4, 4, 40, 10, Outline);
+        Rect(px, w, h, 5, 5, 38, 8, body);
+        Rect(px, w, h, 5, 5, 38, 2, bodySh);
+        // Cabin
+        Rect(px, w, h, 16, 12, 18, 8, Outline);
+        Rect(px, w, h, 17, 13, 16, 6, body);
+        Rect(px, w, h, 18, 14, 6, 4, glass);
+        Rect(px, w, h, 26, 14, 6, 4, glass);
+        Rect(px, w, h, 19, 15, 2, 1, White);
+        // Bumper / lights
+        Rect(px, w, h, 42, 7, 3, 3, new Color(1f, 0.85f, 0.35f, 1f));
+        Rect(px, w, h, 3, 7, 2, 3, new Color(0.85f, 0.2f, 0.15f, 1f));
+        // Wheel wells (transparent gaps for spinning wheels)
+        Disc(px, w, h, 12, 4, 5, Color.clear);
+        Disc(px, w, h, 36, 4, 5, Color.clear);
+        return ToSprite(px, w, h, "MenuTrafficCar", Ppu, new Vector2(0.5f, 0f));
+    }
+
+    static Sprite BuildTrafficWheel()
+    {
+        const int w = 10, h = 10;
+        var px = new Color[w * h];
+        Fill(px, Color.clear);
+        Disc(px, w, h, 5, 5, 4, Outline);
+        Disc(px, w, h, 5, 5, 3, new Color(0.14f, 0.14f, 0.16f, 1f));
+        Disc(px, w, h, 5, 5, 1, new Color(0.7f, 0.72f, 0.76f, 1f));
+        // Spoke so spin is visible
+        Rect(px, w, h, 4, 2, 2, 6, new Color(0.55f, 0.56f, 0.6f, 1f));
+        Rect(px, w, h, 2, 4, 6, 2, new Color(0.55f, 0.56f, 0.6f, 1f));
+        return ToSprite(px, w, h, "MenuTrafficWheel", Ppu, new Vector2(0.5f, 0.5f));
     }
 
     static Sprite[] BuildMexicoFlagFrames()

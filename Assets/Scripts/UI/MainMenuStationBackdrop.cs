@@ -34,6 +34,36 @@ public class MainMenuStationBackdrop : MonoBehaviour
     int flagFrame;
     const float StationScale = 1.75f;
 
+    // Road traffic pass (~6s event, random 10–30s gaps; SFX; BGM keeps playing).
+    const float TrafficPassDuration = 6f;
+    Transform trafficRoot;
+    SpriteRenderer trafficBodySr;
+    Transform trafficWheelL;
+    Transform trafficWheelR;
+    AudioSource trafficSfx;
+    AudioClip carPassClip;
+    bool trafficActive;
+    float trafficAge;
+    float trafficStartX;
+    float trafficEndX;
+    float trafficY;
+    float nextTrafficAt;
+    float trafficSpinDir = -1f;
+
+    static readonly Color[] TrafficColors =
+    {
+        new Color(0.85f, 0.18f, 0.16f), // red
+        new Color(0.20f, 0.42f, 0.82f), // blue
+        new Color(0.95f, 0.78f, 0.18f), // yellow
+        new Color(0.22f, 0.62f, 0.32f), // green
+        new Color(0.92f, 0.92f, 0.94f), // white
+        new Color(0.95f, 0.48f, 0.12f), // orange
+        new Color(0.45f, 0.22f, 0.62f), // purple
+        new Color(0.35f, 0.38f, 0.42f), // grey
+        new Color(0.12f, 0.72f, 0.68f), // teal
+        new Color(0.55f, 0.32f, 0.18f), // brown
+    };
+
     public static MainMenuStationBackdrop Ensure()
     {
         var existing = FindObjectOfType<MainMenuStationBackdrop>();
@@ -188,8 +218,105 @@ public class MainMenuStationBackdrop : MonoBehaviour
             truckLights[i] = lg.GetComponent<SpriteRenderer>();
         }
 
+        SetupTraffic(groundY);
+
         layers = list.ToArray();
         FitFullBleed();
+    }
+
+    void SetupTraffic(float groundY)
+    {
+        trafficY = groundY - 0.52f;
+        trafficRoot = MakeSprite("TrafficCar", FireStationMenuArt.TrafficCarBody,
+            new Vector3(-20f, trafficY, 0f), Vector3.one * 1.15f, Color.white, 4).transform;
+        trafficBodySr = trafficRoot.GetComponent<SpriteRenderer>();
+        trafficRoot.gameObject.SetActive(false);
+
+        var wL = MakeSprite("WheelL", FireStationMenuArt.TrafficWheel,
+            Vector3.zero, Vector3.one, Color.white, 5);
+        wL.transform.SetParent(trafficRoot, false);
+        wL.transform.localPosition = new Vector3(-12f / 32f, 4f / 32f, 0f);
+        trafficWheelL = wL.transform;
+
+        var wR = MakeSprite("WheelR", FireStationMenuArt.TrafficWheel,
+            Vector3.zero, Vector3.one, Color.white, 5);
+        wR.transform.SetParent(trafficRoot, false);
+        wR.transform.localPosition = new Vector3(12f / 32f, 4f / 32f, 0f);
+        trafficWheelR = wR.transform;
+
+        trafficSfx = gameObject.AddComponent<AudioSource>();
+        trafficSfx.playOnAwake = false;
+        trafficSfx.loop = false;
+        trafficSfx.spatialBlend = 0f;
+        trafficSfx.volume = 0.7f;
+        carPassClip = Resources.Load<AudioClip>("Audio/car-passing");
+        if (carPassClip == null)
+            Debug.LogWarning("[Redline] Car pass SFX missing at Resources/Audio/car-passing");
+
+        nextTrafficAt = Time.unscaledTime + Random.Range(10f, 30f);
+        trafficActive = false;
+    }
+
+    void StartTrafficPass()
+    {
+        if (trafficRoot == null || cam == null) return;
+
+        float halfW = cam.orthographicSize * Mathf.Max(0.5f, cam.aspect);
+        float margin = 3.5f;
+        bool goRight = Random.value > 0.5f;
+        float left = cam.transform.position.x - halfW - margin;
+        float right = cam.transform.position.x + halfW + margin;
+        trafficStartX = goRight ? left : right;
+        trafficEndX = goRight ? right : left;
+        trafficSpinDir = goRight ? -1f : 1f;
+
+        trafficBodySr.color = TrafficColors[Random.Range(0, TrafficColors.Length)];
+        float sx = Mathf.Abs(trafficRoot.localScale.x);
+        trafficRoot.localScale = new Vector3(goRight ? sx : -sx, Mathf.Abs(trafficRoot.localScale.y), 1f);
+
+        trafficRoot.position = new Vector3(trafficStartX, trafficY, 0f);
+        trafficRoot.gameObject.SetActive(true);
+        trafficAge = 0f;
+        trafficActive = true;
+
+        if (trafficSfx != null && carPassClip != null)
+        {
+            trafficSfx.clip = carPassClip;
+            trafficSfx.Play(); // one-shot pass; garden BGM keeps looping
+        }
+    }
+
+    void UpdateTraffic()
+    {
+        float now = Time.unscaledTime;
+        if (!trafficActive)
+        {
+            if (now >= nextTrafficAt)
+                StartTrafficPass();
+            return;
+        }
+
+        float dt = Time.unscaledDeltaTime;
+        trafficAge += dt;
+        float u = Mathf.Clamp01(trafficAge / TrafficPassDuration);
+        float x = Mathf.Lerp(trafficStartX, trafficEndX, u);
+        trafficRoot.position = new Vector3(x, trafficY, 0f);
+
+        // Spinning wheels (degrees/sec scaled to travel).
+        float spin = trafficSpinDir * 420f * dt;
+        if (trafficWheelL != null)
+            trafficWheelL.Rotate(0f, 0f, spin);
+        if (trafficWheelR != null)
+            trafficWheelR.Rotate(0f, 0f, spin);
+
+        if (u >= 1f)
+        {
+            trafficActive = false;
+            trafficRoot.gameObject.SetActive(false);
+            if (trafficSfx != null && trafficSfx.isPlaying)
+                trafficSfx.Stop();
+            nextTrafficAt = now + Random.Range(10f, 30f);
+        }
     }
 
     Layer MakeLayer(Transform t, float parallax) =>
@@ -329,6 +456,7 @@ public class MainMenuStationBackdrop : MonoBehaviour
         }
 
         UpdateClockHands();
+        UpdateTraffic();
 
         // Truck lights flash
         if (truckLights != null)
