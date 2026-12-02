@@ -44,6 +44,7 @@ public class Level2Director : MonoBehaviour
     [SerializeField] FireGateDoor bossDoor;
     [SerializeField] CivilianRescue civilian;
     [SerializeField] GameObject classBPickup;
+    [SerializeField] ExtinguisherPickup classBPickupComp;
     [SerializeField] Texture2D beatrizPortrait;
     [SerializeField] Texture2D dantePortrait;
     [SerializeField] Texture2D firePortrait;
@@ -61,6 +62,8 @@ public class Level2Director : MonoBehaviour
     bool axeSwung;
     bool showAxeKeyPrompt;
     bool showContinuePrompt;
+    bool showPickupPrompt;
+    bool classBTaken;
 
     public void Bind(FirefighterCombatController c, FireSource small, FireSource mid, FireSource boss,
         FireGateDoor gate, FireGateDoor bossGate, CivilianRescue civ, GameObject classBPickupGo = null)
@@ -73,8 +76,10 @@ public class Level2Director : MonoBehaviour
         bossDoor = bossGate;
         civilian = civ;
         classBPickup = classBPickupGo;
-        if (classBPickup != null)
-            classBPickup.SetActive(false);
+        classBPickupComp = classBPickupGo != null
+            ? classBPickupGo.GetComponent<ExtinguisherPickup>()
+            : null;
+        // Pickup stays in the boss room — do not hide it.
     }
 
     void Awake()
@@ -83,14 +88,83 @@ public class Level2Director : MonoBehaviour
             beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
         if (dantePortrait == null)
             dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
+        // Procedural evil face for Fuego dialogue — never use BossFireFace JPG.
         if (firePortrait == null)
-            firePortrait = Resources.Load<Texture2D>("UI/BossFireFace");
+            firePortrait = BuildProceduralEvilFacePortrait();
         if (iconKeyEnter == null)
             iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
         if (iconKeySpace == null)
             iconKeySpace = Resources.Load<Texture2D>("HUD/icon-key-space");
         if (iconKey3 == null)
             iconKey3 = Resources.Load<Texture2D>("HUD/icon-key-3");
+    }
+
+    /// <summary>Tiny procedural evil-face portrait for Fuego lines (concept-inspired).</summary>
+    static Texture2D BuildProceduralEvilFacePortrait()
+    {
+        const int s = 64;
+        var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp,
+            name = "ProceduralEvilFireFace"
+        };
+        var bg = new Color(0.85f, 0.22f, 0.05f, 1f);
+        var dark = new Color(0.06f, 0.02f, 0.02f, 1f);
+        var eye = new Color(1f, 0.92f, 0.3f, 1f);
+        var tooth = new Color(0.95f, 0.92f, 0.85f, 1f);
+        var px = new Color[s * s];
+        for (int i = 0; i < px.Length; i++) px[i] = bg;
+
+        void Fill(int x0, int y0, int w, int h, Color c)
+        {
+            for (int y = y0; y < y0 + h && y < s; y++)
+            for (int x = x0; x < x0 + w && x < s; x++)
+                if (x >= 0 && y >= 0) px[y * s + x] = c;
+        }
+
+        // Angled brows
+        Fill(8, 42, 18, 4, dark);
+        Fill(38, 42, 18, 4, dark);
+        Fill(10, 44, 14, 3, dark);
+        Fill(40, 44, 14, 3, dark);
+        // Eyes + pupils
+        Fill(12, 28, 14, 12, eye);
+        Fill(38, 28, 14, 12, eye);
+        Fill(16, 30, 6, 8, dark);
+        Fill(42, 30, 6, 8, dark);
+        // Mouth + teeth
+        Fill(14, 12, 36, 10, dark);
+        Fill(18, 16, 6, 7, tooth);
+        Fill(29, 16, 6, 7, tooth);
+        Fill(40, 16, 6, 7, tooth);
+
+        tex.SetPixels(px);
+        tex.Apply(false, true);
+        return tex;
+    }
+
+    bool PlayerCrossedBossDoor()
+    {
+        if (combat == null || bossDoor == null) return true;
+        return bossDoor.IsOpen && combat.transform.position.x > bossDoor.GateX + 0.55f;
+    }
+
+    bool HasClassBCharge()
+    {
+        if (classBTaken) return true;
+        if (classBPickupComp != null && classBPickupComp.IsTaken)
+        {
+            classBTaken = true;
+            return true;
+        }
+        // Pickup may destroy itself after take — fall back to ExtC (Clase B) charge.
+        if (combat?.Equipment != null && combat.Equipment.GetCharge(ToolKind.ExtC) > 1f)
+        {
+            classBTaken = true;
+            return true;
+        }
+        return false;
     }
 
     void Start()
@@ -151,9 +225,8 @@ public class Level2Director : MonoBehaviour
                     Enter(Phase.BossDoor);
                 break;
             case Phase.BossDoor:
-                if (bossDoor != null && bossDoor.IsOpen && Time.time - phaseEnter > 0.8f)
-                    Enter(Phase.BossIntroChem);
-                else if (bossDoor == null || bossDoor.IsOpen)
+                // Dialogue only after the player physically crosses the last door.
+                if (PlayerCrossedBossDoor())
                     Enter(Phase.BossIntroChem);
                 break;
             case Phase.BossIntroChem:
@@ -165,7 +238,8 @@ public class Level2Director : MonoBehaviour
                     Enter(Phase.BossIntroPickup);
                 break;
             case Phase.BossIntroPickup:
-                if (PressContinue() && Time.time - phaseEnter > 0.35f)
+                // Must pick up Class B (ExtC) in this room before the fight unlocks.
+                if (HasClassBCharge() && Time.time - phaseEnter > 0.2f)
                     Enter(Phase.BossIntroBattlecry);
                 break;
             case Phase.BossIntroBattlecry:
@@ -173,6 +247,12 @@ public class Level2Director : MonoBehaviour
                     Enter(Phase.ClearBoss);
                 break;
             case Phase.ClearBoss:
+                if (!HasClassBCharge())
+                {
+                    // Safety: bounced back if Class B was somehow lost.
+                    Enter(Phase.BossIntroPickup);
+                    break;
+                }
                 if (bossFire != null && bossFire.IsExtinguished &&
                     (civilian == null || civilian.IsRescued))
                     Enter(Phase.Success);
@@ -259,6 +339,7 @@ public class Level2Director : MonoBehaviour
         title = "Beatriz";
         showAxeKeyPrompt = false;
         showContinuePrompt = false;
+        showPickupPrompt = false;
 
         switch (next)
         {
@@ -287,7 +368,7 @@ public class Level2Director : MonoBehaviour
                 body = "Extingue el fuego de la sala. La puerta del jefe solo abre cuando los otros focos estén apagados.";
                 break;
             case Phase.BossDoor:
-                body = "¡Puerta del jefe libre! Avanza…";
+                body = "¡Puerta del jefe libre! Cruza y entra a la sala…";
                 break;
             case Phase.BossIntroChem:
                 FreezeCombatForDialogue();
@@ -302,11 +383,17 @@ public class Level2Director : MonoBehaviour
                 showContinuePrompt = true;
                 break;
             case Phase.BossIntroPickup:
-                FreezeCombatForDialogue();
+                // Walk free so the player can take the Class B (ExtC) pickup in this room.
+                if (combat?.Equipment != null)
+                {
+                    combat.Equipment.AllowUse = false;
+                    combat.Equipment.AllowHotkeys = false;
+                }
+                if (combat != null) combat.SetHoseAimEnabled(false);
                 title = "Dante";
                 body = LineBossPickup;
-                showContinuePrompt = true;
-                if (classBPickup != null)
+                showPickupPrompt = true;
+                if (classBPickup != null && !classBTaken)
                     classBPickup.SetActive(true);
                 break;
             case Phase.BossIntroBattlecry:
@@ -435,7 +522,7 @@ public class Level2Director : MonoBehaviour
         float textW = w - pad * 2f - (hasPortrait ? 66f : 0f);
         var bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         float bodyH = Mathf.Max(48f, bodyStyle.CalcHeight(new GUIContent(body), textW) + 4f);
-        bool showPrompt = (phase == Phase.TeachAxe && showAxeKeyPrompt) || showContinuePrompt;
+        bool showPrompt = (phase == Phase.TeachAxe && showAxeKeyPrompt) || showContinuePrompt || showPickupPrompt;
         float promptH = showPrompt ? 30f : 0f;
         float h = pad + 22f + bodyH + promptH + pad;
         if (hasPortrait) h = Mathf.Max(h, 56f + pad * 2f + promptH);
@@ -462,6 +549,19 @@ public class Level2Director : MonoBehaviour
 
         if (phase == Phase.TeachAxe && showAxeKeyPrompt)
             DrawAxeOprime(textLeft, rect.yMax - pad - 26f, rect.width - (textLeft - rect.x) - pad);
+        else if (showPickupPrompt)
+        {
+            var tip = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft
+            };
+            GUI.color = new Color(0.95f, 0.85f, 0.45f, 1f);
+            GUI.Label(new Rect(textLeft, rect.yMax - pad - 26f, rect.width - (textLeft - rect.x) - pad, 24f),
+                "Acércate al Extintor Clase B y pulsa [E] para tomarlo", tip);
+            GUI.color = Color.white;
+        }
         else if (showContinuePrompt)
             DrawEnterOprime(textLeft, rect.yMax - pad - 26f);
     }
