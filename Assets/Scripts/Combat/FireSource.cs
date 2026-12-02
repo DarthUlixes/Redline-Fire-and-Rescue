@@ -147,15 +147,18 @@ public class FireSource : MonoBehaviour
     /// <summary>
     /// Apply extinguishing agent. Returns true if the agent was correct and did work.
     /// </summary>
-    public AgentResult ApplyAgent(ToolKind tool, NozzleMode nozzle, float strength, Vector2 fromWorld)
+    public AgentResult ApplyAgent(ToolKind tool, NozzleMode nozzle, float strength, Vector2 fromWorld, float reachOverride = -1f)
     {
         if (IsExtinguished)
             return AgentResult.AlreadyOut;
 
         float dist = Vector2.Distance(fromWorld, transform.position);
-        float reach = tool == ToolKind.Hose
-            ? (nozzle == NozzleMode.Straight ? 5.5f : 3.2f)
-            : 2.4f;
+        // Prefer caller reach (NozzleSystem.Range). Hardcoded 5.5 was capping Chorro after visual/hit extended.
+        float reach = reachOverride > 0f
+            ? reachOverride
+            : tool == ToolKind.Hose
+                ? (nozzle == NozzleMode.Straight ? 38f : 3.2f)
+                : 2.4f;
 
         if (dist > reach)
             return AgentResult.OutOfRange;

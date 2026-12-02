@@ -470,7 +470,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   mode: 0
-  straightRange: 5.5
+  straightRange: 38
   straightWaterMul: 1.35
   straightStrength: 42
   straightCooling: 0

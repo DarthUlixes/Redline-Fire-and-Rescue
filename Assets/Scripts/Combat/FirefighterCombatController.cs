@@ -275,8 +275,17 @@ public class FirefighterCombatController : MonoBehaviour
             return;
         }
 
-        var result = best.ApplyAgent(tool, mode, strength, origin);
+        float applyReach = tool == ToolKind.Hose
+            ? nozzle.Range + (mode == NozzleMode.Straight ? 2.2f : 0.4f)
+            : 2.4f;
+        var result = best.ApplyAgent(tool, mode, strength, origin, applyReach);
         LastAgentResult = result;
+        if (result == AgentResult.OutOfRange && tool == ToolKind.Hose && mode == NozzleMode.Straight &&
+            Time.frameCount % 60 == 0)
+        {
+            float d = Vector2.Distance(origin, best.transform.position);
+            Debug.Log($"[Chorro] ApplyAgent OutOfRange dist={d:0.00} reach={applyReach:0.00} nozzle.Range={nozzle.Range:0.00}");
+        }
 
         switch (result)
         {
