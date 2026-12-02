@@ -16,6 +16,10 @@ public class CombatHUD : MonoBehaviour
     [SerializeField] Texture2D iconExtintor;
     [SerializeField] Texture2D iconHacha;
     [SerializeField] Texture2D iconIncendios;
+    [SerializeField] Texture2D iconKey1;
+    [SerializeField] Texture2D iconKey2;
+    [SerializeField] Texture2D iconKey3;
+    [SerializeField] Texture2D iconKey4;
 
     static readonly Color BlueUi = new Color(0.35f, 0.72f, 1f);
     static readonly Color GreenUi = new Color(0.35f, 0.9f, 0.4f);
@@ -54,6 +58,10 @@ public class CombatHUD : MonoBehaviour
         if (iconExtintor == null) iconExtintor = Resources.Load<Texture2D>("HUD/icon-extintor");
         if (iconHacha == null) iconHacha = Resources.Load<Texture2D>("HUD/icon-hacha");
         if (iconIncendios == null) iconIncendios = Resources.Load<Texture2D>("HUD/icon-incendios");
+        if (iconKey1 == null) iconKey1 = Resources.Load<Texture2D>("HUD/icon-key-1");
+        if (iconKey2 == null) iconKey2 = Resources.Load<Texture2D>("HUD/icon-key-2");
+        if (iconKey3 == null) iconKey3 = Resources.Load<Texture2D>("HUD/icon-key-3");
+        if (iconKey4 == null) iconKey4 = Resources.Load<Texture2D>("HUD/icon-key-4");
     }
 
     void OnGUI()
@@ -203,7 +211,8 @@ public class CombatHUD : MonoBehaviour
         if (eq == null) return;
 
         Texture2D[] icons = { iconManguera, iconExtintor, iconHacha };
-        string[] keys = { "1", "2", "3" };
+        Texture2D[] keyIcons = { iconKey1, iconKey2, iconKey3, iconKey4 };
+        string[] keys = { "1", "2", "3", "4" };
         int slots = Mathf.Min(3, eq.Tools.Length);
 
         float stripW = slots * 92f + 20f;
@@ -229,13 +238,23 @@ public class CombatHUD : MonoBehaviour
                 GUI.DrawTexture(new Rect(ix, slot.y + 6f, ToolIconSize, ToolIconSize), icons[i], ScaleMode.ScaleToFit, true);
             }
 
-            var keyStyle = new GUIStyle(GUI.skin.label)
+            // Number key PNG (same style as Space/Enter); fallback to digit text.
+            Texture2D keyTex = i < keyIcons.Length ? keyIcons[i] : null;
+            if (keyTex != null)
             {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.UpperLeft
-            };
-            GUI.Label(new Rect(slot.x + 6f, slot.y + 4f, 24f, 18f), keys[i], keyStyle);
+                const float keySz = 22f;
+                GUI.DrawTexture(new Rect(slot.x + 4f, slot.y + 3f, keySz, keySz), keyTex, ScaleMode.ScaleToFit, true);
+            }
+            else
+            {
+                var keyStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 12,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.UpperLeft
+                };
+                GUI.Label(new Rect(slot.x + 6f, slot.y + 4f, 24f, 18f), keys[i], keyStyle);
+            }
 
             var nameStyle = new GUIStyle(GUI.skin.label)
             {

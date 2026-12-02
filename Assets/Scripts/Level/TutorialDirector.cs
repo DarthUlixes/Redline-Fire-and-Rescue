@@ -62,6 +62,10 @@ public class TutorialDirector : MonoBehaviour
     [SerializeField] Texture2D dantePortrait;
     [SerializeField] Texture2D iconKeySpace;
     [SerializeField] Texture2D iconKeyEnter;
+    [SerializeField] Texture2D iconKey1;
+    [SerializeField] Texture2D iconKey2;
+    [SerializeField] Texture2D iconKey3;
+    [SerializeField] Texture2D iconKey4;
 
     Step step = Step.Equip;
     DialogueSpeaker speaker = DialogueSpeaker.None;
@@ -492,6 +496,10 @@ public class TutorialDirector : MonoBehaviour
     {
         if (iconKeySpace == null) iconKeySpace = Resources.Load<Texture2D>("HUD/icon-key-space");
         if (iconKeyEnter == null) iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
+        if (iconKey1 == null) iconKey1 = Resources.Load<Texture2D>("HUD/icon-key-1");
+        if (iconKey2 == null) iconKey2 = Resources.Load<Texture2D>("HUD/icon-key-2");
+        if (iconKey3 == null) iconKey3 = Resources.Load<Texture2D>("HUD/icon-key-3");
+        if (iconKey4 == null) iconKey4 = Resources.Load<Texture2D>("HUD/icon-key-4");
     }
 
     void OnGUI()
@@ -587,6 +595,37 @@ public class TutorialDirector : MonoBehaviour
         // Wait/read countdown intentionally hidden (Jorge).
         if (showSpaceTip || showContinueTip)
             DrawOprimeContinuePrompt(rect);
+        else if (step == Step.Equip)
+            DrawEquipNumberKeyPrompt(rect);
+    }
+
+    void DrawEquipNumberKeyPrompt(Rect dialogueRect)
+    {
+        // Equip beat: show 1 / 2 key PNGs under the panel (hotbar uses the same art).
+        const float keyH = 26f;
+        var style = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 13,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft
+        };
+        float y = dialogueRect.yMax + 4f;
+        float x = dialogueRect.x + 12f;
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+        GUI.Label(new Rect(x, y, 70f, keyH), "Oprime:", style);
+        x += 72f;
+        GUI.color = Color.white;
+        if (iconKey1 != null)
+        {
+            float a = iconKey1.width / (float)Mathf.Max(1, iconKey1.height);
+            GUI.DrawTexture(new Rect(x, y, keyH * Mathf.Clamp(a, 0.8f, 1.6f), keyH), iconKey1, ScaleMode.ScaleToFit, true);
+            x += keyH * 1.4f + 8f;
+        }
+        if (iconKey2 != null)
+        {
+            float a = iconKey2.width / (float)Mathf.Max(1, iconKey2.height);
+            GUI.DrawTexture(new Rect(x, y, keyH * Mathf.Clamp(a, 0.8f, 1.6f), keyH), iconKey2, ScaleMode.ScaleToFit, true);
+        }
     }
 
     void DrawOprimeContinuePrompt(Rect dialogueRect)

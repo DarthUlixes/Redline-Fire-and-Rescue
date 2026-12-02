@@ -326,8 +326,9 @@ public class FirefighterCombatController : MonoBehaviour
         FireSource best = null;
         float bestScore = float.MaxValue;
         float range = tool == ToolKind.Hose ? nozzle.Range : 2.4f;
+        // Fog cone unchanged; Chorro gets a wider half-angle so full fire sprite registers.
         float coneHalf = tool == ToolKind.Hose
-            ? (mode == NozzleMode.Fog ? 32f : 14f)
+            ? (mode == NozzleMode.Fog ? 32f : 26f)
             : 22f;
         Vector2 aim = tool == ToolKind.Hose
             ? GetAimDirection()
@@ -335,9 +336,11 @@ public class FirefighterCombatController : MonoBehaviour
 
         for (int i = 0; i < fires.Length; i++)
         {
-            Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 0.7f) - origin;
+            // Aim at mid-body of fire visual (barrel + flame), not only root.
+            Vector2 toFire = (Vector2)fires[i].transform.position + new Vector2(0f, 1.05f) - origin;
             float dist = toFire.magnitude;
-            if (dist > range + 0.4f) continue;
+            float rangeSlack = tool == ToolKind.Hose && mode == NozzleMode.Straight ? 0.85f : 0.4f;
+            if (dist > range + rangeSlack) continue;
             float angle = Vector2.Angle(aim, toFire);
             if (angle > coneHalf) continue;
             float score = dist + angle * 0.04f;
@@ -457,9 +460,10 @@ public class FirefighterCombatController : MonoBehaviour
 
         float len;
         float thick;
+        bool fog = tool == ToolKind.Hose && nozzle.IsFog;
         if (tool == ToolKind.Hose)
         {
-            if (nozzle.IsFog)
+            if (fog)
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterFog;
                 len = nozzle.Range * 0.55f;
@@ -469,7 +473,7 @@ public class FirefighterCombatController : MonoBehaviour
             {
                 sprayRenderer.sprite = FirefighterPixelArt.WaterStream;
                 len = nozzle.Range * 0.62f;
-                thick = 0.85f;
+                thick = 0.85f; // visual thickness unchanged
             }
         }
         else
@@ -485,8 +489,23 @@ public class FirefighterCombatController : MonoBehaviour
         if (sprayHitbox != null)
         {
             float absLen = Mathf.Abs(len);
-            sprayHitbox.size = new Vector2(absLen * 0.92f, thick * 0.5f);
-            sprayHitbox.offset = new Vector2(absLen * 0.46f, 0f);
+            if (fog)
+            {
+                // Niebla: keep previous hitbox (do not expand).
+                sprayHitbox.size = new Vector2(absLen * 0.92f, thick * 0.5f);
+                sprayHitbox.offset = new Vector2(absLen * 0.46f, 0f);
+            }
+            else if (tool == ToolKind.Hose)
+            {
+                // Chorro: taller/longer hitbox so damage covers full fire sprite (barrel+flame).
+                sprayHitbox.size = new Vector2(absLen * 1.05f, 2.35f);
+                sprayHitbox.offset = new Vector2(absLen * 0.52f, 0.15f);
+            }
+            else
+            {
+                sprayHitbox.size = new Vector2(absLen * 0.92f, thick * 0.5f);
+                sprayHitbox.offset = new Vector2(absLen * 0.46f, 0f);
+            }
         }
     }
 }
