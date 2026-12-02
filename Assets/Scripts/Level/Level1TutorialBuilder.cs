@@ -73,28 +73,35 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Hydrant on sidewalk further right of truck (Jorge green-line X). Height = HydrantY.
-        // Manual tweak: select "Hydrant" → Transform.y / BoxCollider2D Size+Offset; or edit HydrantY.
-        var hydrantSprite = LoadHydrantSpriteBottomPivot();
-        var hydrantGo = CreateSprite("Hydrant", new Vector3(HydrantX, HydrantY, 0f),
-            new Vector3(HydrantScale, HydrantScale, 1f),
-            hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
-        var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
-        hydrantSr.sortingOrder = 5;
-        if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
-            hydrantSr.sprite.texture.filterMode = FilterMode.Point;
-        // Snap sprite bottom to HydrantY (works for bottom- or center-pivot sprites).
-        float bottom = hydrantSr.bounds.min.y;
-        hydrantGo.transform.position = new Vector3(HydrantX, HydrantY + (HydrantY - bottom), 0f);
-        var hCol = hydrantGo.AddComponent<BoxCollider2D>();
-        hCol.isTrigger = true;
-        // Local size scaled up so world interact radius stays usable at ×0.3375.
-        hCol.size = new Vector2(6.5f, 5.5f);
-        hCol.offset = new Vector2(0f, 2.4f);
-        var hydrant = hydrantGo.AddComponent<HydrantInteractable>();
-        hydrant.BindTruck(water);
-        hydrant.SpanishLabels = true;
-        hydrant.AllowInteract = false;
+        // Hydrant on sidewalk (X fixed; Y = HydrantY). Never throw — blank Game view was Build abort here.
+        HydrantInteractable hydrant = null;
+        try
+        {
+            var hydrantSprite = LoadHydrantSpriteBottomPivot();
+            // Clamp seat Y so hydrant stays near floor edge; does not drive the camera.
+            float seatY = Mathf.Clamp(HydrantY, GroundTopY - 1.25f, GroundTopY + 0.25f);
+            var hydrantGo = CreateSprite("Hydrant", new Vector3(HydrantX, seatY, 0f),
+                new Vector3(HydrantScale, HydrantScale, 1f),
+                hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
+            var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
+            hydrantSr.sortingOrder = 5;
+            if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
+                hydrantSr.sprite.texture.filterMode = FilterMode.Point;
+            float bottom = hydrantSr.bounds.min.y;
+            hydrantGo.transform.position = new Vector3(HydrantX, seatY + (seatY - bottom), 0f);
+            var hCol = hydrantGo.AddComponent<BoxCollider2D>();
+            hCol.isTrigger = true;
+            hCol.size = new Vector2(6.5f, 5.5f);
+            hCol.offset = new Vector2(0f, 2.4f);
+            hydrant = hydrantGo.AddComponent<HydrantInteractable>();
+            hydrant.BindTruck(water);
+            hydrant.SpanishLabels = true;
+            hydrant.AllowInteract = false;
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("Hydrant spawn failed (continuing Build): " + e.Message);
+        }
 
         // Class A fire far down the runway — walk time before engagement.
         var fireGo = new GameObject("Fire_ClassA");
@@ -199,29 +206,39 @@ public class Level1TutorialBuilder : MonoBehaviour
             return sp;
         }
         tex.filterMode = FilterMode.Point;
-        // Crop transparent padding so opaque feet sit on HydrantY (full 1000² had ~15px empty bottom).
-        int x0 = 0, y0 = 0, x1 = tex.width - 1, y1 = tex.height - 1;
-        var px = tex.GetPixels32();
-        int w = tex.width, h = tex.height;
-        bool RowEmpty(int y)
+        // Bottom-center pivot. Crop pad only when readable — GetPixels32 on non-readable aborts Build.
+        var rect = new Rect(0, 0, tex.width, tex.height);
+        if (tex.isReadable)
         {
-            int row = y * w;
-            for (int x = 0; x < w; x++)
-                if (px[row + x].a > 8) return false;
-            return true;
+            try
+            {
+                int x0 = 0, y0 = 0, x1 = tex.width - 1, y1 = tex.height - 1;
+                var px = tex.GetPixels32();
+                int w = tex.width, h = tex.height;
+                bool RowEmpty(int y)
+                {
+                    int row = y * w;
+                    for (int x = 0; x < w; x++)
+                        if (px[row + x].a > 8) return false;
+                    return true;
+                }
+                bool ColEmpty(int x)
+                {
+                    for (int y = 0; y < h; y++)
+                        if (px[y * w + x].a > 8) return false;
+                    return true;
+                }
+                while (y0 < y1 && RowEmpty(y0)) y0++;
+                while (y1 > y0 && RowEmpty(y1)) y1--;
+                while (x0 < x1 && ColEmpty(x0)) x0++;
+                while (x1 > x0 && ColEmpty(x1)) x1--;
+                rect = new Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+            }
+            catch
+            {
+                rect = new Rect(0, 0, tex.width, tex.height);
+            }
         }
-        bool ColEmpty(int x)
-        {
-            for (int y = 0; y < h; y++)
-                if (px[y * w + x].a > 8) return false;
-            return true;
-        }
-        while (y0 < y1 && RowEmpty(y0)) y0++;
-        while (y1 > y0 && RowEmpty(y1)) y1--;
-        while (x0 < x1 && ColEmpty(x0)) x0++;
-        while (x1 > x0 && ColEmpty(x1)) x1--;
-        var rect = new Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-        // Bottom-center pivot so y = HydrantY sits flush on the sidewalk.
         return Sprite.Create(tex, rect, new Vector2(0.5f, 0f), 64f);
     }
 
