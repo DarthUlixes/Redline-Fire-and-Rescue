@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Three full-bleed credit screens (exactly 7s each). Used after Level 3 blackout
-/// and from the main-menu Créditos button. BGM loops across slides when available.
+/// Three credit screens (exactly 7s each), black split layout: text one side, image the other
+/// (sides alternate each slide). Used after Level 3 blackout and from main-menu Créditos.
 /// Esc or click skips the current slide.
 /// </summary>
 public class CreditsSequence : MonoBehaviour
@@ -172,94 +172,96 @@ public class CreditsSequence : MonoBehaviour
         GUI.depth = -200;
 
         float fade = Mathf.Clamp01((Time.unscaledTime - slideEnter) / FadeInSeconds);
-        DrawFullBleed(slideIndex, fade);
-        DrawSlideText(slideIndex, fade);
+
+        // Full black canvas
+        GUI.color = Color.black;
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        float pad = Mathf.Max(24f, Screen.width * 0.03f);
+        float midGap = Mathf.Max(16f, Screen.width * 0.02f);
+        float halfW = (Screen.width - pad * 2f - midGap) * 0.5f;
+        float panelH = Screen.height - pad * 2f;
+        float leftX = pad;
+        float rightX = pad + halfW + midGap;
+        float panelY = pad;
+
+        // Slide 0,2: text left / image right. Slide 1: swapped.
+        bool textOnLeft = (slideIndex % 2) == 0;
+        var textRect = new Rect(textOnLeft ? leftX : rightX, panelY, halfW, panelH);
+        var imageRect = new Rect(textOnLeft ? rightX : leftX, panelY, halfW, panelH);
+
+        DrawContainedImage(slideIndex, imageRect, fade);
+        DrawSlideText(slideIndex, textRect, fade);
 
         var tip = new GUIStyle(GUI.skin.label)
         {
             fontSize = 13,
             alignment = TextAnchor.MiddleCenter
         };
-        tip.normal.textColor = new Color(0.92f, 0.9f, 0.84f, 0.75f * fade);
-        ShadowLabel(new Rect(0f, Screen.height - 40f, Screen.width, 28f),
-            "Esc o clic: siguiente · Continúa sola a los 7 s", tip);
+        tip.normal.textColor = new Color(0.75f, 0.78f, 0.82f, 0.7f * fade);
+        GUI.Label(new Rect(0f, Screen.height - 36f, Screen.width, 24f), "Esc o clic: siguiente", tip);
     }
 
-    void DrawFullBleed(int index, float fade)
+    void DrawContainedImage(int index, Rect panel, float fade)
     {
-        GUI.color = Color.black;
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
         var tex = backgrounds != null && index >= 0 && index < backgrounds.Length
             ? backgrounds[index]
             : null;
         if (tex == null) return;
 
-        GUI.color = new Color(1f, 1f, 1f, fade);
-        // Cover: crop to fill, keep subject readable
-        float screenAspect = Screen.width / (float)Mathf.Max(1, Screen.height);
-        float texAspect = tex.width / (float)Mathf.Max(1, tex.height);
-        float w = Screen.width;
-        float h = Screen.height;
-        float x = 0f;
-        float y = 0f;
-        if (texAspect > screenAspect)
+        float aspect = tex.width / (float)Mathf.Max(1, tex.height);
+        float maxW = panel.width;
+        float maxH = panel.height;
+        float w = maxW;
+        float h = w / aspect;
+        if (h > maxH)
         {
-            w = Screen.height * texAspect;
-            x = (Screen.width - w) * 0.5f;
+            h = maxH;
+            w = h * aspect;
         }
-        else
-        {
-            h = Screen.width / texAspect;
-            y = (Screen.height - h) * 0.5f;
-        }
-        GUI.DrawTexture(new Rect(x, y, w, h), tex, ScaleMode.StretchToFill, true);
-        GUI.color = Color.white;
+        float x = panel.x + (panel.width - w) * 0.5f;
+        float y = panel.y + (panel.height - h) * 0.5f;
 
-        // Soft bottom/top vignette so cream text stays readable
-        GUI.color = new Color(0f, 0f, 0f, 0.42f * fade);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height * 0.22f), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(0, Screen.height * 0.72f, Screen.width, Screen.height * 0.28f), Texture2D.whiteTexture);
+        GUI.color = new Color(1f, 1f, 1f, fade);
+        GUI.DrawTexture(new Rect(x, y, w, h), tex, ScaleMode.ScaleToFit, true);
         GUI.color = Color.white;
     }
 
-    void DrawSlideText(int index, float fade)
+    void DrawSlideText(int index, Rect panel, float fade)
     {
         var cream = new Color(0.96f, 0.93f, 0.86f, fade);
-        var title = LabelStyle(34, FontStyle.Bold, TextAnchor.UpperCenter);
+        var title = LabelStyle(32, FontStyle.Bold, TextAnchor.UpperLeft);
         title.normal.textColor = cream;
-        var body = LabelStyle(20, FontStyle.Normal, TextAnchor.UpperCenter);
+        var body = LabelStyle(18, FontStyle.Normal, TextAnchor.UpperLeft);
         body.normal.textColor = cream;
-        var bodyBold = LabelStyle(22, FontStyle.Bold, TextAnchor.UpperCenter);
+        var bodyBold = LabelStyle(20, FontStyle.Bold, TextAnchor.UpperLeft);
         bodyBold.normal.textColor = cream;
 
-        float cx = Screen.width * 0.5f;
-        float midY = Screen.height * 0.38f;
+        float inset = Mathf.Max(12f, panel.width * 0.06f);
+        float x = panel.x + inset;
+        float w = panel.width - inset * 2f;
+        float y = panel.y + panel.height * 0.18f;
 
         switch (index)
         {
             case 0:
             {
-                ShadowLabel(new Rect(0, Screen.height * 0.08f, Screen.width, 44f), "CRÉDITOS", title);
-                float y = Screen.height * 0.18f;
-                ShadowLabel(new Rect(40f, y, Screen.width - 80f, 32f),
-                    "Materia: Creación de Videojuegos", bodyBold);
-                y += 36f;
-                ShadowLabel(new Rect(40f, y, Screen.width - 80f, 32f),
-                    "Carrera: IDGS", bodyBold);
-                y += 40f;
-                ShadowLabel(new Rect(40f, y, Screen.width - 80f, 32f),
-                    "Colaboración con Bomberos Tlajomulco", body);
+                ShadowLabel(new Rect(x, y, w, 40f), "CRÉDITOS", title);
+                y += 52f;
+                ShadowLabel(new Rect(x, y, w, 30f), "Materia: Creación de Videojuegos", bodyBold);
+                y += 34f;
+                ShadowLabel(new Rect(x, y, w, 30f), "Carrera: IDGS", bodyBold);
+                y += 38f;
+                ShadowLabel(new Rect(x, y, w, 48f), "Colaboración con Bomberos Tlajomulco", body);
 
                 if (logo != null)
                 {
-                    float logoH = Mathf.Clamp(Screen.height * 0.14f, 64f, 110f);
+                    float logoH = Mathf.Clamp(panel.height * 0.16f, 56f, 100f);
                     float aspect = logo.width / (float)Mathf.Max(1, logo.height);
-                    float logoW = logoH * aspect;
-                    // Bottom-left — keep truck / neon on the right clear
-                    float lx = Mathf.Max(24f, Screen.width * 0.04f);
-                    float ly = Screen.height - logoH - Mathf.Max(48f, Screen.height * 0.08f);
+                    float logoW = Mathf.Min(logoH * aspect, w);
+                    float lx = x;
+                    float ly = panel.yMax - logoH - inset - 28f;
                     GUI.color = new Color(1f, 1f, 1f, fade);
                     GUI.DrawTexture(new Rect(lx, ly, logoW, logoH), logo, ScaleMode.ScaleToFit, true);
                     GUI.color = Color.white;
@@ -268,19 +270,19 @@ public class CreditsSequence : MonoBehaviour
             }
             case 1:
             {
-                ShadowLabel(new Rect(40f, midY - 28f, Screen.width - 80f, 36f),
-                    "Líder de desarrollo: Dead Line Jesus", bodyBold);
-                ShadowLabel(new Rect(40f, midY + 24f, Screen.width - 80f, 36f),
-                    "Programadores: Gero y Jorge", bodyBold);
+                y = panel.y + panel.height * 0.32f;
+                ShadowLabel(new Rect(x, y, w, 36f), "Líder de desarrollo: Dead Line Jesus", bodyBold);
+                y += 44f;
+                ShadowLabel(new Rect(x, y, w, 36f), "Programadores: Gero y Jorge", bodyBold);
                 break;
             }
             default:
             {
-                var thanks = LabelStyle(26, FontStyle.Bold, TextAnchor.MiddleCenter);
+                var thanks = LabelStyle(24, FontStyle.Bold, TextAnchor.MiddleLeft);
                 thanks.normal.textColor = cream;
                 thanks.wordWrap = true;
-                ShadowLabel(new Rect(48f, midY - 20f, Screen.width - 96f, 80f),
-                    "Y gracias a ti, jugador, por jugar", thanks);
+                float ty = panel.y + panel.height * 0.35f;
+                ShadowLabel(new Rect(x, ty, w, 90f), "Y gracias a ti, jugador, por jugar", thanks);
                 break;
             }
         }
