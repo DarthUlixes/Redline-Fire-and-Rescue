@@ -81,6 +81,13 @@ public class GameplaySfx : MonoBehaviour
         sfx.PlayLevelClearOnce();
     }
 
+    /// <summary>Stop level-clear radio early (e.g. L3 Continuar into blackout/credits).</summary>
+    public static void StopLevelClearRadio()
+    {
+        var sfx = Ensure();
+        sfx.StopLevelClear();
+    }
+
     void Awake()
     {
         if (instance != null && instance != this)
@@ -272,5 +279,11 @@ public class GameplaySfx : MonoBehaviour
         StopLoop(extSrc);
         if (levelClearClip == null || oneshotSrc == null) return;
         oneshotSrc.PlayOneShot(levelClearClip, 0.9f);
+    }
+
+    void StopLevelClear()
+    {
+        if (oneshotSrc != null && oneshotSrc.isPlaying)
+            oneshotSrc.Stop();
     }
 }

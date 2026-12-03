@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Level 3 — fábrica. Beatriz dialogue; Enter hides mid-mission lines.
-/// Win: Beatriz coffee line → Continuar → 5s black → credits (left text, right diner fade + jazz loop).
+/// Win: Beatriz result lines + café append → Continuar (stops clear radio) → 5s black → credits.
 /// </summary>
 public class Level3Director : MonoBehaviour
 {
@@ -293,11 +293,13 @@ public class Level3Director : MonoBehaviour
             case Phase.Success:
                 FreezeCombatForDialogue();
                 title = "Beatriz";
-                body = LineWinCoffee;
+                // Keep mission-result lines; append café invite (do not replace).
+                body = SuccessCopy() + "\n\n" + LineWinCoffee;
                 showDialogue = true;
                 showContinuePrompt = false; // Continuar button finishes the beat
                 enterFinishesLine = false;
                 GameplaySfx.NotifyLevelClear();
+                GameplaySfx.NotifyBeatrizRadio(body);
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 SUCCESS"); }
                 break;
             case Phase.Blackout:
@@ -318,6 +320,17 @@ public class Level3Director : MonoBehaviour
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 DEFEAT"); }
                 break;
         }
+    }
+
+    string SuccessCopy()
+    {
+        bool upSaved = civUpstairs != null && civUpstairs.IsRescued;
+        bool upLost = civUpstairs != null && civUpstairs.HasPerished;
+        if (upSaved)
+            return "Misión cumplida — piso despejado, jefe Clase A caído y el civil del mezanine a salvo. Excelente trabajo, Dante.";
+        if (upLost)
+            return "Misión cumplida en el piso, pero el civil del mezanine no sobrevivió. Aprende de ello para la próxima.";
+        return "Misión cumplida — civiles del piso a salvo y jefe controlado. El rescate del mezanine quedó pendiente.";
     }
 
     void StartCafeJazz()
@@ -531,6 +544,7 @@ public class Level3Director : MonoBehaviour
             if (GUI.Button(cont, "Continuar", btnStyle))
             {
                 Time.timeScale = 1f;
+                GameplaySfx.StopLevelClearRadio();
                 Enter(Phase.Blackout);
             }
             if (GUI.Button(restart, "Reiniciar", btnStyle))
