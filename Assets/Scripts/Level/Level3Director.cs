@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 3 — fábrica. Beatriz dialogue restored; panel hides when player finishes
-/// the line with Enter. L3 only — does not change L1/L2 directors.
+/// Level 3 — fábrica. Beatriz dialogue; Enter hides mid-mission lines.
+/// Win: Beatriz coffee line → Continuar → 5s black → credits (left text, right diner fade + jazz loop).
 /// </summary>
 public class Level3Director : MonoBehaviour
 {
@@ -17,8 +17,22 @@ public class Level3Director : MonoBehaviour
         BossIntro,
         ClearBoss,
         Success,
+        Blackout,
+        Credits,
         Defeat
     }
+
+    const float BlackoutSeconds = 5f;
+    const float DinerFadeSeconds = 2.8f;
+    const string LineWinCoffee = "Qué guardia tan pesada… ¿café para relajarnos?";
+    const string CreditsBody =
+        "REDLINE: FIRE & RESCUE\n\n" +
+        "Equipo\n" +
+        "Luis Geronimo Fernandez Alonso\n" +
+        "Jorge Alonso Romo De Vivar Rosas\n" +
+        "Jesus Antonio Uribe Maravel\n\n" +
+        "IDGS · Creación de Videojuegos\n" +
+        "Curso 10mo";
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource fireA1;
@@ -35,17 +49,20 @@ public class Level3Director : MonoBehaviour
     [SerializeField] Texture2D beatrizPortrait;
     [SerializeField] Texture2D dantePortrait;
     [SerializeField] Texture2D iconKeyEnter;
+    [SerializeField] Texture2D dinerTex;
+    [SerializeField] AudioClip cafeJazz;
 
     Phase phase = Phase.Intro;
     string title = "Beatriz";
     string body = "";
     bool showDialogue;
     bool showContinuePrompt;
-    /// <summary>Enter finishes the current line and hides the Beatriz/Dante panel.</summary>
     bool enterFinishesLine;
     float phaseEnter;
     bool endLogged;
     bool upstairsPerishAnnounced;
+    float dinerFade;
+    AudioSource cafeSource;
 
     public void Bind(
         FirefighterCombatController c,
@@ -76,6 +93,15 @@ public class Level3Director : MonoBehaviour
             dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
         if (iconKeyEnter == null)
             iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
+        if (dinerTex == null)
+            dinerTex = Resources.Load<Texture2D>("UI/dante-beatriz-diner-final");
+        if (cafeJazz == null)
+            cafeJazz = Resources.Load<AudioClip>("Audio/cafe-jazz-diner");
+    }
+
+    void OnDestroy()
+    {
+        StopCafeJazz();
     }
 
     bool PressContinue() =>
@@ -103,16 +129,16 @@ public class Level3Director : MonoBehaviour
 
     void Update()
     {
-        if (combat == null) return;
+        if (combat == null && phase != Phase.Blackout && phase != Phase.Credits) return;
 
-        if (phase != Phase.Success && phase != Phase.Defeat)
+        if (phase != Phase.Success && phase != Phase.Defeat &&
+            phase != Phase.Blackout && phase != Phase.Credits)
         {
             if (combat.Oxygen != null && combat.Oxygen.Failed) { Enter(Phase.Defeat); return; }
             if (combat.Heat != null && combat.Heat.Failed) { Enter(Phase.Defeat); return; }
             MaybeAnnounceUpstairsPerish();
         }
 
-        // Enter finishes the visible line → hide panel (Beatriz / Dante).
         if (showDialogue && enterFinishesLine && PressContinue() && Time.time - phaseEnter > 0.25f)
         {
             FinishCurrentLine();
@@ -122,7 +148,6 @@ public class Level3Director : MonoBehaviour
         switch (phase)
         {
             case Phase.Intro:
-                // Advances only via Enter on the intro line (FinishCurrentLine).
                 break;
             case Phase.ClearGround:
                 if (IsOut(fireA1) && IsOut(fireB1))
@@ -141,7 +166,6 @@ public class Level3Director : MonoBehaviour
                     Enter(Phase.BossIntro);
                 break;
             case Phase.BossIntro:
-                // Advances via Enter (FinishCurrentLine → ClearBoss).
                 break;
             case Phase.ClearBoss:
                 if (bossFire != null && bossFire.IsExtinguished && RequiredCivsRescued())
@@ -149,12 +173,18 @@ public class Level3Director : MonoBehaviour
                 break;
             case Phase.Success:
             case Phase.Defeat:
-                if (combat.Equipment != null) combat.Equipment.AllowUse = false;
+                if (combat != null && combat.Equipment != null) combat.Equipment.AllowUse = false;
+                break;
+            case Phase.Blackout:
+                if (Time.time - phaseEnter >= BlackoutSeconds)
+                    Enter(Phase.Credits);
+                break;
+            case Phase.Credits:
+                dinerFade = Mathf.Clamp01((Time.time - phaseEnter) / DinerFadeSeconds);
                 break;
         }
     }
 
-    /// <summary>Player finished the last (current) line with Enter — hide panel and advance gated beats.</summary>
     void FinishCurrentLine()
     {
         showDialogue = false;
@@ -261,13 +291,22 @@ public class Level3Director : MonoBehaviour
                 ShowBeatrizLine("¡Derriba al jefe Clase A! Cuando caiga, misión cumplida.");
                 break;
             case Phase.Success:
+                FreezeCombatForDialogue();
                 title = "Beatriz";
-                body = SuccessCopy();
+                body = LineWinCoffee;
                 showDialogue = true;
-                showContinuePrompt = true;
-                enterFinishesLine = true; // Enter hides Beatriz result line; buttons stay
+                showContinuePrompt = false; // Continuar button finishes the beat
+                enterFinishesLine = false;
                 GameplaySfx.NotifyLevelClear();
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 SUCCESS"); }
+                break;
+            case Phase.Blackout:
+                showDialogue = false;
+                body = "";
+                break;
+            case Phase.Credits:
+                dinerFade = 0f;
+                StartCafeJazz();
                 break;
             case Phase.Defeat:
                 title = "Derrota";
@@ -281,15 +320,29 @@ public class Level3Director : MonoBehaviour
         }
     }
 
-    string SuccessCopy()
+    void StartCafeJazz()
     {
-        bool upSaved = civUpstairs != null && civUpstairs.IsRescued;
-        bool upLost = civUpstairs != null && civUpstairs.HasPerished;
-        if (upSaved)
-            return "Misión cumplida — piso despejado, jefe Clase A caído y el civil del mezanine a salvo. Excelente trabajo, Dante.";
-        if (upLost)
-            return "Misión cumplida en el piso, pero el civil del mezanine no sobrevivió. Aprende de ello para la próxima.";
-        return "Misión cumplida — civiles del piso a salvo y jefe controlado. El rescate del mezanine quedó pendiente.";
+        if (cafeJazz == null) return;
+        if (cafeSource == null)
+        {
+            var go = new GameObject("CafeJazzBgm");
+            go.transform.SetParent(transform, false);
+            cafeSource = go.AddComponent<AudioSource>();
+            cafeSource.playOnAwake = false;
+            cafeSource.loop = true;
+            cafeSource.spatialBlend = 0f;
+            cafeSource.volume = 0.72f;
+        }
+        cafeSource.clip = cafeJazz;
+        cafeSource.loop = true;
+        if (!cafeSource.isPlaying)
+            cafeSource.Play();
+    }
+
+    void StopCafeJazz()
+    {
+        if (cafeSource != null && cafeSource.isPlaying)
+            cafeSource.Stop();
     }
 
     Texture2D ActivePortrait()
@@ -302,6 +355,21 @@ public class Level3Director : MonoBehaviour
     void OnGUI()
     {
         GUI.depth = -80;
+
+        if (phase == Phase.Blackout)
+        {
+            GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            return;
+        }
+
+        if (phase == Phase.Credits)
+        {
+            DrawCredits();
+            return;
+        }
+
         if (phase == Phase.Success || phase == Phase.Defeat)
         {
             if (showDialogue && !string.IsNullOrEmpty(body))
@@ -312,6 +380,80 @@ public class Level3Director : MonoBehaviour
 
         if (showDialogue && !string.IsNullOrEmpty(body))
             DrawPanel();
+    }
+
+    void DrawCredits()
+    {
+        GUI.color = new Color(0.06f, 0.07f, 0.09f, 1f);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        float mid = Screen.width * 0.48f;
+        float pad = Mathf.Max(28f, Screen.width * 0.04f);
+
+        // Left: credits text
+        var head = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 22,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.UpperLeft,
+            wordWrap = true
+        };
+        head.normal.textColor = new Color(0.95f, 0.9f, 0.82f);
+        var bodyStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 16,
+            alignment = TextAnchor.UpperLeft,
+            wordWrap = true
+        };
+        bodyStyle.normal.textColor = new Color(0.88f, 0.9f, 0.94f);
+
+        float leftW = mid - pad * 1.2f;
+        GUI.Label(new Rect(pad, Screen.height * 0.14f, leftW, 40f), "Créditos", head);
+        GUI.Label(new Rect(pad, Screen.height * 0.22f, leftW, Screen.height * 0.6f), CreditsBody, bodyStyle);
+
+        // Right: diner image fade-in
+        if (dinerTex != null)
+        {
+            float imgMaxW = Screen.width - mid - pad;
+            float imgMaxH = Screen.height * 0.72f;
+            float aspect = dinerTex.width / (float)Mathf.Max(1, dinerTex.height);
+            float imgW = imgMaxW;
+            float imgH = imgW / aspect;
+            if (imgH > imgMaxH)
+            {
+                imgH = imgMaxH;
+                imgW = imgH * aspect;
+            }
+            float ix = mid + (Screen.width - mid - imgW) * 0.5f;
+            float iy = (Screen.height - imgH) * 0.5f;
+            GUI.color = new Color(1f, 1f, 1f, dinerFade);
+            GUI.DrawTexture(new Rect(ix, iy, imgW, imgH), dinerTex, ScaleMode.ScaleToFit, true);
+            GUI.color = Color.white;
+        }
+
+        var tip = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 14,
+            alignment = TextAnchor.MiddleCenter
+        };
+        tip.normal.textColor = new Color(0.75f, 0.78f, 0.82f);
+        GUI.Label(new Rect(0, Screen.height - 52f, Screen.width, 28f),
+            "Gracias por jugar · Esc o clic: menú", tip);
+
+        if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+            GoMainMenu();
+        if (GUI.Button(new Rect(Screen.width * 0.5f - 110f, Screen.height - 88f, 220f, 36f), "Menú principal"))
+            GoMainMenu();
+    }
+
+    static void GoMainMenu()
+    {
+        Time.timeScale = 1f;
+        if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
+            SceneManager.LoadScene(MainMenuController.SceneName);
+        else
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     void DrawPanel()
@@ -384,15 +526,12 @@ public class Level3Director : MonoBehaviour
         float gap = 14f;
         if (phase == Phase.Success)
         {
-            var menu = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
+            var cont = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
             var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
-            if (GUI.Button(menu, "Menú principal", btnStyle))
+            if (GUI.Button(cont, "Continuar", btnStyle))
             {
                 Time.timeScale = 1f;
-                if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
-                    SceneManager.LoadScene(MainMenuController.SceneName);
-                else
-                    SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                Enter(Phase.Blackout);
             }
             if (GUI.Button(restart, "Reiniciar", btnStyle))
             {
