@@ -271,9 +271,10 @@ public class CreditsSequence : MonoBehaviour
             case 1:
             {
                 y = panel.y + panel.height * 0.32f;
-                ShadowLabel(new Rect(x, y, w, 36f), "Líder de desarrollo: Dead Line Jesus", bodyBold);
+                ShadowLabel(new Rect(x, y, w, 36f), "Líder de desarrollo: Jesus Antonio Uribe Maravel", bodyBold);
                 y += 44f;
-                ShadowLabel(new Rect(x, y, w, 36f), "Programadores: Gero y Jorge", bodyBold);
+                ShadowLabel(new Rect(x, y, w, 56f),
+                    "Programadores: Luis Geronimo Fernandez Alonso y Jorge Alonso Romo De Vivar Rosas", bodyBold);
                 break;
             }
             default:
