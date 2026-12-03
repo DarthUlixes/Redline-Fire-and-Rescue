@@ -177,10 +177,13 @@ public class FirefighterController : MonoBehaviour
             break;
         }
 
-        bool canClimb = climbOverlapCount > 0;
+        // Prefer live overlap over Enter/Exit counters (avoids desync / missed grabs).
+        bool canClimb = IsTouchingClimbable() || climbOverlapCount > 0;
         if (canClimb && (Mathf.Abs(moveY) > 0.1f || climbing))
             climbing = true;
-        else if (!canClimb || (grounded && Mathf.Abs(moveY) < 0.1f && Mathf.Abs(moveX) > 0.1f))
+        else if (!canClimb)
+            climbing = false;
+        else if (grounded && Mathf.Abs(moveY) < 0.1f && Mathf.Abs(moveX) > 0.1f)
             climbing = false;
 
         if (climbing)
@@ -191,6 +194,7 @@ public class FirefighterController : MonoBehaviour
                 visual.localScale = standVisualScale;
 
             rb.gravityScale = 0f;
+            // Snap horizontally toward ladder center a bit so tall capsules clear shaft gaps.
             rb.velocity = new Vector2(moveX * climbSpeed, moveY * climbSpeed);
 
             if (jumpPressed)
@@ -276,6 +280,25 @@ public class FirefighterController : MonoBehaviour
     {
         if (other.CompareTag("Climbable"))
             climbOverlapCount = Mathf.Max(0, climbOverlapCount - 1);
+    }
+
+    /// <summary>Live Climbable query — more reliable than Enter/Exit alone for stairs.</summary>
+    bool IsTouchingClimbable()
+    {
+        if (capsule == null) return false;
+        Vector2 point = (Vector2)transform.position + capsule.offset;
+        var hits = Physics2D.OverlapCapsuleAll(
+            point,
+            capsule.size * 1.05f,
+            capsule.direction,
+            0f);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i] == null || hits[i].transform == transform) continue;
+            if (hits[i].CompareTag("Climbable"))
+                return true;
+        }
+        return false;
     }
 
     void OnDrawGizmosSelected()

@@ -171,23 +171,27 @@ public class Level3FactoryBuilder : MonoBehaviour
 
     void BuildMidLevel()
     {
-        // Mezzanine floor between stairs.
-        float midW = StairsDownX - StairsUpX + 22f;
-        float midCx = (StairsUpX + StairsDownX) * 0.5f + 4f;
-        var mid = CreateSprite("MidFloor", new Vector3(midCx, MidFloorY - 0.25f, 0f), Vector3.one,
-            EnvironmentArt.StoneFloor, new Color(0.72f, 0.7f, 0.68f, 1f));
-        var midCol = mid.AddComponent<BoxCollider2D>();
-        midCol.size = new Vector2(midW, 0.5f);
-        var midSr = mid.GetComponent<SpriteRenderer>();
-        midSr.drawMode = SpriteDrawMode.Tiled;
-        midSr.size = new Vector2(midW, 0.5f);
-        midSr.sortingOrder = 1;
+        // Mezzanine: one-way platforms so climb shafts can pass through from below,
+        // then land on top. Gaps at stair columns keep the capsule from wedging.
+        const float shaftGap = 2.8f;
+        float midLeft = StairsUpX - 8f;
+        float midRight = StairsDownX + 16f;
+        float stairsDownX = StairsDownX + 4f;
 
-        // Climbable shafts (W/S) — Space stays tool use.
-        CreateClimbable("Stairs_Up", new Vector3(StairsUpX, MidFloorY * 0.5f, 0f),
-            new Vector2(0.7f, MidFloorY + 0.4f), new Color(0.78f, 0.55f, 0.2f));
-        CreateClimbable("Stairs_Down", new Vector3(StairsDownX + 4f, MidFloorY * 0.5f, 0f),
-            new Vector2(0.7f, MidFloorY + 0.4f), new Color(0.78f, 0.55f, 0.2f));
+        CreateOneWayMidFloor("MidFloor_L", midLeft, StairsUpX - shaftGap * 0.5f);
+        CreateOneWayMidFloor("MidFloor_M", StairsUpX + shaftGap * 0.5f, stairsDownX - shaftGap * 0.5f);
+        CreateOneWayMidFloor("MidFloor_R", stairsDownX + shaftGap * 0.5f, midRight);
+        // Thin one-way landings inside each shaft so you can stand after climbing.
+        CreateOneWayMidFloor("MidLand_Up", StairsUpX - shaftGap * 0.5f, StairsUpX + shaftGap * 0.5f);
+        CreateOneWayMidFloor("MidLand_Down", stairsDownX - shaftGap * 0.5f, stairsDownX + shaftGap * 0.5f);
+
+        // Tall, wide Climbable shafts (W/S). Extends below feet and above deck.
+        float shaftH = MidFloorY + 2.4f;
+        float shaftCy = shaftH * 0.5f - 0.15f;
+        CreateClimbable("Stairs_Up", new Vector3(StairsUpX, shaftCy, 0f),
+            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f));
+        CreateClimbable("Stairs_Down", new Vector3(stairsDownX, shaftCy, 0f),
+            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f));
 
         // Visual step blocks (no collider — climb uses Climbable W/S shafts).
         for (int i = 0; i < 5; i++)
@@ -201,13 +205,35 @@ public class Level3FactoryBuilder : MonoBehaviour
             upSr.size = new Vector2(0.9f, 0.35f);
             upSr.sortingOrder = 4;
             var down = CreateSprite($"StairVis_Down_{i}",
-                new Vector3(StairsDownX + 4.55f - i * 0.15f, t * MidFloorY * 0.85f, 0.1f),
+                new Vector3(stairsDownX + 0.55f - i * 0.15f, t * MidFloorY * 0.85f, 0.1f),
                 Vector3.one, GreyboxSpriteUtil.White, new Color(0.5f, 0.42f, 0.28f));
             var downSr = down.GetComponent<SpriteRenderer>();
             downSr.drawMode = SpriteDrawMode.Tiled;
             downSr.size = new Vector2(0.9f, 0.35f);
             downSr.sortingOrder = 4;
         }
+    }
+
+    void CreateOneWayMidFloor(string name, float x0, float x1)
+    {
+        float w = x1 - x0;
+        if (w < 0.4f) return;
+        float cx = (x0 + x1) * 0.5f;
+        var mid = CreateSprite(name, new Vector3(cx, MidFloorY - 0.25f, 0f), Vector3.one,
+            EnvironmentArt.StoneFloor, new Color(0.72f, 0.7f, 0.68f, 1f));
+        var midCol = mid.AddComponent<BoxCollider2D>();
+        midCol.size = new Vector2(w, 0.5f);
+        midCol.usedByEffector = true;
+        var effector = mid.AddComponent<PlatformEffector2D>();
+        effector.useOneWay = true;
+        effector.useOneWayGrouping = true;
+        effector.surfaceArc = 170f;
+        effector.useSideFriction = false;
+        effector.useSideBounce = false;
+        var midSr = mid.GetComponent<SpriteRenderer>();
+        midSr.drawMode = SpriteDrawMode.Tiled;
+        midSr.size = new Vector2(w, 0.5f);
+        midSr.sortingOrder = 1;
     }
 
     SpriteRenderer[] BuildBackdrop()
@@ -291,17 +317,19 @@ public class Level3FactoryBuilder : MonoBehaviour
     {
         var go = CreateSprite(name, position, Vector3.one, GreyboxSpriteUtil.White, color);
         go.tag = "Climbable";
+        // Wider than the visual so grab is forgiving (matches greybox ladder feel).
         var col = go.AddComponent<BoxCollider2D>();
         col.isTrigger = true;
-        col.size = new Vector2(size.x * 1.5f, size.y);
+        col.size = new Vector2(Mathf.Max(2.2f, size.x), size.y);
         var sr = go.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = size;
+        sr.size = new Vector2(Mathf.Max(0.55f, size.x * 0.35f), size.y);
         sr.sortingOrder = 5;
+        sr.color = new Color(color.r, color.g, color.b, 0.85f);
 
         var tip = new GameObject("ClimbTip");
         tip.transform.SetParent(go.transform, false);
-        tip.transform.localPosition = new Vector3(0f, size.y * 0.45f, 0f);
+        tip.transform.localPosition = new Vector3(0f, -size.y * 0.42f + 1.1f, 0f);
         var tm = tip.AddComponent<TextMesh>();
         tm.anchor = TextAnchor.LowerCenter;
         tm.alignment = TextAlignment.Center;
