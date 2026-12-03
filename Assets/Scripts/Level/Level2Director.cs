@@ -28,7 +28,7 @@ public class Level2Director : MonoBehaviour
     const string LineAxe =
         "Hay un obstáculo bloqueando el paso. Presiona [3] para equipar tu hacha y Espacio para romper ese primer mueble.";
     const string LineBossChem =
-        "Charco químico… Fuego Clase B. ¿Qué hace solvente o gasolina en una casa habitación? Alguien lo guardó mal. El agua lo empeora — necesito agente Tipo B, no chorro.";
+        "Charco químico… Fuego Clase B. ¿Qué hace solvente en una casa habitación? Alguien lo guardó mal. El agua lo empeora — necesito agente Tipo B, no chorro.";
     const string LineBossFire =
         "…ssshh…";
     const string LineBossPickup =
@@ -129,12 +129,12 @@ public class Level2Director : MonoBehaviour
             px[y * s + x] = blended;
         }
 
-        // Rounded point-down triangle eye.
+        // Rounded tip-UP triangle eye.
         void TriEye(float cx, float cy, float halfW, float halfH)
         {
-            Vector2 a = new Vector2(cx - halfW, cy + halfH);
-            Vector2 b = new Vector2(cx + halfW, cy + halfH);
-            Vector2 c = new Vector2(cx, cy - halfH);
+            Vector2 a = new Vector2(cx - halfW, cy - halfH);
+            Vector2 b = new Vector2(cx + halfW, cy - halfH);
+            Vector2 c = new Vector2(cx, cy + halfH);
             float round = 2.2f;
             int x0 = Mathf.FloorToInt(cx - halfW - 2);
             int x1 = Mathf.CeilToInt(cx + halfW + 2);

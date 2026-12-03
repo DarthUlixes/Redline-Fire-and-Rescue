@@ -420,7 +420,7 @@ public class Level2HouseBuilder : MonoBehaviour
         return fire;
     }
 
-    /// <summary>Point-down triangle with soft rounded corners (boss eye).</summary>
+    /// <summary>Point-up triangle with soft rounded corners (boss eye).</summary>
     static Sprite BuildRoundedTriangleSprite(int size)
     {
         var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
@@ -431,10 +431,10 @@ public class Level2HouseBuilder : MonoBehaviour
         };
         var clear = new Color(0, 0, 0, 0);
         var black = new Color(0.02f, 0.01f, 0.01f, 1f);
-        // Vertices: top-left, top-right, bottom-center (point down).
-        Vector2 a = new Vector2(0.12f * size, 0.88f * size);
-        Vector2 b = new Vector2(0.88f * size, 0.88f * size);
-        Vector2 c = new Vector2(0.5f * size, 0.10f * size);
+        // Vertices: bottom-left, bottom-right, top-center (tip UP).
+        Vector2 a = new Vector2(0.12f * size, 0.12f * size);
+        Vector2 b = new Vector2(0.88f * size, 0.12f * size);
+        Vector2 c = new Vector2(0.5f * size, 0.90f * size);
         float round = size * 0.11f;
         for (int y = 0; y < size; y++)
         for (int x = 0; x < size; x++)
