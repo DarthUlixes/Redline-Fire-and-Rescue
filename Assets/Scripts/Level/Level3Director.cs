@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 3 — fábrica. No Beatriz dialogue. Silent phase gates + end buttons.
+/// Level 3 — fábrica. No Beatriz dialogue panels (no radio, no portrait cards mid-mission).
+/// Silent phase gates; end result line auto-hides after a short read, buttons stay.
 /// Ground: 2 civs + A/B fires + Class A boss. Optional upstairs civ can perish.
 /// </summary>
 public class Level3Director : MonoBehaviour
@@ -17,6 +18,8 @@ public class Level3Director : MonoBehaviour
         Success,
         Defeat
     }
+
+    const float EndLineHideSeconds = 3.6f;
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource fireA1;
@@ -34,6 +37,8 @@ public class Level3Director : MonoBehaviour
     Phase phase = Phase.ClearGround;
     string endBody = "";
     bool endLogged;
+    float endPhaseEnter;
+    bool endLineHidden;
 
     public void Bind(
         FirefighterCombatController c,
@@ -112,6 +117,12 @@ public class Level3Director : MonoBehaviour
             case Phase.Success:
             case Phase.Defeat:
                 if (combat.Equipment != null) combat.Equipment.AllowUse = false;
+                // Result line auto-hides when finished reading — no stuck dialogue card.
+                if (!endLineHidden && Time.time - endPhaseEnter >= EndLineHideSeconds)
+                {
+                    endLineHidden = true;
+                    endBody = "";
+                }
                 break;
         }
     }
@@ -143,11 +154,15 @@ public class Level3Director : MonoBehaviour
                 GameplaySfx.NotifyBossDialogStart();
                 break;
             case Phase.Success:
+                endPhaseEnter = Time.time;
+                endLineHidden = false;
                 endBody = SuccessCopy();
                 GameplaySfx.NotifyLevelClear();
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 SUCCESS"); }
                 break;
             case Phase.Defeat:
+                endPhaseEnter = Time.time;
+                endLineHidden = false;
                 endBody = "Misión fallida. Reinicia el nivel para intentarlo de nuevo.";
                 GameplaySfx.NotifyGameOver();
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 DEFEAT"); }
