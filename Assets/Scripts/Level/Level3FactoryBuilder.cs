@@ -86,8 +86,8 @@ public class Level3FactoryBuilder : MonoBehaviour
 
         var civUp = CreateCivilian(new Vector3(StairsUpX + 17.0f, MidFloorY + 0.05f, 0f), "Civilian_Upstairs");
         civUp.BindTruckTarget(new Vector3(TruckPos.x + 2.8f, 0.05f, 0f));
-        // ~75s to clear upstairs fire or the optional civ perishes.
-        civUp.ConfigureOptionalThreat(upstairsFire, 75f);
+        // ~95s to clear upstairs fire or the optional civ perishes.
+        civUp.ConfigureOptionalThreat(upstairsFire, 95f);
 
         // Boss door — ground fires must be out (upstairs optional).
         var bossDoor = CreateDoor(new Vector3(BossDoorX, 1.5f, 0f), null);
