@@ -13,6 +13,8 @@ public class GameplaySfx : MonoBehaviour
     const string ResNiebla = "Audio/hose-niebla";
     const string ResExt = "Audio/extinguisher";
     const string ResGameOver = "Audio/game-over";
+    const string ResBossYawn = "Audio/boss-dialog-yawn";
+    const string ResLevelClear = "Audio/level-clear-radio";
 
     static GameplaySfx instance;
 
@@ -28,9 +30,12 @@ public class GameplaySfx : MonoBehaviour
     AudioSource oneshotSrc;
 
     AudioClip footClip, radioClip, fireClip, chorroClip, nieblaClip, extClip, gameOverClip;
+    AudioClip bossYawnClip, levelClearClip;
 
     bool gameOverPlayed;
     bool beatrizRadioPlayed;
+    bool bossYawnPlayed;
+    bool levelClearPlayed;
 
     public static GameplaySfx Ensure()
     {
@@ -62,6 +67,20 @@ public class GameplaySfx : MonoBehaviour
         sfx.PlayGameOver();
     }
 
+    /// <summary>Male yawn at boss-door / Dante dialog start (once per level).</summary>
+    public static void NotifyBossDialogStart()
+    {
+        var sfx = Ensure();
+        sfx.PlayBossDialogYawnOnce();
+    }
+
+    /// <summary>Military radio sting on level clear / mission success (once).</summary>
+    public static void NotifyLevelClear()
+    {
+        var sfx = Ensure();
+        sfx.PlayLevelClearOnce();
+    }
+
     void Awake()
     {
         if (instance != null && instance != this)
@@ -78,6 +97,8 @@ public class GameplaySfx : MonoBehaviour
         nieblaClip = Resources.Load<AudioClip>(ResNiebla);
         extClip = Resources.Load<AudioClip>(ResExt);
         gameOverClip = Resources.Load<AudioClip>(ResGameOver);
+        bossYawnClip = Resources.Load<AudioClip>(ResBossYawn);
+        levelClearClip = Resources.Load<AudioClip>(ResLevelClear);
 
         footSrc = MakeLoopSource("Footsteps", 0.45f);
         fireSrc = MakeLoopSource("FireAmbient", 0.35f);
@@ -230,5 +251,26 @@ public class GameplaySfx : MonoBehaviour
         StopLoop(extSrc);
         if (gameOverClip != null && oneshotSrc != null)
             oneshotSrc.PlayOneShot(gameOverClip, 1f);
+    }
+
+    void PlayBossDialogYawnOnce()
+    {
+        if (bossYawnPlayed) return;
+        bossYawnPlayed = true;
+        if (bossYawnClip == null || oneshotSrc == null) return;
+        oneshotSrc.PlayOneShot(bossYawnClip, 0.95f);
+    }
+
+    void PlayLevelClearOnce()
+    {
+        if (levelClearPlayed) return;
+        levelClearPlayed = true;
+        StopLoop(footSrc);
+        StopLoop(fireSrc);
+        StopLoop(chorroSrc);
+        StopLoop(nieblaSrc);
+        StopLoop(extSrc);
+        if (levelClearClip == null || oneshotSrc == null) return;
+        oneshotSrc.PlayOneShot(levelClearClip, 0.9f);
     }
 }

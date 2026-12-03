@@ -435,6 +435,7 @@ public class Level2Director : MonoBehaviour
                 title = "Dante";
                 body = LineBossChem;
                 showContinuePrompt = true;
+                GameplaySfx.NotifyBossDialogStart();
                 break;
             case Phase.BossIntroFire:
                 FreezeCombatForDialogue();
@@ -470,6 +471,7 @@ public class Level2Director : MonoBehaviour
                 break;
             case Phase.Success:
                 body = "Misión cumplida — civil a salvo y focos controlados. Buen trabajo, Dante.";
+                GameplaySfx.NotifyLevelClear();
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 2 SUCCESS"); }
                 break;
             case Phase.Defeat:
