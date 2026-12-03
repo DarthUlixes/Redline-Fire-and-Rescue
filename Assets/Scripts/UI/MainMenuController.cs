@@ -170,11 +170,7 @@ public class MainMenuController : MonoBehaviour
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
-        // Transparent orange cards (keep alpha; warm fill instead of dark navy).
-        GUI.color = new Color(0.95f, 0.48f, 0.12f, 0.55f);
-        GUI.DrawTexture(r, whiteTex);
-        GUI.color = new Color(1f, 0.62f, 0.18f, 0.92f);
-        GUI.DrawTexture(new Rect(r.x, r.y, 4f, r.height), whiteTex);
+        RedlineUiCards.DrawCard(r, accentLeft: true);
         GUI.color = Cream;
         return GUI.Button(r, label, style);
     }

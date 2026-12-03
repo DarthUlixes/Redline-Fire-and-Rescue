@@ -548,10 +548,7 @@ public class TutorialDirector : MonoBehaviour
 
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 10f, w, h);
 
-        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
-        GUI.Box(rect, GUIContent.none);
-        GUI.color = new Color(0.92f, 0.72f, 0.22f, 0.95f);
-        GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
+        RedlineUiCards.DrawCard(rect, accentLeft: true);
         GUI.color = Color.white;
 
         float textLeft = rect.x + pad;

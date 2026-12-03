@@ -28,7 +28,7 @@ public class Level2Director : MonoBehaviour
     const string LineAxe =
         "Hay un obstáculo bloqueando el paso. Presiona [3] para equipar tu hacha y Espacio para romper ese primer mueble.";
     const string LineBossChem =
-        "Charco químico… Fuego Clase B. ¿Qué hace solvente en una casa habitación? Alguien lo guardó mal. El agua lo empeora — necesito agente Tipo B, no chorro.";
+        "Charco químico… Fuego Clase B. ¿Qué hace un solvente como este en una casa? Alguien lo guardó mal. El agua lo empeora — necesito agente Tipo B, no chorro.";
     const string LineBossFire =
         "…ssshh…";
     const string LineBossPickup =
@@ -521,13 +521,7 @@ public class Level2Director : MonoBehaviour
         float h = pad + 22f + bodyH + promptH + pad;
         if (hasPortrait) h = Mathf.Max(h, 56f + pad * 2f + promptH);
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
-        GUI.color = new Color(0.05f, 0.07f, 0.1f, 0.92f);
-        GUI.Box(rect, GUIContent.none);
-        Color accent = title == "Fuego"
-            ? new Color(1f, 0.35f, 0.12f, 0.95f)
-            : new Color(0.95f, 0.72f, 0.2f, 0.9f);
-        GUI.color = accent;
-        GUI.DrawTexture(new Rect(rect.x, rect.y, 4f, rect.height), Texture2D.whiteTexture);
+        RedlineUiCards.DrawCard(rect, accentLeft: true);
         GUI.color = Color.white;
 
         float textLeft = rect.x + pad;
