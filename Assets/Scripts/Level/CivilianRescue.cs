@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// Level 2 civilian (~firefighter scale) with readable "ayuda!!!" bubble;
+/// Civilian (~firefighter scale) with readable "ayuda!!!" bubble;
 /// hold E to rescue, then walks to the truck with a leg walk cycle.
+/// Optional upstairs civs can perish if a bound threat fire is not cleared in time.
 /// </summary>
 public class CivilianRescue : MonoBehaviour
 {
@@ -28,6 +29,11 @@ public class CivilianRescue : MonoBehaviour
     bool rescued;
     bool walkingToTruck;
     bool arrivedAtTruck;
+    bool perished;
+    bool optional;
+    FireSource threatFire;
+    float threatSeconds;
+    float threatRemaining = -1f;
     float bubbleBob;
     float walkPhase;
 
@@ -36,12 +42,28 @@ public class CivilianRescue : MonoBehaviour
     static readonly Color TextDark = new Color(0.08f, 0.06f, 0.05f, 1f);
 
     public bool IsRescued => rescued;
+    public bool HasPerished => perished;
+    public bool IsOptional => optional;
     public bool ArrivedAtTruck => arrivedAtTruck;
     public float Progress => progress;
+    public float ThreatRemaining => threatRemaining;
+    public bool ThreatActive =>
+        threatFire != null && threatRemaining >= 0f && !rescued && !perished && !threatFire.IsExtinguished;
 
     public void BindTruckTarget(Vector3 worldPos)
     {
         truckTarget = worldPos;
+    }
+
+    /// <summary>
+    /// Mark as optional rescue and start a perish countdown while <paramref name="fire"/> stays lit.
+    /// </summary>
+    public void ConfigureOptionalThreat(FireSource fire, float secondsToPerish)
+    {
+        optional = true;
+        threatFire = fire;
+        threatSeconds = Mathf.Max(5f, secondsToPerish);
+        threatRemaining = threatSeconds;
     }
 
     public void BindWalkLegs(Transform leftLeg, Transform rightLeg, Transform leftShoe, Transform rightShoe)
@@ -146,9 +168,13 @@ public class CivilianRescue : MonoBehaviour
 
     void Update()
     {
+        if (perished) return;
+
         bubbleBob += Time.deltaTime * 3.2f;
         if (bubbleRoot != null && !rescued)
             bubbleRoot.localPosition = new Vector3(0.35f, 3.55f + Mathf.Sin(bubbleBob) * 0.07f, 0f);
+
+        TickThreat();
 
         if (walkingToTruck)
         {
@@ -181,8 +207,49 @@ public class CivilianRescue : MonoBehaviour
         else
         {
             progress = Mathf.MoveTowards(progress, 0f, Time.deltaTime * 0.6f);
-            if (label != null) label.text = near ? "[E] Rescatar" : "";
-            SetBubbleCopy("ayuda!!!");
+            if (label != null)
+            {
+                if (ThreatActive)
+                    label.text = near
+                        ? $"[E] Rescatar\n¡FUEGO! {Mathf.CeilToInt(threatRemaining)}s"
+                        : $"¡PELIGRO!\n{Mathf.CeilToInt(threatRemaining)}s";
+                else
+                    label.text = near ? "[E] Rescatar" : "";
+            }
+            SetBubbleCopy(ThreatActive ? "¡ayuda!!!" : "ayuda!!!");
+        }
+    }
+
+    void TickThreat()
+    {
+        if (rescued || perished || threatFire == null || threatRemaining < 0f) return;
+        if (threatFire.IsExtinguished)
+        {
+            threatRemaining = -1f;
+            return;
+        }
+
+        threatRemaining -= Time.deltaTime;
+        if (threatRemaining <= 0f)
+            Perish();
+    }
+
+    /// <summary>Optional upstairs civ dies when the threat fire is not cleared in time.</summary>
+    public void Perish()
+    {
+        if (rescued || perished) return;
+        perished = true;
+        walkingToTruck = false;
+        progress = 0f;
+        threatRemaining = 0f;
+        if (bubbleRoot != null) bubbleRoot.gameObject.SetActive(false);
+        if (label != null) label.text = "FALLECIDO";
+        foreach (var sr in GetComponentsInChildren<SpriteRenderer>())
+        {
+            if (sr == null) continue;
+            var c = sr.color;
+            if (c.a < 0.01f) continue;
+            sr.color = new Color(0.35f, 0.32f, 0.32f, 0.55f);
         }
     }
 
@@ -196,8 +263,8 @@ public class CivilianRescue : MonoBehaviour
 
     void TickWalkToTruck()
     {
+        // Allow upstairs rescues to descend toward ground truck height (not float mid-air).
         Vector3 target = truckTarget;
-        target.y = transform.position.y;
         Vector3 pos = transform.position;
         Vector3 next = Vector3.MoveTowards(pos, target, walkSpeed * Time.deltaTime);
         float dx = next.x - pos.x;

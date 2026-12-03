@@ -144,6 +144,7 @@ public class CombatHUD : MonoBehaviour
 
         DrawToolStrip(eq, nozzle, pad, labelStyle);
         DrawFireObjective(pad);
+        DrawRescueObjective(pad);
 
         if (combat.HasFeedback)
         {
@@ -316,16 +317,57 @@ public class CombatHUD : MonoBehaviour
             : $"FIRES  {outCount}/{total}  · {pctOut:0}%";
 
         float w = 300f;
-        var area = new Rect(Screen.width - w - pad, Screen.height - 90f, w, 70f);
+        // Sit above rescue row when civilians exist.
+        float y = HasCivilianTargets() ? Screen.height - 148f : Screen.height - 90f;
+        var area = new Rect(Screen.width - w - pad, y, w, 70f);
         GUI.BeginGroup(area);
         GUI.color = new Color(0.1f, 0.12f, 0.15f, 0.9f);
-        GUI.Box(new Rect(0, 0, w, 64f), GUIContent.none);
+        GUI.Box(new Rect(0, 0, w, 56f), GUIContent.none);
         GUI.color = Color.white;
         if (iconIncendios != null)
-            GUI.DrawTexture(new Rect(10f, 12f, 40f, 40f), iconIncendios, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(new Rect(10f, 8f, 40f, 40f), iconIncendios, ScaleMode.ScaleToFit, true);
         var style = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
-        GUI.Label(new Rect(58f, 12f, w - 70f, 40f), text, style);
+        GUI.Label(new Rect(58f, 8f, w - 70f, 40f), text, style);
         GUI.EndGroup();
+    }
+
+    void DrawRescueObjective(float pad)
+    {
+        var civs = FindObjectsOfType<CivilianRescue>();
+        if (civs == null || civs.Length == 0) return;
+
+        int total = civs.Length;
+        int rescued = 0;
+        for (int i = 0; i < civs.Length; i++)
+        {
+            if (civs[i] != null && civs[i].IsRescued)
+                rescued++;
+        }
+
+        string text = spanish
+            ? $"RESCATES  {rescued}/{total}"
+            : $"RESCUES  {rescued}/{total}";
+
+        float w = 300f;
+        var area = new Rect(Screen.width - w - pad, Screen.height - 86f, w, 56f);
+        GUI.BeginGroup(area);
+        GUI.color = new Color(0.1f, 0.12f, 0.15f, 0.9f);
+        GUI.Box(new Rect(0, 0, w, 48f), GUIContent.none);
+        GUI.color = Color.white;
+        var style = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 15,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft
+        };
+        GUI.Label(new Rect(14f, 4f, w - 28f, 40f), text, style);
+        GUI.EndGroup();
+    }
+
+    static bool HasCivilianTargets()
+    {
+        var civs = FindObjectsOfType<CivilianRescue>();
+        return civs != null && civs.Length > 0;
     }
 
     static Color ZoneColor(HeatSystem.Zone z)

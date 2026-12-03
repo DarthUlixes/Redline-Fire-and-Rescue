@@ -10,6 +10,7 @@ public class MainMenuController : MonoBehaviour
     public const string SceneName = "MainMenu";
     public const string Level1Scene = "Level1_Tutorial";
     public const string Level2Scene = "Level2_House";
+    public const string Level3Scene = "Level3_Factory";
 
     enum Phase
     {
@@ -141,13 +142,16 @@ public class MainMenuController : MonoBehaviour
         GUI.color = Cream;
         GUI.Label(new Rect(left, cy - 140f, 420f, 36f), "Elegir nivel", head);
 
-        if (MenuButton(new Rect(left, cy - 60f, 320f, 48f), "Nivel 1 — Tutorial"))
+        if (MenuButton(new Rect(left, cy - 80f, 320f, 44f), "Nivel 1 — Tutorial"))
             LoadLevel(Level1Scene);
 
-        if (MenuButton(new Rect(left, cy + 2f, 320f, 48f), "Nivel 2 — Casa habitación"))
+        if (MenuButton(new Rect(left, cy - 26f, 320f, 44f), "Nivel 2 — Casa habitación"))
             LoadLevel(Level2Scene);
 
-        if (MenuButton(new Rect(left, cy + 70f, 320f, 40f), "Atrás"))
+        if (MenuButton(new Rect(left, cy + 28f, 320f, 44f), "Nivel 3 — Fábrica"))
+            LoadLevel(Level3Scene);
+
+        if (MenuButton(new Rect(left, cy + 90f, 320f, 40f), "Atrás"))
             phase = Phase.MainMenu;
         GUI.color = Color.white;
     }

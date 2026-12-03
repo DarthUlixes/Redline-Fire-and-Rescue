@@ -640,8 +640,9 @@ public class Level2Director : MonoBehaviour
             if (GUI.Button(next, "Siguiente nivel", btnStyle))
             {
                 Time.timeScale = 1f;
-                // No Level 3 yet — return to main menu level select.
-                if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
+                if (Application.CanStreamedLevelBeLoaded(MainMenuController.Level3Scene))
+                    SceneManager.LoadScene(MainMenuController.Level3Scene);
+                else if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
                     SceneManager.LoadScene(MainMenuController.SceneName);
                 else
                     SceneManager.LoadScene(SceneManager.GetActiveScene().name);
