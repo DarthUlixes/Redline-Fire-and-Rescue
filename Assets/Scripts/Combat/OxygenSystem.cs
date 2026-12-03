@@ -32,6 +32,17 @@ public class OxygenSystem : MonoBehaviour
         lowFired = false;
     }
 
+    /// <summary>Add oxygen (clamped). Returns actual amount gained. Does not clear Failed.</summary>
+    public float AddOxygen(float amount)
+    {
+        if (Failed || amount <= 0f) return 0f;
+        float before = oxygen;
+        oxygen = Mathf.Min(maxOxygen, oxygen + amount);
+        if (oxygen > lowWarningThreshold)
+            lowFired = false;
+        return oxygen - before;
+    }
+
     /// <summary>Tune drain rates (tutorial uses soft values so HUD still moves without punishing).</summary>
     public void ConfigureRates(float idle, float smoke, float fightingMultiplier, float lowThreshold = 25f)
     {

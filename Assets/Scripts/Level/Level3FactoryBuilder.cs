@@ -75,6 +75,9 @@ public class Level3FactoryBuilder : MonoBehaviour
 
         CreateShortDresserObstacle("Crate_PreBoss", 104.0f, axeHits: 3);
 
+        // O2 tank +50 just before the up stairs.
+        CreateOxygenTank(new Vector3(StairsUpX - 3.2f, GroundTopY + 0.35f, 0f), 50f);
+
         // Mid mezzanine: optional fire + obstacles + loseable civilian.
         CreateShortDresserObstacleAt("Crate_MidA", StairsUpX + 4.5f, MidFloorY, axeHits: 2);
         var upstairsFire = CreateDresserFireAt("Fire_Upstairs", StairsUpX + 9.0f, MidFloorY + DresserTopY,
@@ -189,29 +192,71 @@ public class Level3FactoryBuilder : MonoBehaviour
         float shaftH = MidFloorY + 2.4f;
         float shaftCy = shaftH * 0.5f - 0.15f;
         CreateClimbable("Stairs_Up", new Vector3(StairsUpX, shaftCy, 0f),
-            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f));
+            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f, 0.35f));
         CreateClimbable("Stairs_Down", new Vector3(stairsDownX, shaftCy, 0f),
-            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f));
+            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f, 0.35f));
 
-        // Visual step blocks (no collider — climb uses Climbable W/S shafts).
-        for (int i = 0; i < 5; i++)
+        // Side-view staircase meshes (visual only — climb via W/S on Climbable).
+        BuildStairCaseVisual("StairRun_Up", StairsUpX, riseRight: true);
+        BuildStairCaseVisual("StairRun_Down", stairsDownX, riseRight: false);
+    }
+
+    /// <summary>Draw a readable side-view staircase (treads + risers + rail).</summary>
+    void BuildStairCaseVisual(string prefix, float anchorX, bool riseRight)
+    {
+        const int steps = 9;
+        float stepH = MidFloorY / steps;
+        float treadW = 0.95f;
+        float dir = riseRight ? 1f : -1f;
+        var treadColor = new Color(0.55f, 0.45f, 0.32f, 1f);
+        var riserColor = new Color(0.38f, 0.3f, 0.22f, 1f);
+        var railColor = new Color(0.62f, 0.62f, 0.66f, 1f);
+
+        for (int i = 0; i < steps; i++)
         {
-            float t = (i + 1) / 5f;
-            var up = CreateSprite($"StairVis_Up_{i}",
-                new Vector3(StairsUpX - 0.55f + i * 0.15f, t * MidFloorY * 0.85f, 0.1f),
-                Vector3.one, GreyboxSpriteUtil.White, new Color(0.5f, 0.42f, 0.28f));
-            var upSr = up.GetComponent<SpriteRenderer>();
-            upSr.drawMode = SpriteDrawMode.Tiled;
-            upSr.size = new Vector2(0.9f, 0.35f);
-            upSr.sortingOrder = 4;
-            var down = CreateSprite($"StairVis_Down_{i}",
-                new Vector3(stairsDownX + 0.55f - i * 0.15f, t * MidFloorY * 0.85f, 0.1f),
-                Vector3.one, GreyboxSpriteUtil.White, new Color(0.5f, 0.42f, 0.28f));
-            var downSr = down.GetComponent<SpriteRenderer>();
-            downSr.drawMode = SpriteDrawMode.Tiled;
-            downSr.size = new Vector2(0.9f, 0.35f);
-            downSr.sortingOrder = 4;
+            float treadTop = (i + 1) * stepH;
+            float treadCx = anchorX + dir * ((i + 0.5f) * treadW * 0.72f - 0.15f);
+
+            // Tread (horizontal board).
+            var tread = CreateSprite($"{prefix}_Tread_{i}",
+                new Vector3(treadCx, treadTop - stepH * 0.12f, 0.05f),
+                Vector3.one, GreyboxSpriteUtil.White, treadColor);
+            var treadSr = tread.GetComponent<SpriteRenderer>();
+            treadSr.drawMode = SpriteDrawMode.Tiled;
+            treadSr.size = new Vector2(treadW, Mathf.Max(0.14f, stepH * 0.28f));
+            treadSr.sortingOrder = 4;
+
+            // Riser (vertical face under the tread).
+            var riser = CreateSprite($"{prefix}_Riser_{i}",
+                new Vector3(treadCx - dir * treadW * 0.38f, treadTop - stepH * 0.55f, 0.06f),
+                Vector3.one, GreyboxSpriteUtil.White, riserColor);
+            var riserSr = riser.GetComponent<SpriteRenderer>();
+            riserSr.drawMode = SpriteDrawMode.Tiled;
+            riserSr.size = new Vector2(0.12f, stepH * 0.85f);
+            riserSr.sortingOrder = 3;
         }
+
+        // Handrail along the run.
+        float railX0 = anchorX - dir * 0.2f;
+        float railX1 = anchorX + dir * ((steps - 0.2f) * treadW * 0.72f);
+        float railCx = (railX0 + railX1) * 0.5f;
+        float railW = Mathf.Abs(railX1 - railX0);
+        var rail = CreateSprite($"{prefix}_Rail",
+            new Vector3(railCx, MidFloorY * 0.55f + 0.9f, 0.04f),
+            Vector3.one, GreyboxSpriteUtil.White, railColor);
+        var railSr = rail.GetComponent<SpriteRenderer>();
+        railSr.drawMode = SpriteDrawMode.Tiled;
+        railSr.size = new Vector2(railW, 0.08f);
+        rail.transform.rotation = Quaternion.Euler(0f, 0f, dir * Mathf.Rad2Deg * Mathf.Atan2(MidFloorY, railW));
+        railSr.sortingOrder = 5;
+
+        // Newel posts top & bottom.
+        CreateSprite($"{prefix}_PostBot", new Vector3(railX0, 1.15f, 0.04f),
+            new Vector3(0.12f, 2.2f, 1f), GreyboxSpriteUtil.White, railColor)
+            .GetComponent<SpriteRenderer>().sortingOrder = 5;
+        CreateSprite($"{prefix}_PostTop", new Vector3(railX1, MidFloorY + 0.85f, 0.04f),
+            new Vector3(0.12f, 1.6f, 1f), GreyboxSpriteUtil.White, railColor)
+            .GetComponent<SpriteRenderer>().sortingOrder = 5;
     }
 
     void CreateOneWayMidFloor(string name, float x0, float x1)
@@ -323,9 +368,10 @@ public class Level3FactoryBuilder : MonoBehaviour
         col.size = new Vector2(Mathf.Max(2.2f, size.x), size.y);
         var sr = go.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = new Vector2(Mathf.Max(0.55f, size.x * 0.35f), size.y);
-        sr.sortingOrder = 5;
-        sr.color = new Color(color.r, color.g, color.b, 0.85f);
+        // Nearly invisible shaft — staircase mesh carries the look.
+        sr.size = new Vector2(0.2f, size.y);
+        sr.sortingOrder = 2;
+        sr.color = new Color(color.r, color.g, color.b, Mathf.Clamp01(color.a));
 
         var tip = new GameObject("ClimbTip");
         tip.transform.SetParent(go.transform, false);
@@ -339,6 +385,30 @@ public class Level3FactoryBuilder : MonoBehaviour
         tm.text = "ESCALERAS\n[W/S]";
         var mr = tip.GetComponent<MeshRenderer>();
         if (mr != null) mr.sortingOrder = 18;
+    }
+
+    GameObject CreateOxygenTank(Vector3 pos, float amount)
+    {
+        var go = CreateSprite("O2_Tank", pos, new Vector3(0.85f, 1.15f, 1f),
+            GreyboxSpriteUtil.White, new Color(0.25f, 0.55f, 0.85f, 1f));
+        go.GetComponent<SpriteRenderer>().sortingOrder = 10;
+
+        var cap = CreateSprite("O2_Cap", new Vector3(0f, 0.62f, -0.01f), new Vector3(0.35f, 0.22f, 1f),
+            GreyboxSpriteUtil.White, new Color(0.75f, 0.78f, 0.82f, 1f));
+        cap.transform.SetParent(go.transform, false);
+        cap.GetComponent<SpriteRenderer>().sortingOrder = 11;
+
+        var stripe = CreateSprite("O2_Stripe", new Vector3(0f, 0.05f, -0.01f), new Vector3(0.95f, 0.12f, 1f),
+            GreyboxSpriteUtil.White, new Color(0.95f, 0.95f, 1f, 0.9f));
+        stripe.transform.SetParent(go.transform, false);
+        stripe.GetComponent<SpriteRenderer>().sortingOrder = 11;
+
+        var col = go.AddComponent<BoxCollider2D>();
+        col.isTrigger = true;
+        col.size = new Vector2(1.4f, 1.8f);
+        col.offset = new Vector2(0f, 0.45f);
+        go.AddComponent<OxygenPickup>().Configure(amount, $"TANQUE O2 +{amount:0}");
+        return go;
     }
 
     GameObject CreateShortDresserObstacle(string name, float x, int axeHits = 2)
