@@ -2,24 +2,23 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Level 3 — fábrica. No Beatriz dialogue panels (no radio, no portrait cards mid-mission).
-/// Silent phase gates; end result line auto-hides after a short read, buttons stay.
-/// Ground: 2 civs + A/B fires + Class A boss. Optional upstairs civ can perish.
+/// Level 3 — fábrica. Beatriz dialogue restored; panel hides when player finishes
+/// the line with Enter. L3 only — does not change L1/L2 directors.
 /// </summary>
 public class Level3Director : MonoBehaviour
 {
     enum Phase
     {
+        Intro,
         ClearGround,
         DoorOpen,
         RescueAndClear,
         BossDoor,
+        BossIntro,
         ClearBoss,
         Success,
         Defeat
     }
-
-    const float EndLineHideSeconds = 3.6f;
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource fireA1;
@@ -33,12 +32,20 @@ public class Level3Director : MonoBehaviour
     [SerializeField] CivilianRescue civ1;
     [SerializeField] CivilianRescue civ2;
     [SerializeField] CivilianRescue civUpstairs;
+    [SerializeField] Texture2D beatrizPortrait;
+    [SerializeField] Texture2D dantePortrait;
+    [SerializeField] Texture2D iconKeyEnter;
 
-    Phase phase = Phase.ClearGround;
-    string endBody = "";
+    Phase phase = Phase.Intro;
+    string title = "Beatriz";
+    string body = "";
+    bool showDialogue;
+    bool showContinuePrompt;
+    /// <summary>Enter finishes the current line and hides the Beatriz/Dante panel.</summary>
+    bool enterFinishesLine;
+    float phaseEnter;
     bool endLogged;
-    float endPhaseEnter;
-    bool endLineHidden;
+    bool upstairsPerishAnnounced;
 
     public void Bind(
         FirefighterCombatController c,
@@ -61,6 +68,19 @@ public class Level3Director : MonoBehaviour
         civUpstairs = optionalUp;
     }
 
+    void Awake()
+    {
+        if (beatrizPortrait == null)
+            beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
+        if (dantePortrait == null)
+            dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
+        if (iconKeyEnter == null)
+            iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
+    }
+
+    bool PressContinue() =>
+        Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+
     bool GroundFiresOut() =>
         IsOut(fireA1) && IsOut(fireB1) && IsOut(fireA2) && IsOut(fireB2);
 
@@ -78,8 +98,7 @@ public class Level3Director : MonoBehaviour
     void Start()
     {
         if (combat == null) combat = FindObjectOfType<FirefighterCombatController>();
-        UnlockFullCombat();
-        Enter(Phase.ClearGround);
+        Enter(Phase.Intro);
     }
 
     void Update()
@@ -90,10 +109,21 @@ public class Level3Director : MonoBehaviour
         {
             if (combat.Oxygen != null && combat.Oxygen.Failed) { Enter(Phase.Defeat); return; }
             if (combat.Heat != null && combat.Heat.Failed) { Enter(Phase.Defeat); return; }
+            MaybeAnnounceUpstairsPerish();
+        }
+
+        // Enter finishes the visible line → hide panel (Beatriz / Dante).
+        if (showDialogue && enterFinishesLine && PressContinue() && Time.time - phaseEnter > 0.25f)
+        {
+            FinishCurrentLine();
+            return;
         }
 
         switch (phase)
         {
+            case Phase.Intro:
+                // Advances only via Enter on the intro line (FinishCurrentLine).
+                break;
             case Phase.ClearGround:
                 if (IsOut(fireA1) && IsOut(fireB1))
                     Enter(Phase.DoorOpen);
@@ -108,7 +138,10 @@ public class Level3Director : MonoBehaviour
                 break;
             case Phase.BossDoor:
                 if (PlayerCrossedBossDoor())
-                    Enter(Phase.ClearBoss);
+                    Enter(Phase.BossIntro);
+                break;
+            case Phase.BossIntro:
+                // Advances via Enter (FinishCurrentLine → ClearBoss).
                 break;
             case Phase.ClearBoss:
                 if (bossFire != null && bossFire.IsExtinguished && RequiredCivsRescued())
@@ -117,14 +150,44 @@ public class Level3Director : MonoBehaviour
             case Phase.Success:
             case Phase.Defeat:
                 if (combat.Equipment != null) combat.Equipment.AllowUse = false;
-                // Result line auto-hides when finished reading — no stuck dialogue card.
-                if (!endLineHidden && Time.time - endPhaseEnter >= EndLineHideSeconds)
-                {
-                    endLineHidden = true;
-                    endBody = "";
-                }
                 break;
         }
+    }
+
+    /// <summary>Player finished the last (current) line with Enter — hide panel and advance gated beats.</summary>
+    void FinishCurrentLine()
+    {
+        showDialogue = false;
+        showContinuePrompt = false;
+        enterFinishesLine = false;
+        body = "";
+
+        if (phase == Phase.Intro)
+            Enter(Phase.ClearGround);
+        else if (phase == Phase.BossIntro)
+            Enter(Phase.ClearBoss);
+        else
+            UnlockFullCombat();
+    }
+
+    void MaybeAnnounceUpstairsPerish()
+    {
+        if (upstairsPerishAnnounced || civUpstairs == null || !civUpstairs.HasPerished)
+            return;
+        upstairsPerishAnnounced = true;
+        ShowBeatrizLine(
+            "¡El civil del mezanine no resistió el fuego! Puedes seguir la misión en el piso, pero el rescate opcional se perdió.");
+    }
+
+    void ShowBeatrizLine(string line)
+    {
+        title = "Beatriz";
+        body = line;
+        showDialogue = true;
+        showContinuePrompt = true;
+        enterFinishesLine = true;
+        phaseEnter = Time.time;
+        GameplaySfx.NotifyBeatrizRadio(line);
     }
 
     void UnlockFullCombat()
@@ -138,32 +201,80 @@ public class Level3Director : MonoBehaviour
         if (combat.Nozzle != null) combat.Nozzle.AllowModeToggle = true;
     }
 
+    void FreezeCombatForDialogue()
+    {
+        if (combat != null) combat.DialogueFrozen = true;
+        if (combat?.Equipment == null) return;
+        combat.Equipment.AllowUse = false;
+        combat.Equipment.AllowHotkeys = false;
+        combat.SetHoseAimEnabled(false);
+        if (combat.Nozzle != null) combat.Nozzle.AllowModeToggle = false;
+    }
+
     void Enter(Phase next)
     {
         phase = next;
+        phaseEnter = Time.time;
+        showDialogue = false;
+        showContinuePrompt = false;
+        enterFinishesLine = false;
+        title = "Beatriz";
+        body = "";
+
         switch (next)
         {
+            case Phase.Intro:
+                FreezeCombatForDialogue();
+                ShowBeatrizLine(
+                    "Nivel 3 — Fábrica. Traes Extintor Clase B cargado [4]. Alterna Clase A/B, rescata 2 civiles en el piso y el jefe es Clase A. Escaleras [W/S]: rescate opcional arriba — si el fuego del mezanine no se apaga a tiempo, ese civil perece.");
+                break;
             case Phase.ClearGround:
+                UnlockFullCombat();
+                ShowBeatrizLine(
+                    "Apaga los focos de la entrada (A y B). Usa manguera/extintor en A; Clase B [4] en B. Rompe cajas con el hacha [3].");
+                break;
             case Phase.DoorOpen:
+                UnlockFullCombat();
+                ShowBeatrizLine(
+                    "¡Puerta libre! Adentro hay más focos, obstáculos y dos civiles. Hay escaleras a un mezanine opcional. Tanque O2 +50 antes de subir.");
+                break;
             case Phase.RescueAndClear:
+                UnlockFullCombat();
+                ShowBeatrizLine(
+                    "Rescata a los dos civiles del piso ([E]) y extingue todos los focos del suelo. El mezanine es opcional pero cuenta en RESCATES.");
+                break;
             case Phase.BossDoor:
                 UnlockFullCombat();
+                ShowBeatrizLine("¡Puerta libre a la causa del incendio! Cruza a la sala del jefe…");
+                break;
+            case Phase.BossIntro:
+                FreezeCombatForDialogue();
+                title = "Dante";
+                body = "Fuego estructural Clase A — el agua y el Extintor [2] sirven. ¡Cuidado con las chispas! Niebla para enfriar.";
+                showDialogue = true;
+                showContinuePrompt = true;
+                enterFinishesLine = true;
+                GameplaySfx.NotifyBossDialogStart();
                 break;
             case Phase.ClearBoss:
                 UnlockFullCombat();
-                GameplaySfx.NotifyBossDialogStart();
+                ShowBeatrizLine("¡Derriba al jefe Clase A! Cuando caiga, misión cumplida.");
                 break;
             case Phase.Success:
-                endPhaseEnter = Time.time;
-                endLineHidden = false;
-                endBody = SuccessCopy();
+                title = "Beatriz";
+                body = SuccessCopy();
+                showDialogue = true;
+                showContinuePrompt = true;
+                enterFinishesLine = true; // Enter hides Beatriz result line; buttons stay
                 GameplaySfx.NotifyLevelClear();
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 SUCCESS"); }
                 break;
             case Phase.Defeat:
-                endPhaseEnter = Time.time;
-                endLineHidden = false;
-                endBody = "Misión fallida. Reinicia el nivel para intentarlo de nuevo.";
+                title = "Derrota";
+                body = "Misión fallida. Reinicia el nivel para intentarlo de nuevo.";
+                showDialogue = true;
+                showContinuePrompt = false;
+                enterFinishesLine = false;
                 GameplaySfx.NotifyGameOver();
                 if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 DEFEAT"); }
                 break;
@@ -175,45 +286,90 @@ public class Level3Director : MonoBehaviour
         bool upSaved = civUpstairs != null && civUpstairs.IsRescued;
         bool upLost = civUpstairs != null && civUpstairs.HasPerished;
         if (upSaved)
-            return "Misión cumplida — piso despejado, jefe Clase A caído y el civil del mezanine a salvo.";
+            return "Misión cumplida — piso despejado, jefe Clase A caído y el civil del mezanine a salvo. Excelente trabajo, Dante.";
         if (upLost)
-            return "Misión cumplida en el piso, pero el civil del mezanine no sobrevivió.";
-        return "Misión cumplida — civiles del piso a salvo y jefe controlado.";
+            return "Misión cumplida en el piso, pero el civil del mezanine no sobrevivió. Aprende de ello para la próxima.";
+        return "Misión cumplida — civiles del piso a salvo y jefe controlado. El rescate del mezanine quedó pendiente.";
+    }
+
+    Texture2D ActivePortrait()
+    {
+        if (title == "Beatriz") return beatrizPortrait;
+        if (title == "Dante") return dantePortrait;
+        return null;
     }
 
     void OnGUI()
     {
-        if (phase != Phase.Success && phase != Phase.Defeat) return;
         GUI.depth = -80;
-        if (!string.IsNullOrEmpty(endBody))
-            DrawEndPanel();
-        DrawEndButtons();
+        if (phase == Phase.Success || phase == Phase.Defeat)
+        {
+            if (showDialogue && !string.IsNullOrEmpty(body))
+                DrawPanel();
+            DrawEndButtons();
+            return;
+        }
+
+        if (showDialogue && !string.IsNullOrEmpty(body))
+            DrawPanel();
     }
 
-    void DrawEndPanel()
+    void DrawPanel()
     {
-        float w = Mathf.Min(520f, Screen.width - 240f);
-        float pad = 12f;
-        var bodyStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 14,
-            wordWrap = true,
-            alignment = TextAnchor.MiddleCenter
-        };
-        float bodyH = Mathf.Max(40f, bodyStyle.CalcHeight(new GUIContent(endBody), w - pad * 2f) + 8f);
-        float h = pad + 28f + bodyH + pad;
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - 110f, w, h);
+        float w = Mathf.Min(560f, Screen.width - 240f);
+        float pad = 10f;
+        var portrait = ActivePortrait();
+        bool hasPortrait = portrait != null && (title == "Beatriz" || title == "Dante");
+        float textW = w - pad * 2f - (hasPortrait ? 66f : 0f);
+        var bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
+        float bodyH = Mathf.Max(48f, bodyStyle.CalcHeight(new GUIContent(body), textW) + 4f);
+        float promptH = showContinuePrompt ? 30f : 0f;
+        float h = pad + 22f + bodyH + promptH + pad;
+        if (hasPortrait) h = Mathf.Max(h, 56f + pad * 2f + promptH);
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
         RedlineUiCards.DrawCard(rect, accentLeft: true);
         GUI.color = Color.white;
-        var titleStyle = new GUIStyle(GUI.skin.label)
+
+        float textLeft = rect.x + pad;
+        if (hasPortrait)
         {
-            fontSize = 16,
+            GUI.DrawTexture(new Rect(rect.x + 10f, rect.y + 12f, 56f, 56f), portrait, ScaleMode.ScaleToFit, true);
+            textLeft = rect.x + 76f;
+        }
+
+        var titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold };
+        GUI.Label(new Rect(textLeft, rect.y + 8f, rect.width - (textLeft - rect.x) - 12f, 20f), title, titleStyle);
+        GUI.Label(new Rect(textLeft, rect.y + 30f, rect.width - (textLeft - rect.x) - 12f, bodyH), body, bodyStyle);
+
+        if (showContinuePrompt)
+            DrawEnterOprime(textLeft, rect.yMax - pad - 26f);
+    }
+
+    void DrawEnterOprime(float x, float y)
+    {
+        const float keyH = 24f;
+        var labelStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 12,
             fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
+            alignment = TextAnchor.MiddleLeft
         };
-        GUI.Label(new Rect(rect.x + pad, rect.y + 8f, w - pad * 2f, 22f),
-            phase == Phase.Success ? "Misión cumplida" : "Derrota", titleStyle);
-        GUI.Label(new Rect(rect.x + pad, rect.y + 32f, w - pad * 2f, bodyH), endBody, bodyStyle);
+        const string prefix = "Oprime:";
+        const string suffix = "para continuar";
+        float prefixW = labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
+        float suffixW = labelStyle.CalcSize(new GUIContent(suffix)).x + 4f;
+        float cursor = x;
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+        GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
+        cursor += prefixW;
+        if (iconKeyEnter != null)
+        {
+            float kw = keyH * Mathf.Clamp(iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height), 0.8f, 2.4f);
+            GUI.DrawTexture(new Rect(cursor, y, kw, keyH), iconKeyEnter, ScaleMode.ScaleToFit, true);
+            cursor += kw + 6f;
+        }
+        GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
+        GUI.color = Color.white;
     }
 
     void DrawEndButtons()
@@ -223,13 +379,13 @@ public class Level3Director : MonoBehaviour
             fontSize = 16,
             fontStyle = FontStyle.Bold
         };
-        float cy = Screen.height * 0.5f + 40f;
+        float cy = Screen.height * 0.5f;
         float bw = 220f;
         float gap = 14f;
         if (phase == Phase.Success)
         {
-            var menu = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy, bw, 44f);
-            var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy, bw, 44f);
+            var menu = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
+            var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
             if (GUI.Button(menu, "Menú principal", btnStyle))
             {
                 Time.timeScale = 1f;
@@ -246,7 +402,7 @@ public class Level3Director : MonoBehaviour
         }
         else
         {
-            var btn = new Rect(Screen.width * 0.5f - bw * 0.5f, cy, bw, 44f);
+            var btn = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
             if (GUI.Button(btn, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
