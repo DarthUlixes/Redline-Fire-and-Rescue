@@ -52,6 +52,10 @@ public class MainMenuController : MonoBehaviour
     {
         GUI.depth = -100;
 
+        // Credits overlay owns the screen (menu Créditos path).
+        if (CreditsSequence.IsActive)
+            return;
+
         // No dark card/overlay on boot title — full living backdrop.
         if (phase != Phase.BootTitle)
             DrawUiShade();
@@ -124,7 +128,10 @@ public class MainMenuController : MonoBehaviour
         if (MenuButton(new Rect(left, cy - 10f, 280f, 48f), "Jugar"))
             phase = Phase.LevelSelect;
 
-        if (MenuButton(new Rect(left, cy + 54f, 280f, 44f), "Salir"))
+        if (MenuButton(new Rect(left, cy + 50f, 280f, 44f), "Créditos"))
+            OpenCreditsFromMenu();
+
+        if (MenuButton(new Rect(left, cy + 106f, 280f, 44f), "Salir"))
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -133,6 +140,19 @@ public class MainMenuController : MonoBehaviour
 #endif
         }
         GUI.color = Color.white;
+    }
+
+    void OpenCreditsFromMenu()
+    {
+        MainMenuBgm.StopNow();
+        // Menu path always uses café jazz — never Fly Me to the Moon.
+        CreditsSequence.BeginWithJazz(
+            returnToMainMenu: false,
+            onComplete: () =>
+            {
+                phase = Phase.MainMenu;
+                MainMenuBgm.Ensure();
+            });
     }
 
     void DrawLevelSelect(float left, float cy)

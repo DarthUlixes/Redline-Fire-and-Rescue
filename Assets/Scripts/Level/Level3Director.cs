@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Level 3 — fábrica. Beatriz dialogue; Enter hides mid-mission lines.
-/// Win: Beatriz result lines + café append → Continuar (stops clear radio) → 5s black → credits.
+/// Win: Beatriz result lines + café append → Continuar (stops clear radio) → 5s black → 3 credit screens.
 /// </summary>
 public class Level3Director : MonoBehaviour
 {
@@ -23,16 +23,7 @@ public class Level3Director : MonoBehaviour
     }
 
     const float BlackoutSeconds = 5f;
-    const float DinerFadeSeconds = 2.8f;
     const string LineWinCoffee = "Qué guardia tan pesada… ¿café para relajarnos?";
-    const string CreditsBody =
-        "REDLINE: FIRE & RESCUE\n\n" +
-        "Equipo\n" +
-        "Luis Geronimo Fernandez Alonso\n" +
-        "Jorge Alonso Romo De Vivar Rosas\n" +
-        "Jesus Antonio Uribe Maravel\n\n" +
-        "IDGS · Creación de Videojuegos\n" +
-        "Curso 10mo";
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource fireA1;
@@ -49,8 +40,6 @@ public class Level3Director : MonoBehaviour
     [SerializeField] Texture2D beatrizPortrait;
     [SerializeField] Texture2D dantePortrait;
     [SerializeField] Texture2D iconKeyEnter;
-    [SerializeField] Texture2D dinerTex;
-    [SerializeField] AudioClip cafeJazz;
 
     Phase phase = Phase.Intro;
     string title = "Beatriz";
@@ -61,8 +50,7 @@ public class Level3Director : MonoBehaviour
     float phaseEnter;
     bool endLogged;
     bool upstairsPerishAnnounced;
-    float dinerFade;
-    AudioSource cafeSource;
+    bool creditsStarted;
 
     public void Bind(
         FirefighterCombatController c,
@@ -93,15 +81,6 @@ public class Level3Director : MonoBehaviour
             dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
         if (iconKeyEnter == null)
             iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
-        if (dinerTex == null)
-            dinerTex = Resources.Load<Texture2D>("UI/dante-beatriz-diner-final");
-        if (cafeJazz == null)
-            cafeJazz = Resources.Load<AudioClip>("Audio/cafe-jazz-diner");
-    }
-
-    void OnDestroy()
-    {
-        StopCafeJazz();
     }
 
     bool PressContinue() =>
@@ -180,7 +159,7 @@ public class Level3Director : MonoBehaviour
                     Enter(Phase.Credits);
                 break;
             case Phase.Credits:
-                dinerFade = Mathf.Clamp01((Time.time - phaseEnter) / DinerFadeSeconds);
+                // CreditsSequence owns drawing / timing / return to menu.
                 break;
         }
     }
@@ -307,8 +286,17 @@ public class Level3Director : MonoBehaviour
                 body = "";
                 break;
             case Phase.Credits:
-                dinerFade = 0f;
-                StartCafeJazz();
+                showDialogue = false;
+                body = "";
+                if (!creditsStarted)
+                {
+                    creditsStarted = true;
+                    // Fly Me to the Moon only when all 3 civilians were rescued; else café jazz.
+                    var bgm = AllThreeCiviliansRescued()
+                        ? CreditsSequence.BgmTrack.PerfectClearMoon
+                        : CreditsSequence.BgmTrack.Jazz;
+                    CreditsSequence.Begin(bgm, returnToMainMenu: true);
+                }
                 break;
             case Phase.Defeat:
                 title = "Derrota";
@@ -322,6 +310,11 @@ public class Level3Director : MonoBehaviour
         }
     }
 
+    bool AllThreeCiviliansRescued() =>
+        civ1 != null && civ1.IsRescued &&
+        civ2 != null && civ2.IsRescued &&
+        civUpstairs != null && civUpstairs.IsRescued;
+
     string SuccessCopy()
     {
         bool upSaved = civUpstairs != null && civUpstairs.IsRescued;
@@ -331,31 +324,6 @@ public class Level3Director : MonoBehaviour
         if (upLost)
             return "Misión cumplida en el piso, pero el civil del mezanine no sobrevivió. Aprende de ello para la próxima.";
         return "Misión cumplida — civiles del piso a salvo y jefe controlado. El rescate del mezanine quedó pendiente.";
-    }
-
-    void StartCafeJazz()
-    {
-        if (cafeJazz == null) return;
-        if (cafeSource == null)
-        {
-            var go = new GameObject("CafeJazzBgm");
-            go.transform.SetParent(transform, false);
-            cafeSource = go.AddComponent<AudioSource>();
-            cafeSource.playOnAwake = false;
-            cafeSource.loop = true;
-            cafeSource.spatialBlend = 0f;
-            cafeSource.volume = 0.72f;
-        }
-        cafeSource.clip = cafeJazz;
-        cafeSource.loop = true;
-        if (!cafeSource.isPlaying)
-            cafeSource.Play();
-    }
-
-    void StopCafeJazz()
-    {
-        if (cafeSource != null && cafeSource.isPlaying)
-            cafeSource.Stop();
     }
 
     Texture2D ActivePortrait()
@@ -377,11 +345,8 @@ public class Level3Director : MonoBehaviour
             return;
         }
 
-        if (phase == Phase.Credits)
-        {
-            DrawCredits();
+        if (phase == Phase.Credits || CreditsSequence.IsActive)
             return;
-        }
 
         if (phase == Phase.Success || phase == Phase.Defeat)
         {
@@ -393,80 +358,6 @@ public class Level3Director : MonoBehaviour
 
         if (showDialogue && !string.IsNullOrEmpty(body))
             DrawPanel();
-    }
-
-    void DrawCredits()
-    {
-        GUI.color = new Color(0.06f, 0.07f, 0.09f, 1f);
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        float mid = Screen.width * 0.48f;
-        float pad = Mathf.Max(28f, Screen.width * 0.04f);
-
-        // Left: credits text
-        var head = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 22,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.UpperLeft,
-            wordWrap = true
-        };
-        head.normal.textColor = new Color(0.95f, 0.9f, 0.82f);
-        var bodyStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 16,
-            alignment = TextAnchor.UpperLeft,
-            wordWrap = true
-        };
-        bodyStyle.normal.textColor = new Color(0.88f, 0.9f, 0.94f);
-
-        float leftW = mid - pad * 1.2f;
-        GUI.Label(new Rect(pad, Screen.height * 0.14f, leftW, 40f), "Créditos", head);
-        GUI.Label(new Rect(pad, Screen.height * 0.22f, leftW, Screen.height * 0.6f), CreditsBody, bodyStyle);
-
-        // Right: diner image fade-in
-        if (dinerTex != null)
-        {
-            float imgMaxW = Screen.width - mid - pad;
-            float imgMaxH = Screen.height * 0.72f;
-            float aspect = dinerTex.width / (float)Mathf.Max(1, dinerTex.height);
-            float imgW = imgMaxW;
-            float imgH = imgW / aspect;
-            if (imgH > imgMaxH)
-            {
-                imgH = imgMaxH;
-                imgW = imgH * aspect;
-            }
-            float ix = mid + (Screen.width - mid - imgW) * 0.5f;
-            float iy = (Screen.height - imgH) * 0.5f;
-            GUI.color = new Color(1f, 1f, 1f, dinerFade);
-            GUI.DrawTexture(new Rect(ix, iy, imgW, imgH), dinerTex, ScaleMode.ScaleToFit, true);
-            GUI.color = Color.white;
-        }
-
-        var tip = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 14,
-            alignment = TextAnchor.MiddleCenter
-        };
-        tip.normal.textColor = new Color(0.75f, 0.78f, 0.82f);
-        GUI.Label(new Rect(0, Screen.height - 52f, Screen.width, 28f),
-            "Gracias por jugar · Esc o clic: menú", tip);
-
-        if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
-            GoMainMenu();
-        if (GUI.Button(new Rect(Screen.width * 0.5f - 110f, Screen.height - 88f, 220f, 36f), "Menú principal"))
-            GoMainMenu();
-    }
-
-    static void GoMainMenu()
-    {
-        Time.timeScale = 1f;
-        if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
-            SceneManager.LoadScene(MainMenuController.SceneName);
-        else
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     void DrawPanel()
