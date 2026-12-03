@@ -302,8 +302,7 @@ public class Level2Director : MonoBehaviour
             case Phase.Success:
             case Phase.Defeat:
                 if (combat.Equipment != null) combat.Equipment.AllowUse = false;
-                if (showDialogue && Time.time - phaseEnter > 3.5f)
-                    showDialogue = false;
+                // Keep win/defeat dialogue visible — buttons choose next action (no auto-skip).
                 break;
         }
     }
@@ -500,7 +499,7 @@ public class Level2Director : MonoBehaviour
         {
             if (showDialogue && !string.IsNullOrEmpty(body))
                 DrawPanel();
-            DrawRestart();
+            DrawEndButtons();
             return;
         }
 
@@ -630,13 +629,43 @@ public class Level2Director : MonoBehaviour
         GUI.color = Color.white;
     }
 
-    void DrawRestart()
+    void DrawEndButtons()
     {
-        var btn = new Rect(Screen.width * 0.5f - 110f, Screen.height * 0.5f - 20f, 220f, 40f);
-        if (GUI.Button(btn, "Reiniciar nivel"))
+        var btnStyle = new GUIStyle(GUI.skin.button)
         {
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            fontSize = 16,
+            fontStyle = FontStyle.Bold
+        };
+        float cy = Screen.height * 0.5f;
+        float bw = 220f;
+        float gap = 14f;
+        if (phase == Phase.Success)
+        {
+            var next = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
+            var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
+            if (GUI.Button(next, "Siguiente nivel", btnStyle))
+            {
+                Time.timeScale = 1f;
+                // No Level 3 yet — return to main menu level select.
+                if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
+                    SceneManager.LoadScene(MainMenuController.SceneName);
+                else
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
+            if (GUI.Button(restart, "Reiniciar", btnStyle))
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
+        }
+        else
+        {
+            var btn = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
+            if (GUI.Button(btn, "Reiniciar", btnStyle))
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            }
         }
     }
 }

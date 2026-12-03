@@ -174,21 +174,8 @@ public class TutorialDirector : MonoBehaviour
             case Step.Defeat:
                 if (combat.Equipment != null)
                     combat.Equipment.AllowUse = false;
-                TickEndAutoDismiss();
+                // No auto-skip — player chooses Siguiente nivel / Reiniciar.
                 break;
-        }
-    }
-
-    void TickEndAutoDismiss()
-    {
-        if (endDialogueDismissed) return;
-        // Last Beatriz line (Success) / defeat copy: show briefly, then auto-hide — no close button.
-        float hold = step == Step.Success ? endDialogueHoldSeconds : Mathf.Max(2.2f, minStepSeconds + 0.6f);
-        if (Time.time - stepEnterTime >= hold)
-        {
-            DismissEndDialogue();
-            if (step == Step.Success)
-                TryLoadLevel2();
         }
     }
 
@@ -515,10 +502,9 @@ public class TutorialDirector : MonoBehaviour
 
         if (step == Step.Success || step == Step.Defeat)
         {
-            // Last line shows in the compact dialogue panel, then auto-hides; restart is separate.
             if (dialogueVisible && !string.IsNullOrEmpty(dialogueTitle))
                 DrawDialogueOverlay();
-            DrawRestartOnly();
+            DrawEndButtons();
             return;
         }
 
@@ -662,16 +648,31 @@ public class TutorialDirector : MonoBehaviour
         return x + keyW + 6f;
     }
 
-    void DrawRestartOnly()
+    void DrawEndButtons()
     {
         var btnStyle = new GUIStyle(GUI.skin.button)
         {
             fontSize = 16,
             fontStyle = FontStyle.Bold
         };
-        var btnOnly = new Rect(Screen.width * 0.5f - 110f, Screen.height * 0.5f - 20f, 220f, 40f);
-        if (GUI.Button(btnOnly, "Reiniciar nivel", btnStyle))
-            RestartLevel();
+        float cy = Screen.height * 0.5f;
+        float bw = 220f;
+        float gap = 14f;
+        if (step == Step.Success)
+        {
+            var next = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
+            var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
+            if (GUI.Button(next, "Siguiente nivel", btnStyle))
+                TryLoadLevel2();
+            if (GUI.Button(restart, "Reiniciar", btnStyle))
+                RestartLevel();
+        }
+        else
+        {
+            var btnOnly = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
+            if (GUI.Button(btnOnly, "Reiniciar", btnStyle))
+                RestartLevel();
+        }
     }
 
     public static void RestartLevel()

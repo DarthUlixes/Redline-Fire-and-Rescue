@@ -170,9 +170,10 @@ public class MainMenuController : MonoBehaviour
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
-        GUI.color = new Color(0.10f, 0.12f, 0.22f, 0.92f);
+        // Transparent orange cards (keep alpha; warm fill instead of dark navy).
+        GUI.color = new Color(0.95f, 0.48f, 0.12f, 0.55f);
         GUI.DrawTexture(r, whiteTex);
-        GUI.color = Ember;
+        GUI.color = new Color(1f, 0.62f, 0.18f, 0.92f);
         GUI.DrawTexture(new Rect(r.x, r.y, 4f, r.height), whiteTex);
         GUI.color = Cream;
         return GUI.Button(r, label, style);

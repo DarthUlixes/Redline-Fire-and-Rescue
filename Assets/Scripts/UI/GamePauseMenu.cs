@@ -52,9 +52,10 @@ public class GamePauseMenu : MonoBehaviour
         float w = 360f;
         float h = 220f;
         var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
-        GUI.color = new Color(0.08f, 0.09f, 0.12f, 0.96f);
+        // Transparent orange card (match main menu).
+        GUI.color = new Color(0.95f, 0.48f, 0.12f, 0.55f);
         GUI.DrawTexture(panel, whiteTex);
-        GUI.color = new Color(0.95f, 0.55f, 0.18f, 1f);
+        GUI.color = new Color(1f, 0.62f, 0.18f, 0.92f);
         GUI.DrawTexture(new Rect(panel.x, panel.y, panel.width, 4f), whiteTex);
         GUI.color = Color.white;
 
