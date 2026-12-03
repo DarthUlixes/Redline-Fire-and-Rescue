@@ -174,35 +174,22 @@ public class Level3FactoryBuilder : MonoBehaviour
 
     void BuildMidLevel()
     {
-        // Mezzanine: one-way platforms so climb shafts can pass through from below,
-        // then land on top. Gaps at stair columns keep the capsule from wedging.
-        const float shaftGap = 2.8f;
+        // Continuous one-way mezzanine (no vertical shaft poles).
         float midLeft = StairsUpX - 8f;
         float midRight = StairsDownX + 16f;
         float stairsDownX = StairsDownX + 4f;
+        CreateOneWayMidFloor("MidFloor", midLeft, midRight);
 
-        CreateOneWayMidFloor("MidFloor_L", midLeft, StairsUpX - shaftGap * 0.5f);
-        CreateOneWayMidFloor("MidFloor_M", StairsUpX + shaftGap * 0.5f, stairsDownX - shaftGap * 0.5f);
-        CreateOneWayMidFloor("MidFloor_R", stairsDownX + shaftGap * 0.5f, midRight);
-        // Thin one-way landings inside each shaft so you can stand after climbing.
-        CreateOneWayMidFloor("MidLand_Up", StairsUpX - shaftGap * 0.5f, StairsUpX + shaftGap * 0.5f);
-        CreateOneWayMidFloor("MidLand_Down", stairsDownX - shaftGap * 0.5f, stairsDownX + shaftGap * 0.5f);
-
-        // Tall, wide Climbable shafts (W/S). Extends below feet and above deck.
-        float shaftH = MidFloorY + 2.4f;
-        float shaftCy = shaftH * 0.5f - 0.15f;
-        CreateClimbable("Stairs_Up", new Vector3(StairsUpX, shaftCy, 0f),
-            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f, 0.35f));
-        CreateClimbable("Stairs_Down", new Vector3(stairsDownX, shaftCy, 0f),
-            new Vector2(2.4f, shaftH), new Color(0.78f, 0.55f, 0.2f, 0.35f));
-
-        // Side-view staircase meshes (visual only — climb via W/S on Climbable).
-        BuildStairCaseVisual("StairRun_Up", StairsUpX, riseRight: true);
-        BuildStairCaseVisual("StairRun_Down", stairsDownX, riseRight: false);
+        // Tread staircases only (old vertical Climbable poles removed).
+        // Solid one-way treads + Climbable volume over the run → W/S up and down.
+        BuildTreadStaircase("StairRun_Up", StairsUpX, riseRight: true);
+        BuildTreadStaircase("StairRun_Down", stairsDownX, riseRight: false);
     }
 
-    /// <summary>Draw a readable side-view staircase (treads + risers + rail).</summary>
-    void BuildStairCaseVisual(string prefix, float anchorX, bool riseRight)
+    /// <summary>
+    /// Side-view tread stairs: solid one-way steps + Climbable volume for W/S up &amp; down.
+    /// </summary>
+    void BuildTreadStaircase(string prefix, float anchorX, bool riseRight)
     {
         const int steps = 9;
         float stepH = MidFloorY / steps;
@@ -212,21 +199,35 @@ public class Level3FactoryBuilder : MonoBehaviour
         var riserColor = new Color(0.38f, 0.3f, 0.22f, 1f);
         var railColor = new Color(0.62f, 0.62f, 0.66f, 1f);
 
+        float xMin = float.MaxValue;
+        float xMax = float.MinValue;
+
         for (int i = 0; i < steps; i++)
         {
             float treadTop = (i + 1) * stepH;
             float treadCx = anchorX + dir * ((i + 0.5f) * treadW * 0.72f - 0.15f);
+            float treadThick = Mathf.Max(0.16f, stepH * 0.32f);
 
-            // Tread (horizontal board).
+            // Tread — one-way solid so you can land / pass from below while climbing.
             var tread = CreateSprite($"{prefix}_Tread_{i}",
-                new Vector3(treadCx, treadTop - stepH * 0.12f, 0.05f),
+                new Vector3(treadCx, treadTop - treadThick * 0.5f, 0.05f),
                 Vector3.one, GreyboxSpriteUtil.White, treadColor);
             var treadSr = tread.GetComponent<SpriteRenderer>();
             treadSr.drawMode = SpriteDrawMode.Tiled;
-            treadSr.size = new Vector2(treadW, Mathf.Max(0.14f, stepH * 0.28f));
+            treadSr.size = new Vector2(treadW, treadThick);
             treadSr.sortingOrder = 4;
+            var treadCol = tread.AddComponent<BoxCollider2D>();
+            treadCol.size = new Vector2(treadW, treadThick);
+            treadCol.usedByEffector = true;
+            var treadFx = tread.AddComponent<PlatformEffector2D>();
+            treadFx.useOneWay = true;
+            treadFx.useOneWayGrouping = true;
+            treadFx.surfaceArc = 170f;
 
-            // Riser (vertical face under the tread).
+            xMin = Mathf.Min(xMin, treadCx - treadW * 0.5f);
+            xMax = Mathf.Max(xMax, treadCx + treadW * 0.5f);
+
+            // Riser (visual only).
             var riser = CreateSprite($"{prefix}_Riser_{i}",
                 new Vector3(treadCx - dir * treadW * 0.38f, treadTop - stepH * 0.55f, 0.06f),
                 Vector3.one, GreyboxSpriteUtil.White, riserColor);
@@ -250,13 +251,20 @@ public class Level3FactoryBuilder : MonoBehaviour
         rail.transform.rotation = Quaternion.Euler(0f, 0f, dir * Mathf.Rad2Deg * Mathf.Atan2(MidFloorY, railW));
         railSr.sortingOrder = 5;
 
-        // Newel posts top & bottom.
         CreateSprite($"{prefix}_PostBot", new Vector3(railX0, 1.15f, 0.04f),
             new Vector3(0.12f, 2.2f, 1f), GreyboxSpriteUtil.White, railColor)
             .GetComponent<SpriteRenderer>().sortingOrder = 5;
         CreateSprite($"{prefix}_PostTop", new Vector3(railX1, MidFloorY + 0.85f, 0.04f),
             new Vector3(0.12f, 1.6f, 1f), GreyboxSpriteUtil.White, railColor)
             .GetComponent<SpriteRenderer>().sortingOrder = 5;
+
+        // Climbable volume over the tread run (W up / S down) — not a vertical pole.
+        float climbW = Mathf.Max(2.4f, (xMax - xMin) + 0.6f);
+        float climbH = MidFloorY + 1.8f;
+        float climbCx = (xMin + xMax) * 0.5f;
+        float climbCy = climbH * 0.5f - 0.1f;
+        CreateClimbable($"{prefix}_Climb", new Vector3(climbCx, climbCy, 0f),
+            new Vector2(climbW, climbH), new Color(0.78f, 0.55f, 0.2f, 0.12f));
     }
 
     void CreateOneWayMidFloor(string name, float x0, float x1)
@@ -368,21 +376,21 @@ public class Level3FactoryBuilder : MonoBehaviour
         col.size = new Vector2(Mathf.Max(2.2f, size.x), size.y);
         var sr = go.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
-        // Nearly invisible shaft — staircase mesh carries the look.
-        sr.size = new Vector2(0.2f, size.y);
-        sr.sortingOrder = 2;
-        sr.color = new Color(color.r, color.g, color.b, Mathf.Clamp01(color.a));
+        // Invisible climb volume — tread mesh is the visual.
+        sr.size = new Vector2(0.05f, 0.05f);
+        sr.sortingOrder = 1;
+        sr.color = new Color(color.r, color.g, color.b, 0f);
 
         var tip = new GameObject("ClimbTip");
         tip.transform.SetParent(go.transform, false);
-        tip.transform.localPosition = new Vector3(0f, -size.y * 0.42f + 1.1f, 0f);
+        tip.transform.localPosition = new Vector3(0f, -size.y * 0.42f + 1.15f, 0f);
         var tm = tip.AddComponent<TextMesh>();
         tm.anchor = TextAnchor.LowerCenter;
         tm.alignment = TextAlignment.Center;
         tm.characterSize = 0.08f;
         tm.fontSize = 28;
         tm.color = new Color(0.95f, 0.85f, 0.35f);
-        tm.text = "ESCALERAS\n[W/S]";
+        tm.text = "ESCALERAS\n[W]↑ [S]↓";
         var mr = tip.GetComponent<MeshRenderer>();
         if (mr != null) mr.sortingOrder = 18;
     }
@@ -735,7 +743,7 @@ public class Level3FactoryBuilder : MonoBehaviour
 
         var movement = root.AddComponent<FirefighterController>();
         movement.SetVisual(visual.transform);
-        // Space = tool; climb stairs with W/S on Climbable shafts.
+        // Space = tool; tread stairs climb with W (up) / S (down).
         movement.JumpEnabled = false;
         float bodyH = bodySize.y * visScale * 0.90f;
         float bodyW = bodySize.x * visScale * 0.85f;
