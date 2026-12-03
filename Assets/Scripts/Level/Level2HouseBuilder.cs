@@ -430,8 +430,8 @@ public class Level2HouseBuilder : MonoBehaviour
             name = "BossRoundedTriEye"
         };
         var clear = new Color(0, 0, 0, 0);
-        var black = new Color(0.02f, 0.01f, 0.01f, 1f);
-        // Vertices: bottom-left, bottom-right, top-center (tip UP).
+        var black = new Color(0f, 0f, 0f, 1f);
+        // Vertices: bottom-left, bottom-right, top-center (tip UP). Soft corners, solid fill.
         Vector2 a = new Vector2(0.12f * size, 0.12f * size);
         Vector2 b = new Vector2(0.88f * size, 0.12f * size);
         Vector2 c = new Vector2(0.5f * size, 0.90f * size);
@@ -441,9 +441,9 @@ public class Level2HouseBuilder : MonoBehaviour
         {
             var p = new Vector2(x + 0.5f, y + 0.5f);
             float d = SignedDistTriangle(p, a, b, c);
-            // Soft edge → rounded look.
-            float aA = Mathf.Clamp01(0.5f - d / round);
-            tex.SetPixel(x, y, aA > 0.02f ? new Color(black.r, black.g, black.b, aA) : clear);
+            // Inside (incl. rounded corners) = solid opaque black; outside = clear.
+            bool inside = d <= round * 0.35f;
+            tex.SetPixel(x, y, inside ? black : clear);
         }
         tex.Apply(false, true);
         return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);

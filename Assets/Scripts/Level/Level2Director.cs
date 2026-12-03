@@ -115,21 +115,17 @@ public class Level2Director : MonoBehaviour
             name = "ProceduralEvilFireFace"
         };
         var bg = new Color(0.85f, 0.22f, 0.05f, 1f);
-        var voidBlack = new Color(0.02f, 0.01f, 0.01f, 1f);
+        var voidBlack = new Color(0f, 0f, 0f, 1f);
         var px = new Color[s * s];
         for (int i = 0; i < px.Length; i++) px[i] = bg;
 
-        void Plot(int x, int y, float a)
+        void PlotSolid(int x, int y)
         {
-            if (x < 0 || y < 0 || x >= s || y >= s || a < 0.02f) return;
-            var prev = px[y * s + x];
-            float oa = Mathf.Clamp01(a);
-            var blended = Color.Lerp(prev, voidBlack, oa);
-            blended.a = 1f;
-            px[y * s + x] = blended;
+            if (x < 0 || y < 0 || x >= s || y >= s) return;
+            px[y * s + x] = voidBlack;
         }
 
-        // Rounded tip-UP triangle eye.
+        // Solid black tip-UP triangle eyes.
         void TriEye(float cx, float cy, float halfW, float halfH)
         {
             Vector2 a = new Vector2(cx - halfW, cy - halfH);
@@ -147,10 +143,11 @@ public class Level2Director : MonoBehaviour
                 float d0 = DistToSegment(p, a, b);
                 float d1 = DistToSegment(p, b, c);
                 float d2 = DistToSegment(p, c, a);
-                bool inside = Cross2(b - a, p - a) <= 0f && Cross2(c - b, p - b) <= 0f && Cross2(a - c, p - c) <= 0f;
+                bool winding = Cross2(b - a, p - a) <= 0f && Cross2(c - b, p - b) <= 0f && Cross2(a - c, p - c) <= 0f;
                 float dist = Mathf.Min(d0, Mathf.Min(d1, d2));
-                float sd = inside ? -dist : dist;
-                Plot(x, y, Mathf.Clamp01(0.5f - sd / round));
+                float sd = winding ? -dist : dist;
+                if (sd <= round * 0.35f)
+                    PlotSolid(x, y);
             }
         }
 
@@ -166,7 +163,8 @@ public class Level2Director : MonoBehaviour
                 float nx = (x + 0.5f - cx) / rx;
                 float ny = (y + 0.5f - cy) / ry;
                 float d = nx * nx + ny * ny;
-                Plot(x, y, Mathf.Clamp01((1.05f - d) / 0.2f));
+                if (d <= 1.02f)
+                    PlotSolid(x, y);
             }
         }
 

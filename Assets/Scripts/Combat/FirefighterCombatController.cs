@@ -270,22 +270,12 @@ public class FirefighterCombatController : MonoBehaviour
         }
 
         if (best == null)
-        {
-            ShowFeedback(Fb("AXE: no target", "Hacha: sin objetivo cerca"), 0.7f);
-            return;
-        }
+            return; // No miss/hit floating labels.
 
         bool destroyed = best.TryAxeHit();
-        if (destroyed)
-        {
-            // Toast only for the first teach dresser; later dressers break silently.
-            if (best.AnnounceBreakToast)
-                ShowFeedback("se rompió la cómoda", 1.1f);
-        }
-        else
-        {
-            ShowFeedback(Fb("AXE HIT", "¡GOLPE DE HACHA!"), 0.9f);
-        }
+        // Only the first teach dresser announces break; later dressers stay silent.
+        if (destroyed && best.AnnounceBreakToast)
+            ShowFeedback("se rompió la cómoda", 1.1f);
     }
 
     void TrySpray(FireSource[] fires, float dt)
