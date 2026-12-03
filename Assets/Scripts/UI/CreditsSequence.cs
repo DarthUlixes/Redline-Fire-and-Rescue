@@ -178,18 +178,21 @@ public class CreditsSequence : MonoBehaviour
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
-        float pad = Mathf.Max(24f, Screen.width * 0.03f);
-        float midGap = Mathf.Max(16f, Screen.width * 0.02f);
-        float halfW = (Screen.width - pad * 2f - midGap) * 0.5f;
+        float pad = Mathf.Max(12f, Screen.width * 0.015f);
+        float midGap = Mathf.Max(10f, Screen.width * 0.012f);
+        // Text column slightly wider so long legal names wrap cleanly.
+        float usable = Screen.width - pad * 2f - midGap;
+        float textW = usable * 0.56f;
+        float imageW = usable - textW;
         float panelH = Screen.height - pad * 2f;
-        float leftX = pad;
-        float rightX = pad + halfW + midGap;
         float panelY = pad;
 
         // Slide 0,2: text left / image right. Slide 1: swapped.
         bool textOnLeft = (slideIndex % 2) == 0;
-        var textRect = new Rect(textOnLeft ? leftX : rightX, panelY, halfW, panelH);
-        var imageRect = new Rect(textOnLeft ? rightX : leftX, panelY, halfW, panelH);
+        float textX = textOnLeft ? pad : pad + imageW + midGap;
+        float imageX = textOnLeft ? pad + textW + midGap : pad;
+        var textRect = new Rect(textX, panelY, textW, panelH);
+        var imageRect = new Rect(imageX, panelY, imageW, panelH);
 
         DrawContainedImage(slideIndex, imageRect, fade);
         DrawSlideText(slideIndex, textRect, fade);
@@ -238,7 +241,7 @@ public class CreditsSequence : MonoBehaviour
         var bodyBold = LabelStyle(20, FontStyle.Bold, TextAnchor.UpperLeft);
         bodyBold.normal.textColor = cream;
 
-        float inset = Mathf.Max(12f, panel.width * 0.06f);
+        float inset = Mathf.Max(8f, panel.width * 0.03f);
         float x = panel.x + inset;
         float w = panel.width - inset * 2f;
         float y = panel.y + panel.height * 0.18f;
@@ -270,11 +273,30 @@ public class CreditsSequence : MonoBehaviour
             }
             case 1:
             {
-                y = panel.y + panel.height * 0.32f;
-                ShadowLabel(new Rect(x, y, w, 36f), "Líder de desarrollo: Jesus Antonio Uribe Maravel", bodyBold);
-                y += 44f;
-                ShadowLabel(new Rect(x, y, w, 56f),
-                    "Programadores: Luis Geronimo Fernandez Alonso y Jorge Alonso Romo De Vivar Rosas", bodyBold);
+                const string LineLeader =
+                    "Líder de desarrollo: Jesus Antonio Uribe Maravel";
+                const string LineProgrammers =
+                    "Programadores: Luis Geronimo Fernandez Alonso y Jorge Alonso Romo De Vivar Rosas";
+
+                // Fit font so both wrapped lines fully fit in the text panel.
+                float maxBlock = panel.height * 0.7f;
+                int fontSize = FitWrappedFontSize(
+                    new[] { LineLeader, LineProgrammers }, w, maxBlock, 20, 12, FontStyle.Bold);
+
+                var teamStyle = LabelStyle(fontSize, FontStyle.Bold, TextAnchor.UpperLeft);
+                teamStyle.normal.textColor = cream;
+                teamStyle.wordWrap = true;
+                teamStyle.clipping = TextClipping.Overflow;
+
+                float h1 = teamStyle.CalcHeight(new GUIContent(LineLeader), w);
+                float h2 = teamStyle.CalcHeight(new GUIContent(LineProgrammers), w);
+                float gap = Mathf.Max(14f, fontSize * 0.7f);
+                float blockH = h1 + gap + h2;
+                y = panel.y + Mathf.Max(panel.height * 0.12f, (panel.height - blockH) * 0.35f);
+
+                ShadowLabel(new Rect(x, y, w, h1 + 4f), LineLeader, teamStyle);
+                y += h1 + gap;
+                ShadowLabel(new Rect(x, y, w, h2 + 4f), LineProgrammers, teamStyle);
                 break;
             }
             default:
@@ -289,13 +311,37 @@ public class CreditsSequence : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Shrink font until all wrapped lines fit inside maxHeight (OnGUI stand-in for UI bestFit).
+    /// </summary>
+    static int FitWrappedFontSize(
+        string[] lines, float width, float maxHeight, int maxSize, int minSize, FontStyle style)
+    {
+        for (int size = maxSize; size >= minSize; size--)
+        {
+            var s = LabelStyle(size, style, TextAnchor.UpperLeft);
+            float total = 0f;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                total += s.CalcHeight(new GUIContent(lines[i]), width);
+                if (i + 1 < lines.Length)
+                    total += Mathf.Max(12f, size * 0.65f);
+            }
+            if (total <= maxHeight)
+                return size;
+        }
+        return minSize;
+    }
+
     static GUIStyle LabelStyle(int size, FontStyle style, TextAnchor align) =>
         new GUIStyle(GUI.skin.label)
         {
             fontSize = size,
             fontStyle = style,
             alignment = align,
-            wordWrap = true
+            wordWrap = true,
+            clipping = TextClipping.Overflow,
+            richText = false
         };
 
     static void ShadowLabel(Rect r, string text, GUIStyle style)
