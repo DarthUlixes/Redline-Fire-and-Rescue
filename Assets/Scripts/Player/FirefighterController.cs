@@ -201,8 +201,32 @@ public class FirefighterController : MonoBehaviour
             SetOneWayPassThrough(true);
 
             rb.gravityScale = 0f;
-            // Snap horizontally toward ladder center a bit so tall capsules clear shaft gaps.
-            rb.velocity = new Vector2(moveX * climbSpeed, moveY * climbSpeed);
+
+            var stair = FindOverlappingStairRun();
+            if (stair != null)
+            {
+                // Follow drawn tread tops (feet on brown steps), not a free-float diagonal.
+                float along = moveY;
+                float lateral = moveX;
+                if (Mathf.Abs(along) < 0.1f && Mathf.Abs(lateral) < 0.1f)
+                {
+                    Vector2 hold = stair.StepAlong(rb.position.x, rb.position.y, 0f, 0f, 0f);
+                    rb.velocity = Vector2.zero;
+                    rb.position = hold;
+                }
+                else
+                {
+                    Vector2 next = stair.StepAlong(
+                        rb.position.x, rb.position.y, along, lateral, climbSpeed * Time.deltaTime);
+                    rb.velocity = Vector2.zero;
+                    rb.position = next;
+                }
+            }
+            else
+            {
+                // Plain Climbable (ladders / shafts): free vertical climb.
+                rb.velocity = new Vector2(moveX * climbSpeed, moveY * climbSpeed);
+            }
 
             if (jumpPressed)
             {
@@ -308,6 +332,33 @@ public class FirefighterController : MonoBehaviour
                 return true;
         }
         return false;
+    }
+
+    StairRunClimb FindOverlappingStairRun()
+    {
+        if (capsule == null) return null;
+        Vector2 point = (Vector2)transform.position + capsule.offset;
+        var hits = Physics2D.OverlapCapsuleAll(
+            point,
+            capsule.size * 1.05f,
+            capsule.direction,
+            0f);
+        StairRunClimb best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i] == null) continue;
+            var stair = hits[i].GetComponent<StairRunClimb>();
+            if (stair == null) stair = hits[i].GetComponentInParent<StairRunClimb>();
+            if (stair == null) continue;
+            float d = Mathf.Abs(hits[i].bounds.center.x - transform.position.x);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = stair;
+            }
+        }
+        return best;
     }
 
     void SetOneWayPassThrough(bool pass)

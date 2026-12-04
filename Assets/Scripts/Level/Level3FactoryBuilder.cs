@@ -269,8 +269,10 @@ public class Level3FactoryBuilder : MonoBehaviour
         float climbH = MidFloorY + 2.6f;
         float climbCx = (xMin + xMax) * 0.5f;
         float climbCy = climbH * 0.5f - 0.05f;
-        CreateClimbable($"{prefix}_Climb", new Vector3(climbCx, climbCy, 0f),
+        var climbGo = CreateClimbable($"{prefix}_Climb", new Vector3(climbCx, climbCy, 0f),
             new Vector2(climbW, climbH), new Color(0.78f, 0.55f, 0.2f, 0.12f));
+        var stairPath = climbGo.AddComponent<StairRunClimb>();
+        stairPath.Configure(anchorX, riseRight, steps, MidFloorY, treadW, GroundTopY);
     }
 
     void CreateOneWayMidFloor(string name, float x0, float x1)
@@ -372,7 +374,7 @@ public class Level3FactoryBuilder : MonoBehaviour
         sr.sortingOrder = 2;
     }
 
-    void CreateClimbable(string name, Vector3 position, Vector2 size, Color color)
+    GameObject CreateClimbable(string name, Vector3 position, Vector2 size, Color color)
     {
         var go = CreateSprite(name, position, Vector3.one, GreyboxSpriteUtil.White, color);
         go.tag = "Climbable";
@@ -399,6 +401,7 @@ public class Level3FactoryBuilder : MonoBehaviour
         tm.text = "ESCALERAS\n[W]↑ [S]↓";
         var mr = tip.GetComponent<MeshRenderer>();
         if (mr != null) mr.sortingOrder = 18;
+        return go;
     }
 
     GameObject CreateOxygenTank(Vector3 pos, float amount)
@@ -699,23 +702,24 @@ public class Level3FactoryBuilder : MonoBehaviour
             return go.transform;
         }
 
-        var shoeL = Part("ShoeL", new Vector3(-0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
-        var shoeR = Part("ShoeR", new Vector3(0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
-        var legL = Part("LegL", new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.2f, 0.22f, 0.28f), 8);
-        var legR = Part("LegR", new Vector3(0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.18f, 0.2f, 0.26f), 8);
-        Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), new Color(0.55f, 0.22f, 0.18f), 9);
-        Part("ShirtHi", new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.22f, 0.7f, 1f), new Color(0.7f, 0.3f, 0.22f), 10);
-        Part("ArmL", new Vector3(-0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.92f, 0.74f, 0.58f), 8);
-        Part("ArmR", new Vector3(0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.9f, 0.72f, 0.56f), 11);
-        Part("Head", new Vector3(0f, 2.25f, 0f), new Vector3(0.55f, 0.55f, 1f), new Color(0.94f, 0.78f, 0.62f), 13);
-        Part("Hair", new Vector3(0f, 2.52f, 0f), new Vector3(0.6f, 0.28f, 1f), new Color(0.18f, 0.12f, 0.08f), 14);
-        Part("EyeL", new Vector3(-0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
-        Part("EyeR", new Vector3(0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
+        // sortingOrder above firefighter visual (10) so civs don't z-fight through the player.
+        var shoeL = Part("ShoeL", new Vector3(-0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
+        var shoeR = Part("ShoeR", new Vector3(0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
+        var legL = Part("LegL", new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.2f, 0.22f, 0.28f), 21);
+        var legR = Part("LegR", new Vector3(0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.18f, 0.2f, 0.26f), 21);
+        Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), new Color(0.55f, 0.22f, 0.18f), 22);
+        Part("ShirtHi", new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.22f, 0.7f, 1f), new Color(0.7f, 0.3f, 0.22f), 23);
+        Part("ArmL", new Vector3(-0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.92f, 0.74f, 0.58f), 21);
+        Part("ArmR", new Vector3(0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.9f, 0.72f, 0.56f), 24);
+        Part("Head", new Vector3(0f, 2.25f, 0f), new Vector3(0.55f, 0.55f, 1f), new Color(0.94f, 0.78f, 0.62f), 26);
+        Part("Hair", new Vector3(0f, 2.52f, 0f), new Vector3(0.6f, 0.28f, 1f), new Color(0.18f, 0.12f, 0.08f), 27);
+        Part("EyeL", new Vector3(-0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 28);
+        Part("EyeR", new Vector3(0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 28);
 
         var rootSr = root.AddComponent<SpriteRenderer>();
         rootSr.sprite = GreyboxSpriteUtil.White;
         rootSr.color = new Color(1f, 1f, 1f, 0f);
-        rootSr.sortingOrder = 6;
+        rootSr.sortingOrder = 19;
 
         var civ = root.AddComponent<CivilianRescue>();
         civ.BindWalkLegs(legL, legR, shoeL, shoeR);

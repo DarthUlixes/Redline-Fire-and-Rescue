@@ -659,15 +659,15 @@ public class TutorialDirector : MonoBehaviour
         {
             var next = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
             var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
-            if (GUI.Button(next, "Siguiente nivel", btnStyle))
+            if (RedlineUiCards.Button(next, "Siguiente nivel", btnStyle))
                 TryLoadLevel2();
-            if (GUI.Button(restart, "Reiniciar", btnStyle))
+            if (RedlineUiCards.Button(restart, "Reiniciar", btnStyle))
                 RestartLevel();
         }
         else
         {
             var btnOnly = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
-            if (GUI.Button(btnOnly, "Reiniciar", btnStyle))
+            if (RedlineUiCards.Button(btnOnly, "Reiniciar", btnStyle))
                 RestartLevel();
         }
     }

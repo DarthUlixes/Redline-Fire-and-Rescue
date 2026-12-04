@@ -98,7 +98,7 @@ public class CivilianRescue : MonoBehaviour
         label.color = new Color(0.95f, 0.88f, 0.35f);
         label.text = "";
         var mr = go.GetComponent<MeshRenderer>();
-        if (mr != null) mr.sortingOrder = 22;
+        if (mr != null) mr.sortingOrder = 36;
     }
 
     void EnsureHelpBubble()
@@ -110,20 +110,20 @@ public class CivilianRescue : MonoBehaviour
         // Higher — civilian is firefighter-tall.
         bubbleRoot.localPosition = new Vector3(0.35f, 3.55f, 0f);
 
-        MakeBubblePlate("BubbleEdge", Vector3.zero, new Vector3(1.85f, 0.88f, 1f), BubbleEdge, 20);
-        MakeBubblePlate("BubbleFill", Vector3.zero, new Vector3(1.7f, 0.74f, 1f), BubbleFill, 21);
+        MakeBubblePlate("BubbleEdge", Vector3.zero, new Vector3(1.85f, 0.88f, 1f), BubbleEdge, 32);
+        MakeBubblePlate("BubbleFill", Vector3.zero, new Vector3(1.7f, 0.74f, 1f), BubbleFill, 33);
 
-        var tailEdge = MakeBubblePlate("TailEdge", new Vector3(-0.2f, -0.5f, 0f), new Vector3(0.3f, 0.3f, 1f), BubbleEdge, 19);
+        var tailEdge = MakeBubblePlate("TailEdge", new Vector3(-0.2f, -0.5f, 0f), new Vector3(0.3f, 0.3f, 1f), BubbleEdge, 31);
         tailEdge.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        var tailFill = MakeBubblePlate("TailFill", new Vector3(-0.2f, -0.48f, 0f), new Vector3(0.22f, 0.22f, 1f), BubbleFill, 20);
+        var tailFill = MakeBubblePlate("TailFill", new Vector3(-0.2f, -0.48f, 0f), new Vector3(0.22f, 0.22f, 1f), BubbleFill, 32);
         tailFill.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
         bubbleOutline = new TextMesh[4];
         Vector3[] offs = { new Vector3(0.035f, 0f, 0f), new Vector3(-0.035f, 0f, 0f), new Vector3(0f, 0.035f, 0f), new Vector3(0f, -0.035f, 0f) };
         for (int i = 0; i < 4; i++)
-            bubbleOutline[i] = MakeBubbleText($"Outline{i}", offs[i], Color.black, 23);
+            bubbleOutline[i] = MakeBubbleText($"Outline{i}", offs[i], Color.black, 34);
 
-        bubbleText = MakeBubbleText("BubbleText", Vector3.zero, TextDark, 24);
+        bubbleText = MakeBubbleText("BubbleText", Vector3.zero, TextDark, 35);
         SetBubbleCopy("ayuda!!!");
     }
 
@@ -258,7 +258,7 @@ public class CivilianRescue : MonoBehaviour
         rescued = true;
         walkingToTruck = true;
         if (bubbleRoot != null) bubbleRoot.gameObject.SetActive(false);
-        if (label != null) label.text = "→ camión";
+        if (label != null) label.text = "";
     }
 
     void TickWalkToTruck()
@@ -276,7 +276,7 @@ public class CivilianRescue : MonoBehaviour
         }
 
         transform.position = next;
-        if (label != null) label.text = "→ camión";
+        if (label != null) label.text = "";
         AnimateLegs(Time.deltaTime);
 
         if (Vector2.Distance(new Vector2(next.x, next.y), new Vector2(target.x, target.y)) < 0.12f)

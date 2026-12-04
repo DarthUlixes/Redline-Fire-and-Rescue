@@ -194,9 +194,7 @@ public class MainMenuController : MonoBehaviour
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
-        RedlineUiCards.DrawCard(r, accentLeft: true);
-        GUI.color = Cream;
-        return GUI.Button(r, label, style);
+        return RedlineUiCards.Button(r, label, style, accentLeft: true);
     }
 
     static GUIStyle TitleStyle(int size) => new GUIStyle(GUI.skin.label)

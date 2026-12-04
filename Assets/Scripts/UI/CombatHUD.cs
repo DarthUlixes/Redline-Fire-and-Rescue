@@ -27,10 +27,10 @@ public class CombatHUD : MonoBehaviour
     static readonly Color YellowUi = new Color(1f, 0.9f, 0.25f);
     static readonly Color OrangeUi = new Color(1f, 0.55f, 0.15f);
     static readonly Color RedUi = new Color(1f, 0.28f, 0.22f);
-    static readonly Color ActiveToolBg = new Color(0.95f, 0.78f, 0.2f, 0.95f);
-    static readonly Color IdleToolBg = new Color(0.12f, 0.14f, 0.18f, 0.88f);
-    static readonly Color BarTrack = new Color(0.08f, 0.09f, 0.11f, 0.92f);
-    static readonly Color BarBorder = new Color(0.75f, 0.82f, 0.92f, 0.85f);
+    static readonly Color ActiveToolBg = RedlineUiCards.ActiveTool;
+    static readonly Color IdleToolBg = RedlineUiCards.IdleTool;
+    static readonly Color BarTrack = new Color(0.18f, 0.08f, 0.04f, 0.78f);
+    static readonly Color BarBorder = new Color(1f, 0.70f, 0.32f, 0.85f);
 
     const float IconSize = 28f;
     const float RowH = 34f;
@@ -148,8 +148,17 @@ public class CombatHUD : MonoBehaviour
 
         if (combat.HasFeedback)
         {
-            var style = new GUIStyle(GUI.skin.box) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
-            GUI.Box(new Rect(Screen.width * 0.5f - 230f, Screen.height - 160f, 460f, 40f), combat.LastFeedback, style);
+            var fb = new Rect(Screen.width * 0.5f - 230f, Screen.height - 160f, 460f, 40f);
+            RedlineUiCards.DrawPanel(fb);
+            var style = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 20,
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold
+            };
+            GUI.color = RedlineUiCards.CreamText;
+            GUI.Label(fb, combat.LastFeedback, style);
+            GUI.color = Color.white;
         }
     }
 
@@ -171,7 +180,7 @@ public class CombatHUD : MonoBehaviour
             alignment = TextAnchor.MiddleLeft,
             clipping = TextClipping.Clip
         };
-        GUI.color = new Color(0.9f, 0.94f, 1f, 1f);
+        GUI.color = RedlineUiCards.CreamText;
         GUI.Label(new Rect(titleX, row.y, TitleColW, row.height), title, titleStyle);
 
         float barX = titleX + TitleColW + 2f;
@@ -249,13 +258,15 @@ public class CombatHUD : MonoBehaviour
             Color prev = GUI.color;
             if (active)
             {
-                // White outline on equipped tool card.
-                GUI.color = Color.white;
+                // Cream outline on equipped tool card.
+                GUI.color = RedlineUiCards.CreamText;
                 GUI.DrawTexture(new Rect(slot.x - 3f, slot.y - 3f, slot.width + 6f, slot.height + 6f),
                     Texture2D.whiteTexture);
             }
             GUI.color = active ? ActiveToolBg : IdleToolBg;
-            GUI.Box(slot, GUIContent.none);
+            GUI.DrawTexture(slot, Texture2D.whiteTexture);
+            GUI.color = RedlineUiCards.Accent;
+            GUI.DrawTexture(new Rect(slot.x, slot.y, 3f, slot.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
             if (icons[i] != null)
@@ -320,14 +331,15 @@ public class CombatHUD : MonoBehaviour
         // Sit above rescue row when civilians exist.
         float y = HasCivilianTargets() ? Screen.height - 148f : Screen.height - 90f;
         var area = new Rect(Screen.width - w - pad, y, w, 70f);
+        RedlineUiCards.DrawPanel(new Rect(area.x, area.y, w, 56f));
         GUI.BeginGroup(area);
-        GUI.color = new Color(0.1f, 0.12f, 0.15f, 0.9f);
-        GUI.Box(new Rect(0, 0, w, 56f), GUIContent.none);
         GUI.color = Color.white;
         if (iconIncendios != null)
             GUI.DrawTexture(new Rect(10f, 8f, 40f, 40f), iconIncendios, ScaleMode.ScaleToFit, true);
         var style = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
+        GUI.color = RedlineUiCards.CreamText;
         GUI.Label(new Rect(58f, 8f, w - 70f, 40f), text, style);
+        GUI.color = Color.white;
         GUI.EndGroup();
     }
 
@@ -350,17 +362,17 @@ public class CombatHUD : MonoBehaviour
 
         float w = 300f;
         var area = new Rect(Screen.width - w - pad, Screen.height - 86f, w, 56f);
+        RedlineUiCards.DrawPanel(new Rect(area.x, area.y, w, 48f));
         GUI.BeginGroup(area);
-        GUI.color = new Color(0.1f, 0.12f, 0.15f, 0.9f);
-        GUI.Box(new Rect(0, 0, w, 48f), GUIContent.none);
-        GUI.color = Color.white;
         var style = new GUIStyle(GUI.skin.label)
         {
             fontSize = 15,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft
         };
+        GUI.color = RedlineUiCards.CreamText;
         GUI.Label(new Rect(14f, 4f, w - 28f, 40f), text, style);
+        GUI.color = Color.white;
         GUI.EndGroup();
     }
 

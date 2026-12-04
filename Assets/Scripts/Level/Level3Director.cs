@@ -235,7 +235,7 @@ public class Level3Director : MonoBehaviour
             case Phase.Intro:
                 FreezeCombatForDialogue();
                 ShowBeatrizLine(
-                    "Nivel 3 — Fábrica. Traes Extintor Clase B cargado [4]. Alterna Clase A/B, rescata 2 civiles en el piso y el jefe es Clase A. Escaleras [W/S]: rescate opcional arriba — si el fuego del mezanine no se apaga a tiempo, ese civil perece.");
+                    "Nivel 3 — Fábrica. Traes Extintor Clase B cargado [4]. Alterna Clase A/B, rescata 2 civiles en el piso y el incendio grande es Clase A. Escaleras [W/S]: rescate opcional arriba — si el fuego del mezanine no se apaga a tiempo, ese civil perece.");
                 break;
             case Phase.ClearGround:
                 UnlockFullCombat();
@@ -254,7 +254,7 @@ public class Level3Director : MonoBehaviour
                 break;
             case Phase.BossDoor:
                 UnlockFullCombat();
-                ShowBeatrizLine("¡Puerta libre a la causa del incendio! Cruza a la sala del jefe…");
+                ShowBeatrizLine("¡Puerta libre a la causa del incendio! Cruza a la sala del incendio grande…");
                 break;
             case Phase.BossIntro:
                 FreezeCombatForDialogue();
@@ -267,7 +267,7 @@ public class Level3Director : MonoBehaviour
                 break;
             case Phase.ClearBoss:
                 UnlockFullCombat();
-                ShowBeatrizLine("¡Derriba al jefe Clase A! Cuando caiga, misión cumplida.");
+                ShowBeatrizLine("¡Apaga el incendio grande Clase A! Cuando caiga, misión cumplida.");
                 break;
             case Phase.Success:
                 FreezeCombatForDialogue();
@@ -320,10 +320,10 @@ public class Level3Director : MonoBehaviour
         bool upSaved = civUpstairs != null && civUpstairs.IsRescued;
         bool upLost = civUpstairs != null && civUpstairs.HasPerished;
         if (upSaved)
-            return "Misión cumplida — piso despejado, jefe Clase A caído y el civil del mezanine a salvo. Excelente trabajo, Dante.";
+            return "Misión cumplida — piso despejado, incendio grande Clase A apagado y el civil del mezanine a salvo. Excelente trabajo, Dante.";
         if (upLost)
             return "Misión cumplida en el piso, pero el civil del mezanine no sobrevivió. Aprende de ello para la próxima.";
-        return "Misión cumplida — civiles del piso a salvo y jefe controlado. El rescate del mezanine quedó pendiente.";
+        return "Misión cumplida — civiles del piso a salvo e incendio grande controlado. El rescate del mezanine quedó pendiente.";
     }
 
     Texture2D ActivePortrait()
@@ -432,13 +432,13 @@ public class Level3Director : MonoBehaviour
         {
             var cont = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
             var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
-            if (GUI.Button(cont, "Continuar", btnStyle))
+            if (RedlineUiCards.Button(cont, "Continuar", btnStyle))
             {
                 Time.timeScale = 1f;
                 GameplaySfx.StopLevelClearRadio();
                 Enter(Phase.Blackout);
             }
-            if (GUI.Button(restart, "Reiniciar", btnStyle))
+            if (RedlineUiCards.Button(restart, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
@@ -447,7 +447,7 @@ public class Level3Director : MonoBehaviour
         else
         {
             var btn = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
-            if (GUI.Button(btn, "Reiniciar", btnStyle))
+            if (RedlineUiCards.Button(btn, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);

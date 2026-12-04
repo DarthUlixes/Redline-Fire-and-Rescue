@@ -70,10 +70,10 @@ public class GamePauseMenu : MonoBehaviour
             alignment = TextAnchor.MiddleCenter
         };
 
-        if (GUI.Button(new Rect(panel.x + 40f, panel.y + 90f, panel.width - 80f, 44f), "Continuar", btn))
+        if (RedlineUiCards.Button(new Rect(panel.x + 40f, panel.y + 90f, panel.width - 80f, 44f), "Continuar", btn))
             Resume();
 
-        if (GUI.Button(new Rect(panel.x + 40f, panel.y + 148f, panel.width - 80f, 44f), "Salir al menú", btn))
+        if (RedlineUiCards.Button(new Rect(panel.x + 40f, panel.y + 148f, panel.width - 80f, 44f), "Salir al menú", btn))
         {
             Resume();
             MainMenuController.GoToMainMenu();

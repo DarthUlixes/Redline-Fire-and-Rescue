@@ -637,7 +637,7 @@ public class Level2Director : MonoBehaviour
         {
             var next = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
             var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
-            if (GUI.Button(next, "Siguiente nivel", btnStyle))
+            if (RedlineUiCards.Button(next, "Siguiente nivel", btnStyle))
             {
                 Time.timeScale = 1f;
                 if (Application.CanStreamedLevelBeLoaded(MainMenuController.Level3Scene))
@@ -647,7 +647,7 @@ public class Level2Director : MonoBehaviour
                 else
                     SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             }
-            if (GUI.Button(restart, "Reiniciar", btnStyle))
+            if (RedlineUiCards.Button(restart, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
@@ -656,7 +656,7 @@ public class Level2Director : MonoBehaviour
         else
         {
             var btn = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
-            if (GUI.Button(btn, "Reiniciar", btnStyle))
+            if (RedlineUiCards.Button(btn, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);

@@ -553,26 +553,26 @@ public class Level2HouseBuilder : MonoBehaviour
             return go.transform;
         }
 
-        // Local units at scale 1 ≈ firefighter proportions (pivot at feet).
-        var shoeL = Part("ShoeL", new Vector3(-0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
-        var shoeR = Part("ShoeR", new Vector3(0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 7);
-        var legL = Part("LegL", new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.18f, 0.22f, 0.38f), 8);
-        var legR = Part("LegR", new Vector3(0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.16f, 0.2f, 0.34f), 8);
-        Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
-        Part("ShirtHi", new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.22f, 0.7f, 1f), new Color(0.42f, 0.68f, 0.95f), 10);
-        Part("ArmL", new Vector3(-0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.92f, 0.74f, 0.58f), 8);
-        Part("ArmR", new Vector3(0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.9f, 0.72f, 0.56f), 11);
-        Part("SleeveL", new Vector3(-0.48f, 1.6f, 0f), new Vector3(0.24f, 0.28f, 1f), new Color(0.28f, 0.52f, 0.82f), 9);
-        Part("SleeveR", new Vector3(0.48f, 1.6f, 0f), new Vector3(0.24f, 0.28f, 1f), new Color(0.28f, 0.52f, 0.82f), 12);
-        Part("Head", new Vector3(0f, 2.25f, 0f), new Vector3(0.55f, 0.55f, 1f), new Color(0.94f, 0.78f, 0.62f), 13);
-        Part("Hair", new Vector3(0f, 2.52f, 0f), new Vector3(0.6f, 0.28f, 1f), new Color(0.22f, 0.14f, 0.1f), 14);
-        Part("EyeL", new Vector3(-0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
-        Part("EyeR", new Vector3(0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 15);
+        // sortingOrder above firefighter visual (10) so civs don't z-fight through the player.
+        var shoeL = Part("ShoeL", new Vector3(-0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
+        var shoeR = Part("ShoeR", new Vector3(0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
+        var legL = Part("LegL", new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.18f, 0.22f, 0.38f), 21);
+        var legR = Part("LegR", new Vector3(0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.16f, 0.2f, 0.34f), 21);
+        Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), new Color(0.28f, 0.52f, 0.82f), 22);
+        Part("ShirtHi", new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.22f, 0.7f, 1f), new Color(0.42f, 0.68f, 0.95f), 23);
+        Part("ArmL", new Vector3(-0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.92f, 0.74f, 0.58f), 21);
+        Part("ArmR", new Vector3(0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.9f, 0.72f, 0.56f), 24);
+        Part("SleeveL", new Vector3(-0.48f, 1.6f, 0f), new Vector3(0.24f, 0.28f, 1f), new Color(0.28f, 0.52f, 0.82f), 22);
+        Part("SleeveR", new Vector3(0.48f, 1.6f, 0f), new Vector3(0.24f, 0.28f, 1f), new Color(0.28f, 0.52f, 0.82f), 25);
+        Part("Head", new Vector3(0f, 2.25f, 0f), new Vector3(0.55f, 0.55f, 1f), new Color(0.94f, 0.78f, 0.62f), 26);
+        Part("Hair", new Vector3(0f, 2.52f, 0f), new Vector3(0.6f, 0.28f, 1f), new Color(0.22f, 0.14f, 0.1f), 27);
+        Part("EyeL", new Vector3(-0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 28);
+        Part("EyeR", new Vector3(0.12f, 2.28f, 0f), new Vector3(0.09f, 0.09f, 1f), new Color(0.1f, 0.1f, 0.12f), 28);
 
         var rootSr = root.AddComponent<SpriteRenderer>();
         rootSr.sprite = GreyboxSpriteUtil.White;
         rootSr.color = new Color(1f, 1f, 1f, 0f);
-        rootSr.sortingOrder = 6;
+        rootSr.sortingOrder = 19;
 
         var civ = root.AddComponent<CivilianRescue>();
         civ.BindWalkLegs(legL, legR, shoeL, shoeR);
