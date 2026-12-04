@@ -33,8 +33,7 @@ public class MainMenuController : MonoBehaviour
         Time.timeScale = 1f;
         whiteTex = Texture2D.whiteTexture;
         titleLogo = RedlineMenuTitleArt.Logo;
-        MainMenuStationBackdrop.Ensure();
-        // Menu BGM waits until splash finishes (or was already shown this session).
+        // Backdrop, garden BGM, and menu UI wait until splash A+B finishes.
         BootSplashSequence.Begin(OnBootSplashFinished);
     }
 
@@ -42,6 +41,7 @@ public class MainMenuController : MonoBehaviour
     {
         if (this == null) return;
         phase = Phase.BootTitle;
+        MainMenuStationBackdrop.Ensure();
         MainMenuBgm.Ensure();
     }
 
