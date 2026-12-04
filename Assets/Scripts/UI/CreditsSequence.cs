@@ -2,8 +2,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Three credit screens (exactly 7s each), black split layout: text one side, image the other
+/// Three credit screens (default 7s each), black split layout: text one side, image the other
 /// (sides alternate each slide). Used after Level 3 blackout and from main-menu Créditos.
+/// PerfectClearMoon (Fly Me) extends each slide so the trio lasts the full clip.length.
 /// Esc or click skips the current slide.
 /// </summary>
 public class CreditsSequence : MonoBehaviour
@@ -17,6 +18,7 @@ public class CreditsSequence : MonoBehaviour
     }
 
     public const float SlideSeconds = 7f;
+    const int SlideCount = 3;
     const float FadeInSeconds = 0.55f;
     const string JazzResource = "Audio/cafe-jazz-diner";
     const string MoonResource = "Audio/fly-me-to-the-moon";
@@ -28,6 +30,7 @@ public class CreditsSequence : MonoBehaviour
     AudioSource bgmSource;
     int slideIndex;
     float slideEnter;
+    float slideDuration = SlideSeconds;
     bool returnToMainMenu;
     System.Action onComplete;
     bool finishing;
@@ -63,6 +66,7 @@ public class CreditsSequence : MonoBehaviour
         onComplete = done;
         slideIndex = 0;
         slideEnter = Time.unscaledTime;
+        slideDuration = SlideSeconds;
         finishing = false;
 
         backgrounds = new[]
@@ -100,14 +104,14 @@ public class CreditsSequence : MonoBehaviour
             return;
         }
 
-        if (Time.unscaledTime - slideEnter >= SlideSeconds)
+        if (Time.unscaledTime - slideEnter >= slideDuration)
             AdvanceSlide();
     }
 
     void AdvanceSlide()
     {
         slideIndex++;
-        if (slideIndex >= 3)
+        if (slideIndex >= SlideCount)
         {
             Finish();
             return;
@@ -175,19 +179,26 @@ public class CreditsSequence : MonoBehaviour
 
         bgmSource = gameObject.AddComponent<AudioSource>();
         bgmSource.playOnAwake = false;
-        bgmSource.loop = true;
+        // Fly Me: play once; slide trio stretches to clip.length. Jazz can loop under 7s slides.
+        bool moon = bgmTrack == BgmTrack.PerfectClearMoon;
+        bgmSource.loop = !moon;
         bgmSource.mute = false;
         bgmSource.spatialBlend = 0f;
         bgmSource.ignoreListenerPause = true;
         bgmSource.priority = 0;
         // Perfect clear (Fly Me Rei) needs to cut through; jazz slightly quieter.
-        bgmSource.volume = bgmTrack == BgmTrack.PerfectClearMoon ? 1f : 0.72f;
+        bgmSource.volume = moon ? 1f : 0.72f;
         bgmSource.clip = clip;
+        if (moon && clip.length > 0.01f)
+            slideDuration = Mathf.Max(SlideSeconds, clip.length / SlideCount);
+        else
+            slideDuration = SlideSeconds;
         bgmSource.Play();
         Debug.Log(
             "[Redline] Credits BGM → " + bgmTrack +
             " clip=" + clip.name +
             " len=" + clip.length.ToString("0.00") + "s" +
+            " slide=" + slideDuration.ToString("0.00") + "s×" + SlideCount +
             " playing=" + bgmSource.isPlaying);
     }
 

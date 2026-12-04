@@ -77,6 +77,29 @@ public class StairRunClimb : MonoBehaviour
         return feetY <= groundY + slack || feetY >= deckY - slack;
     }
 
+    public bool IsAtTopLanding(float feetY, float slack = 0.18f) => feetY >= deckY - slack;
+    public bool IsAtBottomLanding(float feetY, float slack = 0.18f) => feetY <= groundY + slack;
+
+    /// <summary>
+    /// Deck only accepts S↓ to start a climb; ground only W↑. Mid-run accepts either.
+    /// Prevents W on the mezzanine from re-grabbing after a finished ascent.
+    /// </summary>
+    public bool AllowsClimbStart(float feetY, float moveY)
+    {
+        if (moveY > 0.1f)
+            return !IsAtTopLanding(feetY);
+        if (moveY < -0.1f)
+            return !IsAtBottomLanding(feetY);
+        return false;
+    }
+
+    /// <summary>Nearest landing feet Y (deck or ground) for a firm seat after climb exit.</summary>
+    public float SeatFeetY(float feetY, float clearance = 0.05f)
+    {
+        float mid = (groundY + deckY) * 0.5f;
+        return feetY >= mid ? deckY + clearance : groundY + clearance;
+    }
+
     /// <summary>World X past the climb clamp in the walk-away direction for this landing.</summary>
     public bool WantsToLeaveRun(float worldX, float moveX, float feetY, float slack = 0.12f)
     {
