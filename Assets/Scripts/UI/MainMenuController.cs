@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Boot title → main menu → level select. Spanish UI. First scene in Build Settings.
+/// Boot splash → boot title → main menu → level select. Spanish UI. First scene in Build Settings.
 /// Procedural pixel title logo; boot prompt on bottom grass with no dark card.
 /// </summary>
 public class MainMenuController : MonoBehaviour
@@ -14,12 +14,13 @@ public class MainMenuController : MonoBehaviour
 
     enum Phase
     {
+        BootSplash,
         BootTitle,
         MainMenu,
         LevelSelect
     }
 
-    Phase phase = Phase.BootTitle;
+    Phase phase = Phase.BootSplash;
     float blink;
     Texture2D whiteTex;
     Texture2D titleLogo;
@@ -33,6 +34,14 @@ public class MainMenuController : MonoBehaviour
         whiteTex = Texture2D.whiteTexture;
         titleLogo = RedlineMenuTitleArt.Logo;
         MainMenuStationBackdrop.Ensure();
+        // Menu BGM waits until splash finishes (or was already shown this session).
+        BootSplashSequence.Begin(OnBootSplashFinished);
+    }
+
+    void OnBootSplashFinished()
+    {
+        if (this == null) return;
+        phase = Phase.BootTitle;
         MainMenuBgm.Ensure();
     }
 
@@ -52,8 +61,11 @@ public class MainMenuController : MonoBehaviour
     {
         GUI.depth = -100;
 
-        // Credits overlay owns the screen (menu Créditos path).
-        if (CreditsSequence.IsActive)
+        // Boot splash / credits overlays own the screen.
+        if (BootSplashSequence.IsActive || CreditsSequence.IsActive)
+            return;
+
+        if (phase == Phase.BootSplash)
             return;
 
         // No dark card/overlay on boot title — full living backdrop.
