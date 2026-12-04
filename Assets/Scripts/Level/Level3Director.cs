@@ -250,7 +250,7 @@ public class Level3Director : MonoBehaviour
             case Phase.RescueAndClear:
                 UnlockFullCombat();
                 ShowBeatrizLine(
-                    "Rescata a los dos civiles del piso ([E]) y extingue todos los focos del suelo. Arriba en el mezanine hay otro: intenta salvarlo antes de que sea tarde — también cuenta en RESCATES.");
+                    "Rescata a los dos civiles del piso y extingue todos los focos del suelo. Arriba en el mezanine hay otro: intenta salvarlo antes de que sea tarde — también cuenta en RESCATES.");
                 break;
             case Phase.BossDoor:
                 UnlockFullCombat();

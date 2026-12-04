@@ -205,22 +205,15 @@ public class FirefighterController : MonoBehaviour
             var stair = FindOverlappingStairRun();
             if (stair != null)
             {
-                // Follow drawn tread tops (feet on brown steps), not a free-float diagonal.
+                // X along the run; Y snaps to brown tread tops (W up / S down).
                 float along = moveY;
                 float lateral = moveX;
-                if (Mathf.Abs(along) < 0.1f && Mathf.Abs(lateral) < 0.1f)
-                {
-                    Vector2 hold = stair.StepAlong(rb.position.x, rb.position.y, 0f, 0f, 0f);
-                    rb.velocity = Vector2.zero;
-                    rb.position = hold;
-                }
-                else
-                {
-                    Vector2 next = stair.StepAlong(
-                        rb.position.x, rb.position.y, along, lateral, climbSpeed * Time.deltaTime);
-                    rb.velocity = Vector2.zero;
-                    rb.position = next;
-                }
+                Vector2 next = stair.StepAlong(
+                    transform.position.x, transform.position.y, along, lateral, climbSpeed * Time.deltaTime);
+                rb.velocity = Vector2.zero;
+                // Write transform so Continuous RB + one-way ignores don't leave feet floating.
+                transform.position = new Vector3(next.x, next.y, transform.position.z);
+                rb.position = next;
             }
             else
             {
@@ -340,7 +333,7 @@ public class FirefighterController : MonoBehaviour
         Vector2 point = (Vector2)transform.position + capsule.offset;
         var hits = Physics2D.OverlapCapsuleAll(
             point,
-            capsule.size * 1.05f,
+            capsule.size * 1.15f,
             capsule.direction,
             0f);
         StairRunClimb best = null;
@@ -356,6 +349,26 @@ public class FirefighterController : MonoBehaviour
             {
                 bestDist = d;
                 best = stair;
+            }
+        }
+
+        // Fallback: standing on deck / between treads but still overlapping Climbable tip.
+        if (best == null)
+        {
+            var all = FindObjectsOfType<StairRunClimb>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null) continue;
+                if (transform.position.x < all[i].MinX - 0.35f || transform.position.x > all[i].MaxX + 0.35f)
+                    continue;
+                if (transform.position.y < all[i].MinFeetY - 0.35f || transform.position.y > all[i].MaxFeetY + 1.2f)
+                    continue;
+                float d = Mathf.Abs(transform.position.x - (all[i].MinX + all[i].MaxX) * 0.5f);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = all[i];
+                }
             }
         }
         return best;

@@ -541,6 +541,8 @@ public class FirefighterCombatController : MonoBehaviour
         sprayRenderer.color = Color.white;
         sprayRenderer.sortingOrder = 15; // above hydrant (13) when near supply
         // Hitbox matches visible spray (not a leftover 1×1); updated each frame in UpdateSprayVisual.
+        // Trigger-only query target for fire overlap — sparks ignore non-capsule colliders so
+        // the plume cannot apply suit damage when it overlaps fire/sparks.
         sprayHitbox = go.AddComponent<BoxCollider2D>();
         sprayHitbox.isTrigger = true;
         sprayHitbox.size = new Vector2(1f, 0.35f);

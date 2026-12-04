@@ -249,6 +249,11 @@ public class FireSource : MonoBehaviour
         float dist = Vector2.Distance(worldPos, core);
         float n = Mathf.Clamp01(NormalizedIntensity);
 
+        // Outside this fire's heat radius → baseline only (plume/reach must not invent heat).
+        float heatR = heatRadius * Mathf.Lerp(0.55f, 1f, n);
+        if (dist > heatR)
+            return baselineCelsius;
+
         // Level1: spawn≈21u Seguro; ~8–12 Entrando; ~4–7 Medio; ~2.5–3.5 Alto; ≤2 Peligro (&gt;260).
         float cFull = DistanceToCelsiusCurve(dist);
         return Mathf.Lerp(baselineCelsius, cFull, Mathf.Lerp(0.35f, 1f, n));

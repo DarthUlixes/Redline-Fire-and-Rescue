@@ -228,6 +228,9 @@ public class SparkProjectile : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D other)
     {
+        // Only the firefighter body capsule — ignore spray plume / held-tool child hitboxes
+        // (those were wrongly applying suit damage when the stream overlapped fire/sparks).
+        if (other.GetComponent<CapsuleCollider2D>() == null) return;
         var heat = other.GetComponent<HeatSystem>() ?? other.GetComponentInParent<HeatSystem>();
         if (heat == null) return;
 

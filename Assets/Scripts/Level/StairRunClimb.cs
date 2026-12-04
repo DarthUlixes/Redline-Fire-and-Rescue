@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Tread geometry for a side-view stair run. Climbing snaps feet to brown tread tops
-/// and walks the drawn step path (not a free-float diagonal).
+/// Tread geometry for a side-view stair run. Climbing drives X along the run;
+/// feet Y always snap to the brown tread top under that X (W up / S down).
 /// </summary>
 public class StairRunClimb : MonoBehaviour
 {
@@ -52,86 +52,70 @@ public class StairRunClimb : MonoBehaviour
         else MinX -= topLandingExtend;
     }
 
-    public bool ContainsX(float worldX) => worldX >= MinX - 0.15f && worldX <= MaxX + 0.15f;
-
-    /// <summary>Standing X on the run for a desired feet height (stair centerline).</summary>
-    public float XAtHeight(float feetY)
+    /// <summary>Feet Y on the drawn tread under world X (or ground/deck past the run).</summary>
+    public float FeetYAtX(float worldX)
     {
         if (treadTopY == null || treadTopY.Length == 0)
-            return transform.position.x;
-
-        float y = Mathf.Clamp(feetY, groundY, deckY);
-        if (y <= treadTopY[0] * 0.5f)
-            return treadCenterX[0] - riseDir * stepPitchX * 0.35f;
-
-        // Invert: treadTop=(i+1)*stepH, cx=anchor+dir*((i+0.5)*pitch-0.15)
-        float stepH = deckY / treadTopY.Length;
-        float iFloat = Mathf.Clamp(y / stepH - 0.5f, 0f, treadTopY.Length - 0.01f);
-        return anchorX + riseDir * ((iFloat + 0.0f) * stepPitchX - 0.15f);
-    }
-
-    /// <summary>Snap feet Y to the tread under world X (or nearest tread by height).</summary>
-    public float SnapFeetY(float worldX, float approxY)
-    {
-        if (treadTopY == null || treadTopY.Length == 0)
-            return approxY;
-
-        if (approxY >= deckY - 0.08f)
-            return deckY;
-        if (approxY <= groundY + 0.06f && !NearFirstTread(worldX))
             return groundY;
 
-        int best = 0;
-        float bestScore = float.MaxValue;
-        for (int i = 0; i < treadCenterX.Length; i++)
+        float first = treadCenterX[0];
+        float last = treadCenterX[treadCenterX.Length - 1];
+
+        // Past bottom approach → ground.
+        if (riseDir > 0f)
         {
-            float dx = Mathf.Abs(worldX - treadCenterX[i]) / Mathf.Max(0.2f, treadHalfW);
-            float dy = Mathf.Abs(approxY - treadTopY[i]) / 0.55f;
-            float score = dx * 1.35f + dy;
-            if (score < bestScore)
-            {
-                bestScore = score;
-                best = i;
-            }
-        }
-
-        return treadTopY[best];
-    }
-
-    /// <summary>Next standing pose when climbing along the run (W/S).</summary>
-    public Vector2 StepAlong(float currentX, float currentY, float alongSigned, float lateral, float distance)
-    {
-        float y = currentY + alongSigned * distance;
-        y = Mathf.Clamp(y, groundY, deckY);
-
-        float x;
-        if (Mathf.Abs(alongSigned) > 0.05f)
-        {
-            // Follow drawn stair centerline while ascending/descending.
-            x = XAtHeight(y);
-            if (Mathf.Abs(lateral) > 0.05f)
-                x += lateral * treadHalfW * 0.55f;
+            if (worldX < first - treadHalfW * 0.85f) return groundY;
+            if (worldX > last + treadHalfW * 0.35f) return deckY;
         }
         else
         {
-            x = currentX + lateral * distance;
+            if (worldX > first + treadHalfW * 0.85f) return groundY;
+            if (worldX < last - treadHalfW * 0.35f) return deckY;
         }
 
-        x = Mathf.Clamp(x, MinX, MaxX);
-        float feetY = SnapFeetY(x, y);
-        // Near deck: allow standing on mezzanine height without forcing last tread.
-        if (y >= deckY - 0.12f && (riseDir > 0f ? x >= treadCenterX[treadCenterX.Length - 1] : x <= treadCenterX[treadCenterX.Length - 1]))
-            feetY = deckY;
-        // Near ground approach: allow ground footing past the bottom tread.
-        if (y <= groundY + 0.12f && (riseDir > 0f ? x <= treadCenterX[0] - stepPitchX * 0.2f : x >= treadCenterX[0] + stepPitchX * 0.2f))
-            feetY = groundY;
-
-        return new Vector2(x, feetY);
+        int best = 0;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < treadCenterX.Length; i++)
+        {
+            float d = Mathf.Abs(worldX - treadCenterX[i]);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = i;
+            }
+        }
+        return treadTopY[best];
     }
 
-    bool NearFirstTread(float worldX)
+    /// <summary>
+    /// Climb along the stair: W moves up the run, S down. Feet Y always match tread tops.
+    /// </summary>
+    public Vector2 StepAlong(float currentX, float currentY, float alongSigned, float lateral, float distance)
     {
-        if (treadCenterX == null || treadCenterX.Length == 0) return false;
-        return Mathf.Abs(worldX - treadCenterX[0]) <= treadHalfW * 1.25f;
+        float x = currentX;
+
+        if (Mathf.Abs(alongSigned) > 0.05f)
+        {
+            // W (along&gt;0) → move toward higher treads (riseDir). S → opposite.
+            float alongX = Mathf.Sign(alongSigned) * riseDir;
+            x += alongX * distance;
+        }
+
+        if (Mathf.Abs(lateral) > 0.05f)
+            x += lateral * distance * 0.55f;
+
+        x = Mathf.Clamp(x, MinX, MaxX);
+        float feetY = FeetYAtX(x);
+
+        // Soft blend when leaving deck downward so first S↓ grabs the top tread.
+        if (currentY >= deckY - 0.05f && alongSigned < -0.05f && Mathf.Abs(feetY - deckY) < 0.01f)
+        {
+            // Nudge onto the top tread center so descent doesn't stick on the deck sample.
+            x = Mathf.MoveTowards(x, treadCenterX[treadCenterX.Length - 1], distance * 1.25f);
+            x = Mathf.Clamp(x, MinX, MaxX);
+            feetY = FeetYAtX(x);
+        }
+
+        return new Vector2(x, feetY);
     }
 }
