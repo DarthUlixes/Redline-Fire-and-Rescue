@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -127,23 +128,44 @@ public class CreditsSequence : MonoBehaviour
         finishing = true;
         StopBgm();
 
+        if (returnToMainMenu)
+        {
+            // Keep opaque black through scene unload — never let Level 3 peek before MainMenu.
+            Time.timeScale = 1f;
+            DontDestroyOnLoad(gameObject);
+            StartCoroutine(LoadMenuUnderBlackCover());
+            return;
+        }
+
         var cb = onComplete;
-        bool toMenu = returnToMainMenu;
         instance = null;
         Destroy(gameObject);
+        cb?.Invoke();
+    }
 
-        if (toMenu)
+    IEnumerator LoadMenuUnderBlackCover()
+    {
+        // Paint one black frame before unload starts.
+        yield return null;
+
+        string scene = Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName)
+            ? MainMenuController.SceneName
+            : SceneManager.GetActiveScene().name;
+
+        var op = SceneManager.LoadSceneAsync(scene);
+        if (op != null)
         {
-            Time.timeScale = 1f;
-            if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
-                SceneManager.LoadScene(MainMenuController.SceneName);
-            else
-                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            while (!op.isDone)
+                yield return null;
         }
         else
         {
-            cb?.Invoke();
+            SceneManager.LoadScene(scene);
+            yield return null;
         }
+
+        instance = null;
+        Destroy(gameObject);
     }
 
     void StartBgm()
@@ -210,15 +232,16 @@ public class CreditsSequence : MonoBehaviour
 
     void OnGUI()
     {
-        if (finishing) return;
         GUI.depth = -200;
 
-        float fade = Mathf.Clamp01((Time.unscaledTime - slideEnter) / FadeInSeconds);
-
-        // Full black canvas
+        // Full black canvas — also while finishing so the level never flashes under the load.
         GUI.color = Color.black;
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
+
+        if (finishing) return;
+
+        float fade = Mathf.Clamp01((Time.unscaledTime - slideEnter) / FadeInSeconds);
 
         float pad = Mathf.Max(12f, Screen.width * 0.015f);
         float midGap = Mathf.Max(10f, Screen.width * 0.012f);
