@@ -44,6 +44,10 @@ public class FirefighterController : MonoBehaviour
     int climbOverlapCount;
     float facing = 1f;
 
+    // One-way mezzanine / stair treads block from above; ignore while climbing so S↓ works.
+    Collider2D[] oneWayColliders;
+    bool passingThroughOneWays;
+
     // Optional demo / capture override (bypasses hardware Input)
     bool useDemoInput;
     float demoMoveX;
@@ -193,6 +197,9 @@ public class FirefighterController : MonoBehaviour
             if (visual != null)
                 visual.localScale = standVisualScale;
 
+            // Pass through one-way decks/treads while climbing (needed for S↓ from mezzanine).
+            SetOneWayPassThrough(true);
+
             rb.gravityScale = 0f;
             // Snap horizontally toward ladder center a bit so tall capsules clear shaft gaps.
             rb.velocity = new Vector2(moveX * climbSpeed, moveY * climbSpeed);
@@ -200,12 +207,14 @@ public class FirefighterController : MonoBehaviour
             if (jumpPressed)
             {
                 climbing = false;
+                SetOneWayPassThrough(false);
                 rb.gravityScale = baseGravityScale;
                 rb.velocity = new Vector2(rb.velocity.x, jumpForce * 0.65f);
             }
         }
         else
         {
+            SetOneWayPassThrough(false);
             rb.gravityScale = baseGravityScale;
 
             bool wantCrouch = crouchHeld && (grounded || crouching);
@@ -299,6 +308,101 @@ public class FirefighterController : MonoBehaviour
                 return true;
         }
         return false;
+    }
+
+    void SetOneWayPassThrough(bool pass)
+    {
+        if (capsule == null) return;
+
+        if (!pass)
+        {
+            if (!passingThroughOneWays) return;
+            // Keep ignoring only while feet are still below a one-way surface (mid-descent).
+            // Standing on top of MidFloor must restore collision or the deck becomes a hole.
+            if (EmbeddedBelowOneWay())
+                return;
+        }
+        else if (passingThroughOneWays)
+        {
+            return;
+        }
+
+        if (oneWayColliders == null)
+            CacheOneWayColliders();
+
+        passingThroughOneWays = pass;
+        for (int i = 0; i < oneWayColliders.Length; i++)
+        {
+            if (oneWayColliders[i] != null)
+                Physics2D.IgnoreCollision(capsule, oneWayColliders[i], pass);
+        }
+    }
+
+    bool EmbeddedBelowOneWay()
+    {
+        if (capsule == null) return false;
+        if (oneWayColliders == null)
+            CacheOneWayColliders();
+
+        float feetY = transform.position.y + capsule.offset.y - capsule.size.y * 0.5f;
+        Vector2 point = (Vector2)transform.position + capsule.offset;
+        var hits = Physics2D.OverlapCapsuleAll(
+            point,
+            capsule.size * 1.02f,
+            capsule.direction,
+            0f);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i] == null) continue;
+            for (int j = 0; j < oneWayColliders.Length; j++)
+            {
+                if (hits[i] != oneWayColliders[j]) continue;
+                float top = oneWayColliders[j].bounds.max.y;
+                if (feetY < top - 0.06f)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    void CacheOneWayColliders()
+    {
+        var effectors = FindObjectsOfType<PlatformEffector2D>();
+        int count = 0;
+        for (int i = 0; i < effectors.Length; i++)
+        {
+            if (effectors[i] == null) continue;
+            var cols = effectors[i].GetComponents<Collider2D>();
+            for (int j = 0; j < cols.Length; j++)
+            {
+                if (cols[j] != null && cols[j].usedByEffector)
+                    count++;
+            }
+        }
+
+        oneWayColliders = new Collider2D[count];
+        int w = 0;
+        for (int i = 0; i < effectors.Length; i++)
+        {
+            if (effectors[i] == null) continue;
+            var cols = effectors[i].GetComponents<Collider2D>();
+            for (int j = 0; j < cols.Length; j++)
+            {
+                if (cols[j] != null && cols[j].usedByEffector)
+                    oneWayColliders[w++] = cols[j];
+            }
+        }
+    }
+
+    void OnDisable()
+    {
+        if (!passingThroughOneWays || capsule == null || oneWayColliders == null) return;
+        for (int i = 0; i < oneWayColliders.Length; i++)
+        {
+            if (oneWayColliders[i] != null)
+                Physics2D.IgnoreCollision(capsule, oneWayColliders[i], false);
+        }
+        passingThroughOneWays = false;
     }
 
     void OnDrawGizmosSelected()

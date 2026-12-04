@@ -258,11 +258,17 @@ public class Level3FactoryBuilder : MonoBehaviour
             new Vector3(0.12f, 1.6f, 1f), GreyboxSpriteUtil.White, railColor)
             .GetComponent<SpriteRenderer>().sortingOrder = 5;
 
-        // Climbable volume over the tread run (W up / S down) — not a vertical pole.
-        float climbW = Mathf.Max(2.4f, (xMax - xMin) + 0.6f);
-        float climbH = MidFloorY + 1.8f;
+        // Extend past the top landing onto the mezzanine so S↓ grabs from the deck.
+        const float topLandingExtend = 1.5f;
+        if (riseRight) xMax += topLandingExtend;
+        else xMin -= topLandingExtend;
+
+        // Climbable volume covering the full stair run + top deck (W up / S down).
+        // Tall enough that a standing capsule on MidFloor still overlaps.
+        float climbW = Mathf.Max(2.8f, (xMax - xMin) + 0.8f);
+        float climbH = MidFloorY + 2.6f;
         float climbCx = (xMin + xMax) * 0.5f;
-        float climbCy = climbH * 0.5f - 0.1f;
+        float climbCy = climbH * 0.5f - 0.05f;
         CreateClimbable($"{prefix}_Climb", new Vector3(climbCx, climbCy, 0f),
             new Vector2(climbW, climbH), new Color(0.78f, 0.55f, 0.2f, 0.12f));
     }
