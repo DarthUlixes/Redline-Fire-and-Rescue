@@ -47,6 +47,7 @@ public class FirefighterController : MonoBehaviour
     // One-way mezzanine / stair treads block from above; ignore while climbing so S↓ works.
     Collider2D[] oneWayColliders;
     bool passingThroughOneWays;
+    StairRunClimb activeStair;
 
     // Optional demo / capture override (bypasses hardware Input)
     bool useDemoInput;
@@ -183,12 +184,26 @@ public class FirefighterController : MonoBehaviour
 
         // Prefer live overlap over Enter/Exit counters (avoids desync / missed grabs).
         bool canClimb = IsTouchingClimbable() || climbOverlapCount > 0;
-        if (canClimb && (Mathf.Abs(moveY) > 0.1f || climbing))
+        bool wantVertical = Mathf.Abs(moveY) > 0.1f;
+        var stair = FindOverlappingStairRun();
+
+        // Climb latch bug: old logic kept climbing=true for the whole Climbable volume
+        // (volumes extend onto deck + ground), and StairRunClimb then clamped X forever.
+        // Exit as soon as feet are on a landing without W/S — do not require leaving the trigger.
+        if (climbing)
+        {
+            bool atLanding = stair != null
+                ? stair.IsNearLanding(transform.position.y)
+                : grounded;
+            bool walkOff = stair != null && stair.WantsToLeaveRun(transform.position.x, moveX, transform.position.y);
+            // walkOff releases even if W/S still held so A/D can leave the landing.
+            if (!canClimb || walkOff || (!wantVertical && (atLanding || grounded)))
+                StopClimbing(forceRestoreCollisions: true);
+        }
+        else if (canClimb && wantVertical)
+        {
             climbing = true;
-        else if (!canClimb)
-            climbing = false;
-        else if (grounded && Mathf.Abs(moveY) < 0.1f && Mathf.Abs(moveX) > 0.1f)
-            climbing = false;
+        }
 
         if (climbing)
         {
@@ -197,23 +212,36 @@ public class FirefighterController : MonoBehaviour
             if (visual != null)
                 visual.localScale = standVisualScale;
 
-            // Pass through one-way decks/treads while climbing (needed for S↓ from mezzanine).
+            // Disable tread solids + ignore one-way MidFloor while climbing (S↓ / no snag).
+            if (stair != null && activeStair != stair)
+            {
+                if (activeStair != null) activeStair.SetSolidsEnabled(true);
+                activeStair = stair;
+                activeStair.SetSolidsEnabled(false);
+            }
+            else if (stair != null && activeStair == null)
+            {
+                activeStair = stair;
+                activeStair.SetSolidsEnabled(false);
+            }
+
             SetOneWayPassThrough(true);
 
             rb.gravityScale = 0f;
 
-            var stair = FindOverlappingStairRun();
             if (stair != null)
             {
                 // X along the run; Y snaps to brown tread tops (W up / S down).
-                float along = moveY;
-                float lateral = moveX;
                 Vector2 next = stair.StepAlong(
-                    transform.position.x, transform.position.y, along, lateral, climbSpeed * Time.deltaTime);
+                    transform.position.x, transform.position.y, moveY, moveX, climbSpeed * Time.deltaTime);
                 rb.velocity = Vector2.zero;
                 // Write transform so Continuous RB + one-way ignores don't leave feet floating.
                 transform.position = new Vector3(next.x, next.y, transform.position.z);
                 rb.position = next;
+
+                // Auto-release at either end once vertical intent stops (same frame snap).
+                if (!wantVertical && stair.IsNearLanding(next.y))
+                    StopClimbing(forceRestoreCollisions: true);
             }
             else
             {
@@ -221,16 +249,21 @@ public class FirefighterController : MonoBehaviour
                 rb.velocity = new Vector2(moveX * climbSpeed, moveY * climbSpeed);
             }
 
-            if (jumpPressed)
+            if (climbing && jumpPressed)
             {
-                climbing = false;
-                SetOneWayPassThrough(false);
-                rb.gravityScale = baseGravityScale;
-                rb.velocity = new Vector2(rb.velocity.x, jumpForce * 0.65f);
+                StopClimbing(forceRestoreCollisions: true);
+                rb.velocity = new Vector2(moveX * walkSpeed, jumpForce * 0.65f);
             }
         }
-        else
+
+        if (!climbing)
         {
+            if (activeStair != null)
+            {
+                activeStair.SetSolidsEnabled(true);
+                activeStair = null;
+            }
+
             SetOneWayPassThrough(false);
             rb.gravityScale = baseGravityScale;
 
@@ -374,6 +407,30 @@ public class FirefighterController : MonoBehaviour
         return best;
     }
 
+    void StopClimbing(bool forceRestoreCollisions)
+    {
+        climbing = false;
+        if (activeStair != null)
+        {
+            activeStair.SetSolidsEnabled(true);
+            activeStair = null;
+        }
+
+        if (forceRestoreCollisions)
+            ForceSetOneWayPassThrough(false);
+        else
+            SetOneWayPassThrough(false);
+
+        if (rb != null)
+        {
+            rb.gravityScale = baseGravityScale;
+            // Clear any climb-zeroed velocity so walk input applies next line / frame.
+            rb.velocity = new Vector2(rb.velocity.x, Mathf.Min(rb.velocity.y, 0f));
+        }
+
+        UnstickFromOneWays();
+    }
+
     void SetOneWayPassThrough(bool pass)
     {
         if (capsule == null) return;
@@ -391,6 +448,12 @@ public class FirefighterController : MonoBehaviour
             return;
         }
 
+        ForceSetOneWayPassThrough(pass);
+    }
+
+    void ForceSetOneWayPassThrough(bool pass)
+    {
+        if (capsule == null) return;
         if (oneWayColliders == null)
             CacheOneWayColliders();
 
@@ -429,6 +492,43 @@ public class FirefighterController : MonoBehaviour
         return false;
     }
 
+    /// <summary>If feet ended inside a one-way floor after climb, snap onto its top.</summary>
+    void UnstickFromOneWays()
+    {
+        if (capsule == null) return;
+        if (oneWayColliders == null)
+            CacheOneWayColliders();
+
+        float feetY = transform.position.y + capsule.offset.y - capsule.size.y * 0.5f;
+        float bestTop = float.NaN;
+        for (int i = 0; i < oneWayColliders.Length; i++)
+        {
+            var col = oneWayColliders[i];
+            if (col == null || !col.enabled) continue;
+            Bounds b = col.bounds;
+            if (transform.position.x < b.min.x - 0.05f || transform.position.x > b.max.x + 0.05f)
+                continue;
+            float top = b.max.y;
+            // Embedded or slightly below the surface we intend to stand on.
+            if (feetY < top + 0.02f && feetY > top - 0.55f)
+            {
+                if (float.IsNaN(bestTop) || top > bestTop)
+                    bestTop = top;
+            }
+        }
+
+        if (float.IsNaN(bestTop)) return;
+
+        float targetFeet = bestTop + 0.02f;
+        float delta = targetFeet - feetY;
+        if (Mathf.Abs(delta) < 0.001f) return;
+        Vector3 p = transform.position;
+        p.y += delta;
+        transform.position = p;
+        rb.position = p;
+        rb.velocity = new Vector2(rb.velocity.x, 0f);
+    }
+
     void CacheOneWayColliders()
     {
         var effectors = FindObjectsOfType<PlatformEffector2D>();
@@ -460,7 +560,19 @@ public class FirefighterController : MonoBehaviour
 
     void OnDisable()
     {
-        if (!passingThroughOneWays || capsule == null || oneWayColliders == null) return;
+        if (activeStair != null)
+        {
+            activeStair.SetSolidsEnabled(true);
+            activeStair = null;
+        }
+
+        climbing = false;
+        if (capsule == null || oneWayColliders == null)
+        {
+            passingThroughOneWays = false;
+            return;
+        }
+
         for (int i = 0; i < oneWayColliders.Length; i++)
         {
             if (oneWayColliders[i] != null)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -14,6 +15,8 @@ public class StairRunClimb : MonoBehaviour
     [SerializeField] float deckY;
     [SerializeField] float stepPitchX = 0.684f;
     [SerializeField] float anchorX;
+
+    readonly List<Collider2D> solidColliders = new List<Collider2D>(16);
 
     public float MinX { get; private set; }
     public float MaxX { get; private set; }
@@ -50,6 +53,42 @@ public class StairRunClimb : MonoBehaviour
         const float topLandingExtend = 1.5f;
         if (riseRight) MaxX += topLandingExtend;
         else MinX -= topLandingExtend;
+    }
+
+    /// <summary>Solid tread (or landing) colliders disabled while the player is climbing this run.</summary>
+    public void RegisterSolid(Collider2D col)
+    {
+        if (col != null && !solidColliders.Contains(col))
+            solidColliders.Add(col);
+    }
+
+    public void SetSolidsEnabled(bool enabled)
+    {
+        for (int i = 0; i < solidColliders.Count; i++)
+        {
+            if (solidColliders[i] != null)
+                solidColliders[i].enabled = enabled;
+        }
+    }
+
+    /// <summary>True when feet are on the ground approach or mezzanine landing of this run.</summary>
+    public bool IsNearLanding(float feetY, float slack = 0.12f)
+    {
+        return feetY <= groundY + slack || feetY >= deckY - slack;
+    }
+
+    /// <summary>World X past the climb clamp in the walk-away direction for this landing.</summary>
+    public bool WantsToLeaveRun(float worldX, float moveX, float feetY, float slack = 0.12f)
+    {
+        if (Mathf.Abs(moveX) < 0.1f) return false;
+        bool atTop = feetY >= deckY - slack;
+        bool atBot = feetY <= groundY + slack;
+        if (!atTop && !atBot) return false;
+
+        // Top landing: walk further onto the deck (riseDir). Bottom: walk away from the run.
+        if (atTop)
+            return riseDir > 0f ? moveX > 0.1f : moveX < -0.1f;
+        return riseDir > 0f ? moveX < -0.1f : moveX > 0.1f;
     }
 
     /// <summary>Feet Y on the drawn tread under world X (or ground/deck past the run).</summary>

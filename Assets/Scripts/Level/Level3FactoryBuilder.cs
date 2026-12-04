@@ -205,6 +205,7 @@ public class Level3FactoryBuilder : MonoBehaviour
 
         float xMin = float.MaxValue;
         float xMax = float.MinValue;
+        var treadCols = new System.Collections.Generic.List<Collider2D>(steps);
 
         for (int i = 0; i < steps; i++)
         {
@@ -227,6 +228,7 @@ public class Level3FactoryBuilder : MonoBehaviour
             treadFx.useOneWay = true;
             treadFx.useOneWayGrouping = true;
             treadFx.surfaceArc = 170f;
+            treadCols.Add(treadCol);
 
             xMin = Mathf.Min(xMin, treadCx - treadW * 0.5f);
             xMax = Mathf.Max(xMax, treadCx + treadW * 0.5f);
@@ -277,6 +279,8 @@ public class Level3FactoryBuilder : MonoBehaviour
             new Vector2(climbW, climbH), new Color(0.78f, 0.55f, 0.2f, 0.12f));
         var stairPath = climbGo.AddComponent<StairRunClimb>();
         stairPath.Configure(anchorX, riseRight, steps, MidFloorY, treadW, GroundTopY);
+        for (int i = 0; i < treadCols.Count; i++)
+            stairPath.RegisterSolid(treadCols[i]);
     }
 
     void CreateOneWayMidFloor(string name, float x0, float x1)
