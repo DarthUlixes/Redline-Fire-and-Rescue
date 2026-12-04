@@ -226,9 +226,9 @@ public class HeatSystem : MonoBehaviour
     {
         if (zone < Zone.Alto)
         {
-            // Slow recovery when out of danger.
+            // Slow recovery when out of danger: +5 HP/min (~0.083/s) in Seguro.
             if (zone == Zone.Seguro)
-                suitHp = Mathf.Min(suitHpMax, suitHp + 4f * dt);
+                suitHp = Mathf.Min(suitHpMax, suitHp + (5f / 60f) * dt);
             peligroHoldTimer = 0f;
             return;
         }
