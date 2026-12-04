@@ -80,8 +80,8 @@ public class Level3FactoryBuilder : MonoBehaviour
         // O2 tank +50 just before the up stairs.
         CreateOxygenTank(new Vector3(StairsUpX - 3.2f, GroundTopY + 0.35f, 0f), 50f);
 
-        // Mid mezzanine: optional fire + obstacles + loseable civilian.
-        CreateShortDresserObstacleAt("Crate_MidA", StairsUpX + 4.5f, MidFloorY, axeHits: 2);
+        // Mid mezzanine: optional fire + obstacle + loseable civilian.
+        // No dresser at the up-stair landing — it blocked the climb exit.
         var upstairsFire = CreateDresserFireAt("Fire_Upstairs", StairsUpX + 9.0f, MidFloorY + DresserTopY,
             FireClass.B, 60f, 0.75f, "CLASE B · MEZANINE");
         CreateShortDresserObstacleAt("Crate_MidB", StairsUpX + 13.5f, MidFloorY, axeHits: 3);
