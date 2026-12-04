@@ -19,9 +19,10 @@ public class Level1TutorialBuilder : MonoBehaviour
     static readonly Vector3 PlayerSpawn = new Vector3(2.5f, PlayerSpawnY, 0f);
     static readonly Vector3 FireWorldPos = new Vector3(36f, 1.05f, 0f);
 
-    // CameraFollow2D clamp (world). Longer travel: min X near spawn → max past Class A.
+    // CameraFollow2D clamp (world). Longer travel: min X near spawn → max past Class A
+    // (room to walk fully around the fire; PlayBound_R sits further right).
     static readonly Vector2 CamBoundsMin = new Vector2(2.8f, 2.0f);
-    static readonly Vector2 CamBoundsMax = new Vector2(38f, 4.5f);
+    static readonly Vector2 CamBoundsMax = new Vector2(44f, 4.5f);
 
     // --- Hydrant (code-spawned): edit these if placing by hand in Play/Inspector ---
     // GameObject name: "Hydrant". Bottom of sprite seats on HydrantY (not X for height tweaks).
@@ -287,11 +288,13 @@ public class Level1TutorialBuilder : MonoBehaviour
         apronSr.sortingOrder = -1;
 
         // Invisible colliders at start/end of visible play.
-        // Left bound behind the truck rear so the player can walk fully around it.
+        // Left: behind truck rear. Right: past final Class A fire (walk-around clearance).
         const float truckScale = 3f;
         float truckLeft = 1.0f - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
         CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, 14f);
-        CreateInvisiblePlayBound("PlayBound_R", CamBoundsMax.x + 2.2f, 14f);
+        // Past Class A barrel/flame + walk-around room (not clipping at fire front).
+        float fireRight = FireWorldPos.x + 2.6f;
+        CreateInvisiblePlayBound("PlayBound_R", fireRight + 6.0f, 14f);
     }
 
     void CreateInvisiblePlayBound(string name, float worldX, float height)

@@ -131,7 +131,8 @@ public class Level3FactoryBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.5f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(145f, MidFloorY + 4.5f));
+        // Camera max past boss fire so walk-around stays on-screen.
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(BossFireX + 24f, MidFloorY + 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
@@ -360,11 +361,14 @@ public class Level3FactoryBuilder : MonoBehaviour
         apronSr.sortingOrder = -1;
 
         // Invisible colliders at start/end of visible play (tall enough for mezanine).
-        // Left bound behind the truck rear so the player can walk fully around it.
+        // Left: behind truck rear. Right: past boss fire (walk-around clearance).
         const float truckScale = 2.2f;
+        const float bossScale = 2.2f;
         float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
         CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, MidFloorY + 10f);
-        CreateInvisiblePlayBound("PlayBound_R", 147f, MidFloorY + 10f);
+        // Past boss visual + face pad + walk-around room (not clipping at fire front).
+        float fireRight = BossFireX + 1.2f * bossScale * 0.5f + 1.0f;
+        CreateInvisiblePlayBound("PlayBound_R", fireRight + 18.0f, MidFloorY + 10f);
     }
 
     void CreateInvisiblePlayBound(string name, float worldX, float height)

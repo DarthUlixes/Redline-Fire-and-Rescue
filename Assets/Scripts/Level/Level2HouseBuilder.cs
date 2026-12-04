@@ -110,7 +110,8 @@ public class Level2HouseBuilder : MonoBehaviour
         follow.enabled = true;
         follow.SetOffset(new Vector3(1.2f, 1.35f, -10f));
         follow.SetTarget(player.transform);
-        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(130f, 4.5f));
+        // Camera max past boss fire so walk-around stays on-screen.
+        follow.SetBounds(new Vector2(2.8f, 2.0f), new Vector2(BossFireX + 20f, 4.5f));
 
         var fillGo = new GameObject("ViewportFill");
         fillGo.AddComponent<CameraViewportFill>().Bind(cam, EnvironmentArt.SkyFill);
@@ -221,11 +222,14 @@ public class Level2HouseBuilder : MonoBehaviour
         apronSr.sortingOrder = -1;
 
         // Invisible colliders at start/end of visible play.
-        // Left bound behind the truck rear so the player can walk fully around it.
+        // Left: behind truck rear. Right: past boss fire (walk-around clearance).
         const float truckScale = 2.2f;
+        const float bossScale = 2.15f;
         float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
         CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, 14f);
-        CreateInvisiblePlayBound("PlayBound_R", 132f, 14f);
+        // Past boss visual + face pad + walk-around room (not clipping at fire front).
+        float fireRight = BossFireX + 1.2f * bossScale * 0.5f + 1.0f;
+        CreateInvisiblePlayBound("PlayBound_R", fireRight + 12.0f, 14f);
     }
 
     void CreateInvisiblePlayBound(string name, float worldX, float height)
