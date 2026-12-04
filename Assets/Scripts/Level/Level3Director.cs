@@ -185,7 +185,7 @@ public class Level3Director : MonoBehaviour
             return;
         upstairsPerishAnnounced = true;
         ShowBeatrizLine(
-            "¡El civil del mezanine no resistió el fuego! Puedes seguir la misión en el piso, pero el rescate opcional se perdió.");
+            "¡El civil del mezanine no resistió el fuego! Puedes seguir la misión en el piso, pero ya no alcanzamos a salvarlo.");
     }
 
     void ShowBeatrizLine(string line)
@@ -235,7 +235,7 @@ public class Level3Director : MonoBehaviour
             case Phase.Intro:
                 FreezeCombatForDialogue();
                 ShowBeatrizLine(
-                    "Nivel 3 — Fábrica. Traes Extintor Clase B cargado [4]. Alterna Clase A/B, rescata 2 civiles en el piso y el incendio grande es Clase A. Escaleras [W/S]: rescate opcional arriba — si el fuego del mezanine no se apaga a tiempo, ese civil perece.");
+                    "Nivel 3 — Fábrica. Traes Extintor Clase B cargado [4]. Alterna Clase A/B, rescata 2 civiles en el piso y el incendio grande es Clase A. Escaleras [W/S]: arriba hay un civil en peligro — intenta salvarlo antes de que sea tarde.");
                 break;
             case Phase.ClearGround:
                 UnlockFullCombat();
@@ -245,12 +245,12 @@ public class Level3Director : MonoBehaviour
             case Phase.DoorOpen:
                 UnlockFullCombat();
                 ShowBeatrizLine(
-                    "¡Puerta libre! Adentro hay más focos, obstáculos y dos civiles. Hay escaleras a un mezanine opcional. Tanque O2 +50 antes de subir.");
+                    "¡Puerta libre! Adentro hay más focos, obstáculos y dos civiles. Hay escaleras al mezanine: intenta salvar al civil de arriba antes de que sea tarde. Tanque O2 +50 antes de subir.");
                 break;
             case Phase.RescueAndClear:
                 UnlockFullCombat();
                 ShowBeatrizLine(
-                    "Rescata a los dos civiles del piso ([E]) y extingue todos los focos del suelo. El mezanine es opcional pero cuenta en RESCATES.");
+                    "Rescata a los dos civiles del piso ([E]) y extingue todos los focos del suelo. Arriba en el mezanine hay otro: intenta salvarlo antes de que sea tarde — también cuenta en RESCATES.");
                 break;
             case Phase.BossDoor:
                 UnlockFullCombat();
