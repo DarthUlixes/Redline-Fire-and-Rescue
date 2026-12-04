@@ -258,14 +258,14 @@ public class CombatHUD : MonoBehaviour
             Color prev = GUI.color;
             if (active)
             {
-                // Cream outline on equipped tool card.
-                GUI.color = RedlineUiCards.CreamText;
-                GUI.DrawTexture(new Rect(slot.x - 3f, slot.y - 3f, slot.width + 6f, slot.height + 6f),
+                // Soft amber halo — not a harsh white/red blast.
+                GUI.color = RedlineUiCards.ActiveToolOutline;
+                GUI.DrawTexture(new Rect(slot.x - 2f, slot.y - 2f, slot.width + 4f, slot.height + 4f),
                     Texture2D.whiteTexture);
             }
             GUI.color = active ? ActiveToolBg : IdleToolBg;
             GUI.DrawTexture(slot, Texture2D.whiteTexture);
-            GUI.color = RedlineUiCards.Accent;
+            GUI.color = active ? RedlineUiCards.Accent : new Color(RedlineUiCards.Accent.r, RedlineUiCards.Accent.g, RedlineUiCards.Accent.b, 0.55f);
             GUI.DrawTexture(new Rect(slot.x, slot.y, 3f, slot.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
@@ -328,17 +328,17 @@ public class CombatHUD : MonoBehaviour
             : $"FIRES  {outCount}/{total}  · {pctOut:0}%";
 
         float w = 300f;
-        // Sit above rescue row when civilians exist.
-        float y = HasCivilianTargets() ? Screen.height - 148f : Screen.height - 90f;
-        var area = new Rect(Screen.width - w - pad, y, w, 70f);
-        RedlineUiCards.DrawPanel(new Rect(area.x, area.y, w, 56f));
+        // Keep tops inside the stone floor/wall band (not poking into sky).
+        float y = HasCivilianTargets() ? Screen.height - 112f : Screen.height - 58f;
+        var area = new Rect(Screen.width - w - pad, y, w, 52f);
+        RedlineUiCards.DrawPanel(new Rect(area.x, area.y, w, 48f));
         GUI.BeginGroup(area);
         GUI.color = Color.white;
         if (iconIncendios != null)
-            GUI.DrawTexture(new Rect(10f, 8f, 40f, 40f), iconIncendios, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(new Rect(10f, 4f, 40f, 40f), iconIncendios, ScaleMode.ScaleToFit, true);
         var style = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
         GUI.color = RedlineUiCards.CreamText;
-        GUI.Label(new Rect(58f, 8f, w - 70f, 40f), text, style);
+        GUI.Label(new Rect(58f, 4f, w - 70f, 40f), text, style);
         GUI.color = Color.white;
         GUI.EndGroup();
     }
@@ -361,8 +361,8 @@ public class CombatHUD : MonoBehaviour
             : $"RESCUES  {rescued}/{total}";
 
         float w = 300f;
-        var area = new Rect(Screen.width - w - pad, Screen.height - 86f, w, 56f);
-        RedlineUiCards.DrawPanel(new Rect(area.x, area.y, w, 48f));
+        var area = new Rect(Screen.width - w - pad, Screen.height - 56f, w, 48f);
+        RedlineUiCards.DrawPanel(new Rect(area.x, area.y, w, 44f));
         GUI.BeginGroup(area);
         var style = new GUIStyle(GUI.skin.label)
         {
@@ -371,7 +371,7 @@ public class CombatHUD : MonoBehaviour
             alignment = TextAnchor.MiddleLeft
         };
         GUI.color = RedlineUiCards.CreamText;
-        GUI.Label(new Rect(14f, 4f, w - 28f, 40f), text, style);
+        GUI.Label(new Rect(14f, 2f, w - 28f, 40f), text, style);
         GUI.color = Color.white;
         GUI.EndGroup();
     }

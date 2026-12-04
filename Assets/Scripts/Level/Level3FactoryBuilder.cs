@@ -140,6 +140,7 @@ public class Level3FactoryBuilder : MonoBehaviour
         var truckGo = CreateSprite("SupplyTruck", TruckPos, new Vector3(2.2f, 2.2f, 1f),
             FireTruckPixelArt.Side, Color.white);
         truckGo.GetComponent<SpriteRenderer>().sortingOrder = 3;
+        FireTruckPixelArt.SeatOnGround(truckGo.transform, GroundTopY);
         var truckCol = truckGo.AddComponent<BoxCollider2D>();
         truckCol.isTrigger = true;
         truckCol.size = new Vector2(2.0f, 1.6f);
@@ -358,20 +359,18 @@ public class Level3FactoryBuilder : MonoBehaviour
         apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
         apronSr.sortingOrder = -1;
 
-        float halfW = GroundWidth * 0.5f;
-        CreateSolidWall("Wall_L", new Vector3(GroundCenterX - halfW - 0.5f, 3f, 0f), new Vector2(1f, 10f));
-        CreateSolidWall("Wall_R", new Vector3(GroundCenterX + halfW + 0.5f, 3f, 0f), new Vector2(1f, 10f));
+        // Invisible colliders at start/end of visible play (tall enough for mezanine).
+        CreateInvisiblePlayBound("PlayBound_L", -0.4f, MidFloorY + 10f);
+        CreateInvisiblePlayBound("PlayBound_R", 147f, MidFloorY + 10f);
     }
 
-    void CreateSolidWall(string name, Vector3 position, Vector2 size)
+    void CreateInvisiblePlayBound(string name, float worldX, float height)
     {
-        var go = CreateSprite(name, position, Vector3.one, GreyboxSpriteUtil.White, new Color(0.28f, 0.3f, 0.32f));
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        go.transform.position = new Vector3(worldX, height * 0.45f, 0f);
         var col = go.AddComponent<BoxCollider2D>();
-        col.size = size;
-        var sr = go.GetComponent<SpriteRenderer>();
-        sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = size;
-        sr.sortingOrder = 2;
+        col.size = new Vector2(1.4f, height);
     }
 
     GameObject CreateClimbable(string name, Vector3 position, Vector2 size, Color color)

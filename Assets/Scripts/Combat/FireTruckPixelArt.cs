@@ -44,6 +44,17 @@ public static class FireTruckPixelArt
     /// <summary>World size at scale 1 (192×96 @ 40ppu).</summary>
     public static Vector2 WorldSize => new Vector2(CW / Ppu, CH / Ppu);
 
+    /// <summary>Nudge a bottom-pivoted truck so tire contact sits on <paramref name="groundTopY"/>.</summary>
+    public static void SeatOnGround(Transform truck, float groundTopY)
+    {
+        if (truck == null) return;
+        var sr = truck.GetComponent<SpriteRenderer>();
+        if (sr == null || sr.sprite == null) return;
+        float bottom = sr.bounds.min.y;
+        var p = truck.position;
+        truck.position = new Vector3(p.x, p.y + (groundTopY - bottom), p.z);
+    }
+
     static void Ensure()
     {
         if (ready) return;
@@ -102,9 +113,9 @@ public static class FireTruckPixelArt
         for (int lx = 28; lx < 118; lx += 8)
             Rect(px, w, h, lx, 58, 2, 8, Outline);
 
-        // Wheels
-        DrawWheel(px, w, h, 40, 4);
-        DrawWheel(px, w, h, 148, 4);
+        // Wheels — cy=0 so tire contact sits on the sprite pivot (no float gap).
+        DrawWheel(px, w, h, 40, 0);
+        DrawWheel(px, w, h, 148, 0);
 
         // Rear bumper hint
         Chunk(px, w, h, 12, 18, 8, 10, WhiteSh, Outline);

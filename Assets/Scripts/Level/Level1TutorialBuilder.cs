@@ -67,6 +67,7 @@ public class Level1TutorialBuilder : MonoBehaviour
             new Vector3(truckScale, truckScale, 1f), FireTruckPixelArt.Side, Color.white);
         var truckSr = truckGo.GetComponent<SpriteRenderer>();
         truckSr.sortingOrder = 4;
+        FireTruckPixelArt.SeatOnGround(truckGo.transform, GroundTopY);
         var truckCol = truckGo.AddComponent<BoxCollider2D>();
         truckCol.isTrigger = true; // scenic + supply volume; does not block walk
         // Local collider size (world ≈ × truckScale); keep feet-aligned offset.
@@ -285,21 +286,18 @@ public class Level1TutorialBuilder : MonoBehaviour
         apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
         apronSr.sortingOrder = -1;
 
-        float halfW = GroundWidth * 0.5f;
-        CreateSolidWall("Wall_L", new Vector3(GroundCenterX - halfW - 0.5f, 2f, 0f), new Vector2(1f, 6f));
-        CreateSolidWall("Wall_R", new Vector3(GroundCenterX + halfW + 0.5f, 2f, 0f), new Vector2(1f, 6f));
+        // Invisible colliders at start/end of visible play (truck → past Class A).
+        CreateInvisiblePlayBound("PlayBound_L", -0.4f, 14f);
+        CreateInvisiblePlayBound("PlayBound_R", CamBoundsMax.x + 2.2f, 14f);
     }
 
-    void CreateSolidWall(string name, Vector3 position, Vector2 size)
+    void CreateInvisiblePlayBound(string name, float worldX, float height)
     {
-        var go = CreateSprite(name, position, Vector3.one, GreyboxSpriteUtil.White,
-            new Color(0.32f, 0.3f, 0.28f, 0.85f));
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        go.transform.position = new Vector3(worldX, height * 0.45f, 0f);
         var col = go.AddComponent<BoxCollider2D>();
-        col.size = size;
-        var sr = go.GetComponent<SpriteRenderer>();
-        sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = size;
-        sr.sortingOrder = 2;
+        col.size = new Vector2(1.4f, height);
     }
 
     void BuildRoomBackground()
