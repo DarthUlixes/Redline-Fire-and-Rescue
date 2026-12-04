@@ -41,7 +41,7 @@ public class MainMenuController : MonoBehaviour
     {
         if (this == null) return;
         phase = Phase.BootTitle;
-        MainMenuStationBackdrop.Ensure();
+        MainMenuStationBackdrop.Ensure().ArmAmbientEvents();
         MainMenuBgm.Ensure();
     }
 

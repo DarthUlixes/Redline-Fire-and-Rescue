@@ -49,6 +49,8 @@ public class MainMenuStationBackdrop : MonoBehaviour
     float trafficY;
     float nextTrafficAt;
     float trafficSpinDir = -1f;
+    /// <summary>False until boot splash A+B ends — same gate as garden BGM / menu UI.</summary>
+    bool ambientEventsArmed;
 
     static readonly Color[] TrafficColors =
     {
@@ -70,6 +72,19 @@ public class MainMenuStationBackdrop : MonoBehaviour
         if (existing != null) return existing;
         var go = new GameObject("MainMenuStationBackdrop");
         return go.AddComponent<MainMenuStationBackdrop>();
+    }
+
+    /// <summary>Allow traffic pass / SFX after splash (garden BGM starts on the same beat).</summary>
+    public void ArmAmbientEvents()
+    {
+        if (ambientEventsArmed) return;
+        ambientEventsArmed = true;
+        trafficActive = false;
+        if (trafficRoot != null)
+            trafficRoot.gameObject.SetActive(false);
+        if (trafficSfx != null && trafficSfx.isPlaying)
+            trafficSfx.Stop();
+        nextTrafficAt = Time.unscaledTime + Random.Range(10f, 30f);
     }
 
     void Awake()
@@ -254,12 +269,14 @@ public class MainMenuStationBackdrop : MonoBehaviour
         if (carPassClip == null)
             Debug.LogWarning("[Redline] Car pass SFX missing at Resources/Audio/car-passing");
 
-        nextTrafficAt = Time.unscaledTime + Random.Range(10f, 30f);
+        // Do not schedule passes until ArmAmbientEvents (post-splash).
+        nextTrafficAt = float.PositiveInfinity;
         trafficActive = false;
     }
 
     void StartTrafficPass()
     {
+        if (!ambientEventsArmed || BootSplashSequence.IsActive) return;
         if (trafficRoot == null || cam == null) return;
 
         float halfW = cam.orthographicSize * Mathf.Max(0.5f, cam.aspect);
@@ -289,6 +306,19 @@ public class MainMenuStationBackdrop : MonoBehaviour
 
     void UpdateTraffic()
     {
+        if (!ambientEventsArmed || BootSplashSequence.IsActive)
+        {
+            if (trafficActive)
+            {
+                trafficActive = false;
+                if (trafficRoot != null)
+                    trafficRoot.gameObject.SetActive(false);
+                if (trafficSfx != null && trafficSfx.isPlaying)
+                    trafficSfx.Stop();
+            }
+            return;
+        }
+
         float now = Time.unscaledTime;
         if (!trafficActive)
         {
