@@ -360,7 +360,10 @@ public class Level3FactoryBuilder : MonoBehaviour
         apronSr.sortingOrder = -1;
 
         // Invisible colliders at start/end of visible play (tall enough for mezanine).
-        CreateInvisiblePlayBound("PlayBound_L", -0.4f, MidFloorY + 10f);
+        // Left bound behind the truck rear so the player can walk fully around it.
+        const float truckScale = 2.2f;
+        float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
+        CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, MidFloorY + 10f);
         CreateInvisiblePlayBound("PlayBound_R", 147f, MidFloorY + 10f);
     }
 

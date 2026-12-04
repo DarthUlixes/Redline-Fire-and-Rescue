@@ -220,8 +220,11 @@ public class Level2HouseBuilder : MonoBehaviour
         apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
         apronSr.sortingOrder = -1;
 
-        // Invisible colliders at start/end of visible play (not far ground mesh ends).
-        CreateInvisiblePlayBound("PlayBound_L", -0.4f, 14f);
+        // Invisible colliders at start/end of visible play.
+        // Left bound behind the truck rear so the player can walk fully around it.
+        const float truckScale = 2.2f;
+        float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
+        CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, 14f);
         CreateInvisiblePlayBound("PlayBound_R", 132f, 14f);
     }
 
