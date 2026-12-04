@@ -245,6 +245,7 @@ public class CivilianRescue : MonoBehaviour
         walkingToTruck = false;
         progress = 0f;
         threatRemaining = 0f;
+        GameplaySfx.NotifyCivilianPerish();
         if (bubbleRoot != null) bubbleRoot.gameObject.SetActive(false);
         if (label != null) label.text = "FALLECIDO";
         // Existing bluish/gray death tint on the living body first…

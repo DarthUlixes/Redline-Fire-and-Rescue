@@ -270,8 +270,12 @@ public class FirefighterCombatController : MonoBehaviour
         }
 
         if (best == null)
+        {
+            GameplaySfx.NotifyAxeMiss();
             return; // No miss/hit floating labels.
+        }
 
+        GameplaySfx.NotifyAxeHit();
         bool destroyed = best.TryAxeHit();
         // Only the first teach dresser announces break; later dressers stay silent.
         if (destroyed && best.AnnounceBreakToast)

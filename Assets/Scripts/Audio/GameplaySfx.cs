@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// Level 1/2 gameplay SFX: footsteps, Beatriz radio, fire ambient, held spray tools, game over.
+/// Level 1/2/3 gameplay SFX: footsteps, Beatriz radio, fire ambient, held spray tools,
+/// axe, door, O2 pickup, civilian perish, game over.
 /// Does not touch MainMenu BGM.
 /// </summary>
 public class GameplaySfx : MonoBehaviour
@@ -15,6 +16,11 @@ public class GameplaySfx : MonoBehaviour
     const string ResGameOver = "Audio/game-over";
     const string ResBossYawn = "Audio/boss-dialog-yawn";
     const string ResLevelClear = "Audio/level-clear-radio";
+    const string ResO2Pickup = "Audio/o2-tank-pickup";
+    const string ResDoorOpen = "Audio/door-open";
+    const string ResCivilianPerish = "Audio/civilian-perish";
+    const string ResAxeHit = "Audio/axe-hit";
+    const string ResAxeSwing = "Audio/axe-swing";
 
     static GameplaySfx instance;
 
@@ -31,6 +37,7 @@ public class GameplaySfx : MonoBehaviour
 
     AudioClip footClip, radioClip, fireClip, chorroClip, nieblaClip, extClip, gameOverClip;
     AudioClip bossYawnClip, levelClearClip;
+    AudioClip o2PickupClip, doorOpenClip, civilianPerishClip, axeHitClip, axeSwingClip;
 
     bool gameOverPlayed;
     bool beatrizRadioPlayed;
@@ -88,6 +95,36 @@ public class GameplaySfx : MonoBehaviour
         sfx.StopLevelClear();
     }
 
+    public static void NotifyO2Pickup()
+    {
+        var sfx = Ensure();
+        sfx.PlayOneShotClip(sfx.o2PickupClip, 0.9f);
+    }
+
+    public static void NotifyDoorOpen()
+    {
+        var sfx = Ensure();
+        sfx.PlayOneShotClip(sfx.doorOpenClip, 0.85f);
+    }
+
+    public static void NotifyCivilianPerish()
+    {
+        var sfx = Ensure();
+        sfx.PlayOneShotClip(sfx.civilianPerishClip, 0.8f);
+    }
+
+    public static void NotifyAxeHit()
+    {
+        var sfx = Ensure();
+        sfx.PlayOneShotClip(sfx.axeHitClip, 0.9f);
+    }
+
+    public static void NotifyAxeMiss()
+    {
+        var sfx = Ensure();
+        sfx.PlayOneShotClip(sfx.axeSwingClip, 0.75f);
+    }
+
     void Awake()
     {
         if (instance != null && instance != this)
@@ -106,6 +143,11 @@ public class GameplaySfx : MonoBehaviour
         gameOverClip = Resources.Load<AudioClip>(ResGameOver);
         bossYawnClip = Resources.Load<AudioClip>(ResBossYawn);
         levelClearClip = Resources.Load<AudioClip>(ResLevelClear);
+        o2PickupClip = Resources.Load<AudioClip>(ResO2Pickup);
+        doorOpenClip = Resources.Load<AudioClip>(ResDoorOpen);
+        civilianPerishClip = Resources.Load<AudioClip>(ResCivilianPerish);
+        axeHitClip = Resources.Load<AudioClip>(ResAxeHit);
+        axeSwingClip = Resources.Load<AudioClip>(ResAxeSwing);
 
         footSrc = MakeLoopSource("Footsteps", 0.45f);
         fireSrc = MakeLoopSource("FireAmbient", 0.35f);
@@ -237,6 +279,12 @@ public class GameplaySfx : MonoBehaviour
     static void StopLoop(AudioSource src)
     {
         if (src != null && src.isPlaying) src.Stop();
+    }
+
+    void PlayOneShotClip(AudioClip clip, float volume)
+    {
+        if (clip == null || oneshotSrc == null) return;
+        oneshotSrc.PlayOneShot(clip, volume);
     }
 
     void PlayBeatrizRadioOnce()

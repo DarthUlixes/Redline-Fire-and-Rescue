@@ -113,6 +113,7 @@ public class FireGateDoor : MonoBehaviour
     void Open()
     {
         open = true;
+        GameplaySfx.NotifyDoorOpen();
         if (blockCollider != null)
         {
             blockCollider.enabled = false;
