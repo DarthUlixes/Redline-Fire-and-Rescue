@@ -8,10 +8,12 @@ using UnityEngine;
 public class Level1TutorialBuilder : MonoBehaviour
 {
     // Longer runway: spawn left, Class A barrel far right (do not shrink).
+    // Fallback center; runtime art span is sized past PlayBounds (see GetArtSpan).
     const float GroundCenterX = 18f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 72f; // covers spawn → far fire + camera fringe
     const float GroundHeight = 1f;
+    /// <summary>Extra world units of wall/floor/sky past each PlayBound for camera fringe.</summary>
+    const float ArtPadBeyondBound = 16f;
     /// <summary>Top surface of the ground collider (world Y).</summary>
     const float GroundTopY = GroundCenterY + GroundHeight * 0.5f; // 0
     // Feet on GroundTopY (capsule offset centers body above transform).
@@ -262,16 +264,37 @@ public class Level1TutorialBuilder : MonoBehaviour
         return Sprite.Create(tex, rect, new Vector2(0.5f, 0f), 64f);
     }
 
+    void GetPlayBoundXs(out float left, out float right)
+    {
+        const float truckScale = 3f;
+        float truckLeft = 1.0f - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
+        left = truckLeft - 1.6f;
+        float fireRight = FireWorldPos.x + 2.6f;
+        right = fireRight + 6.0f;
+    }
+
+    void GetArtSpan(out float cx, out float width, out float minX, out float maxX)
+    {
+        GetPlayBoundXs(out float boundL, out float boundR);
+        minX = boundL - ArtPadBeyondBound;
+        maxX = boundR + ArtPadBeyondBound;
+        width = maxX - minX;
+        cx = (minX + maxX) * 0.5f;
+    }
+
     void BuildSolidGroundAndWalls()
     {
-        // Continuous solid floor — tiled stone (Point / Repeat), wide for camera follow.
-        var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
+        GetArtSpan(out float artCx, out float artW, out _, out _);
+        GetPlayBoundXs(out float boundL, out float boundR);
+
+        // Continuous solid floor — tiled stone past PlayBounds for camera fringe.
+        var ground = CreateSprite("Ground", new Vector3(artCx, GroundCenterY, 0f), Vector3.one,
             EnvironmentArt.StoneFloor, EnvironmentArt.GroundTint);
         var groundCol = ground.AddComponent<BoxCollider2D>();
-        groundCol.size = new Vector2(GroundWidth, GroundHeight);
+        groundCol.size = new Vector2(artW, GroundHeight);
         var groundSr = ground.GetComponent<SpriteRenderer>();
         groundSr.drawMode = SpriteDrawMode.Tiled;
-        groundSr.size = new Vector2(GroundWidth, GroundHeight);
+        groundSr.size = new Vector2(artW, GroundHeight);
         groundSr.sortingOrder = 0;
         if (groundSr.sprite != null && groundSr.sprite.texture != null)
         {
@@ -280,21 +303,16 @@ public class Level1TutorialBuilder : MonoBehaviour
         }
 
         // Below-ground apron so looking down / wide aspect never shows blank white.
-        var apron = CreateSprite("GroundApron", new Vector3(GroundCenterX, GroundCenterY - 2.2f, 0.2f),
+        var apron = CreateSprite("GroundApron", new Vector3(artCx, GroundCenterY - 2.2f, 0.2f),
             Vector3.one, EnvironmentArt.StoneFloor, new Color(0.55f, 0.56f, 0.58f, 1f));
         var apronSr = apron.GetComponent<SpriteRenderer>();
         apronSr.drawMode = SpriteDrawMode.Tiled;
-        apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
+        apronSr.size = new Vector2(artW + 8f, 4.5f);
         apronSr.sortingOrder = -1;
 
         // Invisible colliders at start/end of visible play.
-        // Left: behind truck rear. Right: past final Class A fire (walk-around clearance).
-        const float truckScale = 3f;
-        float truckLeft = 1.0f - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
-        CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, 14f);
-        // Past Class A barrel/flame + walk-around room (not clipping at fire front).
-        float fireRight = FireWorldPos.x + 2.6f;
-        CreateInvisiblePlayBound("PlayBound_R", fireRight + 6.0f, 14f);
+        CreateInvisiblePlayBound("PlayBound_L", boundL, 14f);
+        CreateInvisiblePlayBound("PlayBound_R", boundR, 14f);
     }
 
     void CreateInvisiblePlayBound(string name, float worldX, float height)
@@ -308,20 +326,23 @@ public class Level1TutorialBuilder : MonoBehaviour
 
     void BuildRoomBackground()
     {
-        // Far sky plane (non-white) — extends past camera follow frustum.
-        float skyW = GroundWidth + 24f;
+        GetArtSpan(out float artCx, out float artW, out float artMin, out float artMax);
+
+        // Far sky plane — covers past PlayBounds + camera fringe.
+        float skyW = artW + 8f;
         float skyH = 16f;
         var skyBand = EnvironmentArt.SkyBand;
-        var sky = CreateSprite("Sky", new Vector3(GroundCenterX, 4.5f, 2f), Vector3.one, skyBand, Color.white);
+        var sky = CreateSprite("Sky", new Vector3(artCx, 4.5f, 2f), Vector3.one, skyBand, Color.white);
         var skySr = sky.GetComponent<SpriteRenderer>();
         skySr.sortingOrder = -25;
         var nb = skyBand.bounds.size;
         sky.transform.localScale = new Vector3(skyW / Mathf.Max(0.01f, nb.x), skyH / Mathf.Max(0.01f, nb.y), 1f);
 
-        // Wide wall run so wide Free Aspect / 16:9 never shows empty sides.
-        for (int i = 0; i < 42; i++)
+        // Wall panels from left art fringe through past the right PlayBound.
+        int panels = Mathf.CeilToInt((artMax - artMin) / 1.6f) + 1;
+        for (int i = 0; i < panels; i++)
         {
-            float x = -14f + i * 1.6f;
+            float x = artMin + i * 1.6f;
             var panel = CreateSprite($"Wall_{i}", new Vector3(x, 3.2f, 1f), new Vector3(1.6f, 7.2f, 1f),
                 TutorialSpriteFactory.WallPanel, new Color(0.86f, 0.80f, 0.70f));
             var sr = panel.GetComponent<SpriteRenderer>();
@@ -331,21 +352,24 @@ public class Level1TutorialBuilder : MonoBehaviour
             panel.transform.localScale = Vector3.one;
         }
 
-        for (int i = 0; i < 12; i++)
+        int windows = Mathf.Max(4, Mathf.CeilToInt((artMax - artMin) / 4.5f));
+        for (int i = 0; i < windows; i++)
         {
-            var win = CreateSprite($"Window_{i}", new Vector3(-4f + i * 4.5f, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
+            float x = artMin + 2f + i * 4.5f;
+            if (x > artMax - 1f) break;
+            var win = CreateSprite($"Window_{i}", new Vector3(x, 3.6f, 0.5f), new Vector3(1.4f, 1.4f, 1f),
                 TutorialSpriteFactory.Window, Color.white);
             win.GetComponent<SpriteRenderer>().sortingOrder = -3;
         }
 
         // Floor shadow strip
-        var shadow = CreateSprite("FloorShadow", new Vector3(GroundCenterX, GroundTopY + 0.15f, 0.5f),
-            new Vector3(GroundWidth, 0.35f, 1f),
+        var shadow = CreateSprite("FloorShadow", new Vector3(artCx, GroundTopY + 0.15f, 0.5f),
+            new Vector3(artW, 0.35f, 1f),
             GreyboxSpriteUtil.White, new Color(0.08f, 0.07f, 0.06f, 0.45f));
         shadow.GetComponent<SpriteRenderer>().sortingOrder = 1;
 
         // Ceiling beam
-        CreateSprite("Ceiling", new Vector3(GroundCenterX, 6.2f, 1f), new Vector3(GroundWidth, 0.4f, 1f),
+        CreateSprite("Ceiling", new Vector3(artCx, 6.2f, 1f), new Vector3(artW, 0.4f, 1f),
             GreyboxSpriteUtil.White, new Color(0.28f, 0.26f, 0.22f)).GetComponent<SpriteRenderer>().sortingOrder = -2;
     }
 

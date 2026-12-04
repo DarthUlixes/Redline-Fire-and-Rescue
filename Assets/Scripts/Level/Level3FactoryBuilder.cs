@@ -8,11 +8,13 @@ public class Level3FactoryBuilder : MonoBehaviour
 {
     const float DoorX = 42f;
     const float BossDoorX = 108f;
+    // Fallback center; runtime art span is sized past PlayBounds (see GetArtSpan).
     const float GroundCenterX = 70f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 175f;
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
+    /// <summary>Extra world units of wall/floor/sky past each PlayBound for camera fringe.</summary>
+    const float ArtPadBeyondBound = 16f;
     const float MidFloorY = 5.2f;
     const float StairsUpX = 58f;
     const float StairsDownX = 78f;
@@ -299,20 +301,41 @@ public class Level3FactoryBuilder : MonoBehaviour
         midSr.sortingOrder = 1;
     }
 
+    void GetPlayBoundXs(out float left, out float right)
+    {
+        const float truckScale = 2.2f;
+        const float bossScale = 2.2f;
+        float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
+        left = truckLeft - 1.6f;
+        float fireRight = BossFireX + 1.2f * bossScale * 0.5f + 1.0f;
+        right = fireRight + 18.0f;
+    }
+
+    void GetArtSpan(out float cx, out float width, out float minX, out float maxX)
+    {
+        GetPlayBoundXs(out float boundL, out float boundR);
+        minX = boundL - ArtPadBeyondBound;
+        maxX = boundR + ArtPadBeyondBound;
+        width = maxX - minX;
+        cx = (minX + maxX) * 0.5f;
+    }
+
     SpriteRenderer[] BuildBackdrop()
     {
-        float skyW = GroundWidth + 24f;
+        GetArtSpan(out float artCx, out float artW, out _, out float artMax);
+
+        float skyW = artW + 8f;
         float skyH = 20f;
         var skyBand = EnvironmentArt.SkyBand;
-        var sky = CreateSprite("Sky", new Vector3(GroundCenterX, 5.5f, 2f), Vector3.one, skyBand, Color.white);
+        var sky = CreateSprite("Sky", new Vector3(artCx, 5.5f, 2f), Vector3.one, skyBand, Color.white);
         var skySr = sky.GetComponent<SpriteRenderer>();
         skySr.sortingOrder = -25;
         var nb = skyBand.bounds.size;
         sky.transform.localScale = new Vector3(skyW / Mathf.Max(0.01f, nb.x), skyH / Mathf.Max(0.01f, nb.y), 1f);
 
         float interiorStart = DoorX - 0.4f;
-        float interiorEnd = GroundCenterX + GroundWidth * 0.5f;
-        int panels = Mathf.CeilToInt((interiorEnd - interiorStart) / 1.6f) + 2;
+        float interiorEnd = artMax;
+        int panels = Mathf.CeilToInt((interiorEnd - interiorStart) / 1.6f) + 1;
         var walls = new SpriteRenderer[panels];
         // Industrial factory tint (cooler / greyer than house).
         var litStart = new Color(0.92f, 0.78f, 0.7f, 1f);
@@ -339,13 +362,16 @@ public class Level3FactoryBuilder : MonoBehaviour
 
     void BuildGround()
     {
-        var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
+        GetArtSpan(out float artCx, out float artW, out _, out _);
+        GetPlayBoundXs(out float boundL, out float boundR);
+
+        var ground = CreateSprite("Ground", new Vector3(artCx, GroundCenterY, 0f), Vector3.one,
             EnvironmentArt.StoneFloor, EnvironmentArt.GroundTint);
         var col = ground.AddComponent<BoxCollider2D>();
-        col.size = new Vector2(GroundWidth, GroundHeight);
+        col.size = new Vector2(artW, GroundHeight);
         var sr = ground.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = new Vector2(GroundWidth, GroundHeight);
+        sr.size = new Vector2(artW, GroundHeight);
         sr.sortingOrder = 0;
         if (sr.sprite != null && sr.sprite.texture != null)
         {
@@ -353,22 +379,15 @@ public class Level3FactoryBuilder : MonoBehaviour
             sr.sprite.texture.wrapMode = TextureWrapMode.Repeat;
         }
 
-        var apron = CreateSprite("GroundApron", new Vector3(GroundCenterX, GroundCenterY - 2.2f, 0.2f),
+        var apron = CreateSprite("GroundApron", new Vector3(artCx, GroundCenterY - 2.2f, 0.2f),
             Vector3.one, EnvironmentArt.StoneFloor, new Color(0.5f, 0.5f, 0.52f, 1f));
         var apronSr = apron.GetComponent<SpriteRenderer>();
         apronSr.drawMode = SpriteDrawMode.Tiled;
-        apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
+        apronSr.size = new Vector2(artW + 8f, 4.5f);
         apronSr.sortingOrder = -1;
 
-        // Invisible colliders at start/end of visible play (tall enough for mezanine).
-        // Left: behind truck rear. Right: past boss fire (walk-around clearance).
-        const float truckScale = 2.2f;
-        const float bossScale = 2.2f;
-        float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
-        CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, MidFloorY + 10f);
-        // Past boss visual + face pad + walk-around room (not clipping at fire front).
-        float fireRight = BossFireX + 1.2f * bossScale * 0.5f + 1.0f;
-        CreateInvisiblePlayBound("PlayBound_R", fireRight + 18.0f, MidFloorY + 10f);
+        CreateInvisiblePlayBound("PlayBound_L", boundL, MidFloorY + 10f);
+        CreateInvisiblePlayBound("PlayBound_R", boundR, MidFloorY + 10f);
     }
 
     void CreateInvisiblePlayBound(string name, float worldX, float height)

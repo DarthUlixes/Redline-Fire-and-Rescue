@@ -9,11 +9,13 @@ public class Level2HouseBuilder : MonoBehaviour
     // Extra spacing outdoor → entry door → room → boss door → boss.
     const float DoorX = 46f;
     const float BossDoorX = 96f;
+    // Fallback center; runtime art span is sized past PlayBounds (see GetArtSpan).
     const float GroundCenterX = 62f;
     const float GroundCenterY = -0.5f;
-    const float GroundWidth = 155f;
     const float GroundHeight = 1f;
     const float GroundTopY = 0f;
+    /// <summary>Extra world units of wall/floor/sky past each PlayBound for camera fringe.</summary>
+    const float ArtPadBeyondBound = 16f;
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
     static readonly Vector3 TruckPos = new Vector3(0.6f, GroundTopY, 0f);
     // Wide clear gap truck ↔ hydrant (was 8.4).
@@ -153,24 +155,45 @@ public class Level2HouseBuilder : MonoBehaviour
             combat, smallFire, midFire, bossFire, door, bossDoor, civilian, classBPickup, firstDresser);
     }
 
+    void GetPlayBoundXs(out float left, out float right)
+    {
+        const float truckScale = 2.2f;
+        const float bossScale = 2.15f;
+        float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
+        left = truckLeft - 1.6f;
+        float fireRight = BossFireX + 1.2f * bossScale * 0.5f + 1.0f;
+        right = fireRight + 12.0f;
+    }
+
+    void GetArtSpan(out float cx, out float width, out float minX, out float maxX)
+    {
+        GetPlayBoundXs(out float boundL, out float boundR);
+        minX = boundL - ArtPadBeyondBound;
+        maxX = boundR + ArtPadBeyondBound;
+        width = maxX - minX;
+        cx = (minX + maxX) * 0.5f;
+    }
+
     /// <returns>Interior wall renderers (for fire-lit tint).</returns>
     SpriteRenderer[] BuildBackdrop()
     {
-        // Blue sky across the whole level (L1 SkyBand style).
-        float skyW = GroundWidth + 24f;
+        GetArtSpan(out float artCx, out float artW, out _, out float artMax);
+
+        // Blue sky across the whole level — past PlayBounds + camera fringe.
+        float skyW = artW + 8f;
         float skyH = 16f;
         var skyBand = EnvironmentArt.SkyBand;
-        var sky = CreateSprite("Sky", new Vector3(GroundCenterX, 4.5f, 2f), Vector3.one, skyBand, Color.white);
+        var sky = CreateSprite("Sky", new Vector3(artCx, 4.5f, 2f), Vector3.one, skyBand, Color.white);
         var skySr = sky.GetComponent<SpriteRenderer>();
         skySr.sortingOrder = -25;
         var nb = skyBand.bounds.size;
         sky.transform.localScale = new Vector3(skyW / Mathf.Max(0.01f, nb.x), skyH / Mathf.Max(0.01f, nb.y), 1f);
 
         // Outdoor: no wall panels before the door — open sky approach.
-        // Interior house walls start at the gated door.
+        // Interior house walls start at the gated door and run past the right bound.
         float interiorStart = DoorX - 0.4f;
-        float interiorEnd = GroundCenterX + GroundWidth * 0.5f;
-        int panels = Mathf.CeilToInt((interiorEnd - interiorStart) / 1.6f) + 2;
+        float interiorEnd = artMax;
+        int panels = Mathf.CeilToInt((interiorEnd - interiorStart) / 1.6f) + 1;
         var walls = new SpriteRenderer[panels];
         // Start reddish-white (indoor fires begin lit).
         var litStart = new Color(1f, 0.78f, 0.72f, 1f);
@@ -199,14 +222,17 @@ public class Level2HouseBuilder : MonoBehaviour
 
     void BuildGround()
     {
-        // Stone floor (floor-stone-v2 when present) across outdoor + interior.
-        var ground = CreateSprite("Ground", new Vector3(GroundCenterX, GroundCenterY, 0f), Vector3.one,
+        GetArtSpan(out float artCx, out float artW, out _, out _);
+        GetPlayBoundXs(out float boundL, out float boundR);
+
+        // Stone floor across outdoor + interior, past PlayBounds.
+        var ground = CreateSprite("Ground", new Vector3(artCx, GroundCenterY, 0f), Vector3.one,
             EnvironmentArt.StoneFloor, EnvironmentArt.GroundTint);
         var col = ground.AddComponent<BoxCollider2D>();
-        col.size = new Vector2(GroundWidth, GroundHeight);
+        col.size = new Vector2(artW, GroundHeight);
         var sr = ground.GetComponent<SpriteRenderer>();
         sr.drawMode = SpriteDrawMode.Tiled;
-        sr.size = new Vector2(GroundWidth, GroundHeight);
+        sr.size = new Vector2(artW, GroundHeight);
         sr.sortingOrder = 0;
         if (sr.sprite != null && sr.sprite.texture != null)
         {
@@ -214,22 +240,15 @@ public class Level2HouseBuilder : MonoBehaviour
             sr.sprite.texture.wrapMode = TextureWrapMode.Repeat;
         }
 
-        var apron = CreateSprite("GroundApron", new Vector3(GroundCenterX, GroundCenterY - 2.2f, 0.2f),
+        var apron = CreateSprite("GroundApron", new Vector3(artCx, GroundCenterY - 2.2f, 0.2f),
             Vector3.one, EnvironmentArt.StoneFloor, new Color(0.55f, 0.56f, 0.58f, 1f));
         var apronSr = apron.GetComponent<SpriteRenderer>();
         apronSr.drawMode = SpriteDrawMode.Tiled;
-        apronSr.size = new Vector2(GroundWidth + 8f, 4.5f);
+        apronSr.size = new Vector2(artW + 8f, 4.5f);
         apronSr.sortingOrder = -1;
 
-        // Invisible colliders at start/end of visible play.
-        // Left: behind truck rear. Right: past boss fire (walk-around clearance).
-        const float truckScale = 2.2f;
-        const float bossScale = 2.15f;
-        float truckLeft = TruckPos.x - FireTruckPixelArt.WorldSize.x * truckScale * 0.5f;
-        CreateInvisiblePlayBound("PlayBound_L", truckLeft - 1.6f, 14f);
-        // Past boss visual + face pad + walk-around room (not clipping at fire front).
-        float fireRight = BossFireX + 1.2f * bossScale * 0.5f + 1.0f;
-        CreateInvisiblePlayBound("PlayBound_R", fireRight + 12.0f, 14f);
+        CreateInvisiblePlayBound("PlayBound_L", boundL, 14f);
+        CreateInvisiblePlayBound("PlayBound_R", boundR, 14f);
     }
 
     void CreateInvisiblePlayBound(string name, float worldX, float height)

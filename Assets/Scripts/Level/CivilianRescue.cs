@@ -40,6 +40,11 @@ public class CivilianRescue : MonoBehaviour
     static readonly Color BubbleFill = new Color(1f, 0.96f, 0.78f, 1f);
     static readonly Color BubbleEdge = new Color(0.12f, 0.1f, 0.08f, 1f);
     static readonly Color TextDark = new Color(0.08f, 0.06f, 0.05f, 1f);
+    static readonly Color HaloGold = new Color(1f, 0.92f, 0.45f, 0.95f);
+    static readonly Color WingWhite = new Color(0.96f, 0.97f, 1f, 0.92f);
+
+    static Sprite haloSprite;
+    static Sprite wingSprite;
 
     public bool IsRescued => rescued;
     public bool HasPerished => perished;
@@ -251,6 +256,108 @@ public class CivilianRescue : MonoBehaviour
             if (c.a < 0.01f) continue;
             sr.color = new Color(0.35f, 0.32f, 0.32f, 0.55f);
         }
+        ShowAngelAura();
+    }
+
+    /// <summary>Procedural halo + wings after perish (readable over grayed body).</summary>
+    void ShowAngelAura()
+    {
+        EnsureAngelSprites();
+        var visual = transform.Find("Visual");
+        Transform parent = visual != null ? visual : transform;
+
+        var halo = new GameObject("AngelHalo");
+        halo.transform.SetParent(parent, false);
+        halo.transform.localPosition = new Vector3(0f, 2.85f, 0f);
+        halo.transform.localScale = new Vector3(0.85f, 0.28f, 1f);
+        var haloSr = halo.AddComponent<SpriteRenderer>();
+        haloSr.sprite = haloSprite;
+        haloSr.color = HaloGold;
+        haloSr.sortingOrder = 30;
+
+        SpawnWing(parent, "AngelWingL", new Vector3(-0.95f, 1.55f, 0.05f), new Vector3(1.15f, 1.05f, 1f), flipX: true);
+        SpawnWing(parent, "AngelWingR", new Vector3(0.95f, 1.55f, 0.05f), new Vector3(1.15f, 1.05f, 1f), flipX: false);
+    }
+
+    void SpawnWing(Transform parent, string name, Vector3 local, Vector3 scale, bool flipX)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = local;
+        go.transform.localScale = scale;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = wingSprite;
+        sr.color = WingWhite;
+        sr.flipX = flipX;
+        sr.sortingOrder = 18; // behind civilian body (20+)
+    }
+
+    static void EnsureAngelSprites()
+    {
+        if (haloSprite == null) haloSprite = BuildHaloSprite();
+        if (wingSprite == null) wingSprite = BuildWingSprite();
+    }
+
+    static Sprite BuildHaloSprite()
+    {
+        const int w = 48, h = 48;
+        var px = new Color[w * h];
+        float cx = (w - 1) * 0.5f, cy = (h - 1) * 0.5f;
+        float rOut = 18f, rIn = 13.5f;
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            float dx = x - cx, dy = y - cy;
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            if (d <= rOut && d >= rIn)
+            {
+                float edge = 1f - Mathf.Abs(d - (rOut + rIn) * 0.5f) / ((rOut - rIn) * 0.5f);
+                px[y * w + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(edge));
+            }
+        }
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        tex.SetPixels(px);
+        tex.Apply(false, false);
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 40f);
+    }
+
+    static Sprite BuildWingSprite()
+    {
+        // Right-facing wing silhouette (flipX for left). Soft feather lobes.
+        const int w = 48, h = 56;
+        var px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            float u = x / (float)(w - 1);
+            float v = y / (float)(h - 1);
+            // Teardrop / feather: wide near shoulder (left), taper to tip (right).
+            float shoulder = 0.12f + 0.55f * Mathf.Sin(v * Mathf.PI);
+            float tipTaper = 1f - Mathf.Pow(u, 1.35f);
+            float half = shoulder * tipTaper;
+            float mid = 0.5f + 0.08f * Mathf.Sin(u * 3.2f);
+            if (Mathf.Abs(v - mid) <= half * 0.55f && u > 0.04f && u < 0.96f)
+            {
+                float a = 1f - Mathf.Abs(v - mid) / Mathf.Max(0.08f, half * 0.55f);
+                a *= 0.55f + 0.45f * tipTaper;
+                // Feather notches
+                if (u > 0.35f && (Mathf.FloorToInt(v * 9f) % 2 == 0) && a < 0.55f)
+                    a *= 0.35f;
+                px[y * w + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(a));
+            }
+        }
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        tex.SetPixels(px);
+        tex.Apply(false, false);
+        return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.05f, 0.5f), 40f);
     }
 
     void BeginRescueWalk()
