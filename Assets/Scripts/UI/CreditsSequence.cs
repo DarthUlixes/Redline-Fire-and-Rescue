@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Three credit screens (default 7s each), black split layout: text one side, image the other
 /// (sides alternate each slide). Used after Level 3 blackout and from main-menu Créditos.
-/// PerfectClearMoon (Fly Me) extends each slide so the trio lasts the full clip.length.
+/// PerfectClearMoon (Fly Me) runs a fixed 25s total (~8.33s × 3); BGM loops or truncates to match.
 /// Esc or click skips the current slide.
 /// </summary>
 public class CreditsSequence : MonoBehaviour
@@ -18,6 +18,8 @@ public class CreditsSequence : MonoBehaviour
     }
 
     public const float SlideSeconds = 7f;
+    /// <summary>PerfectClearMoon total runtime across all slides.</summary>
+    public const float MoonTotalSeconds = 25f;
     const int SlideCount = 3;
     const float FadeInSeconds = 0.55f;
     const string JazzResource = "Audio/cafe-jazz-diner";
@@ -179,9 +181,9 @@ public class CreditsSequence : MonoBehaviour
 
         bgmSource = gameObject.AddComponent<AudioSource>();
         bgmSource.playOnAwake = false;
-        // Fly Me: play once; slide trio stretches to clip.length. Jazz can loop under 7s slides.
+        // Fly Me: fixed 25s trio — loop if clip is shorter, StopBgm truncates if longer.
         bool moon = bgmTrack == BgmTrack.PerfectClearMoon;
-        bgmSource.loop = !moon;
+        bgmSource.loop = true;
         bgmSource.mute = false;
         bgmSource.spatialBlend = 0f;
         bgmSource.ignoreListenerPause = true;
@@ -189,16 +191,14 @@ public class CreditsSequence : MonoBehaviour
         // Perfect clear (Fly Me Rei) needs to cut through; jazz slightly quieter.
         bgmSource.volume = moon ? 1f : 0.72f;
         bgmSource.clip = clip;
-        if (moon && clip.length > 0.01f)
-            slideDuration = Mathf.Max(SlideSeconds, clip.length / SlideCount);
-        else
-            slideDuration = SlideSeconds;
+        slideDuration = moon ? MoonTotalSeconds / SlideCount : SlideSeconds;
         bgmSource.Play();
         Debug.Log(
             "[Redline] Credits BGM → " + bgmTrack +
             " clip=" + clip.name +
             " len=" + clip.length.ToString("0.00") + "s" +
             " slide=" + slideDuration.ToString("0.00") + "s×" + SlideCount +
+            " total=" + (slideDuration * SlideCount).ToString("0.00") + "s" +
             " playing=" + bgmSource.isPlaying);
     }
 
