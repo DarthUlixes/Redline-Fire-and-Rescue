@@ -51,6 +51,8 @@ public class Level3Director : MonoBehaviour
     bool endLogged;
     bool upstairsPerishAnnounced;
     bool creditsStarted;
+    /// <summary>Locked at Success so Continuar→blackout→credits cannot flip Jazz over Fly Me.</summary>
+    CreditsSequence.BgmTrack creditsBgm = CreditsSequence.BgmTrack.Jazz;
 
     public void Bind(
         FirefighterCombatController c,
@@ -277,13 +279,25 @@ public class Level3Director : MonoBehaviour
                 showDialogue = true;
                 showContinuePrompt = false; // Continuar button finishes the beat
                 enterFinishesLine = false;
+                // Lock credits track now (all-3 → Fly Me Rei; else jazz).
+                creditsBgm = AllThreeCiviliansRescued()
+                    ? CreditsSequence.BgmTrack.PerfectClearMoon
+                    : CreditsSequence.BgmTrack.Jazz;
                 GameplaySfx.NotifyLevelClear();
                 GameplaySfx.NotifyBeatrizRadio(body);
-                if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 3 SUCCESS"); }
+                if (!endLogged)
+                {
+                    endLogged = true;
+                    Debug.Log(
+                        "[Redline] Level 3 SUCCESS creditsBgm=" + creditsBgm +
+                        " rescues=" + CountRescuedCivilians() + "/3");
+                }
                 break;
             case Phase.Blackout:
                 showDialogue = false;
                 body = "";
+                GameplaySfx.StopLevelClearRadio();
+                GameplaySfx.SilenceForCredits();
                 break;
             case Phase.Credits:
                 showDialogue = false;
@@ -291,11 +305,9 @@ public class Level3Director : MonoBehaviour
                 if (!creditsStarted)
                 {
                     creditsStarted = true;
-                    // Fly Me to the Moon only when all 3 civilians were rescued; else café jazz.
-                    var bgm = AllThreeCiviliansRescued()
-                        ? CreditsSequence.BgmTrack.PerfectClearMoon
-                        : CreditsSequence.BgmTrack.Jazz;
-                    CreditsSequence.Begin(bgm, returnToMainMenu: true);
+                    GameplaySfx.SilenceForCredits();
+                    // Use track locked at Success (Fly Me Rei on perfect clear).
+                    CreditsSequence.Begin(creditsBgm, returnToMainMenu: true);
                 }
                 break;
             case Phase.Defeat:
@@ -310,10 +322,24 @@ public class Level3Director : MonoBehaviour
         }
     }
 
-    bool AllThreeCiviliansRescued() =>
-        civ1 != null && civ1.IsRescued &&
-        civ2 != null && civ2.IsRescued &&
-        civUpstairs != null && civUpstairs.IsRescued;
+    bool AllThreeCiviliansRescued() => CountRescuedCivilians() >= 3;
+
+    int CountRescuedCivilians()
+    {
+        int n = 0;
+        if (civ1 != null && civ1.IsRescued) n++;
+        if (civ2 != null && civ2.IsRescued) n++;
+        if (civUpstairs != null && civUpstairs.IsRescued) n++;
+        // Fallback matches CombatHUD if Bind refs were lost.
+        if (n == 0)
+        {
+            var civs = FindObjectsOfType<CivilianRescue>();
+            for (int i = 0; i < civs.Length; i++)
+                if (civs[i] != null && civs[i].IsRescued)
+                    n++;
+        }
+        return n;
+    }
 
     string SuccessCopy()
     {
@@ -435,7 +461,9 @@ public class Level3Director : MonoBehaviour
             if (RedlineUiCards.Button(cont, "Continuar", btnStyle))
             {
                 Time.timeScale = 1f;
+                AudioListener.pause = false;
                 GameplaySfx.StopLevelClearRadio();
+                GameplaySfx.SilenceForCredits();
                 Enter(Phase.Blackout);
             }
             if (RedlineUiCards.Button(restart, "Reiniciar", btnStyle))

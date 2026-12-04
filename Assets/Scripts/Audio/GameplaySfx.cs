@@ -34,6 +34,7 @@ public class GameplaySfx : MonoBehaviour
     AudioSource nieblaSrc;
     AudioSource extSrc;
     AudioSource oneshotSrc;
+    AudioSource levelClearSrc;
 
     AudioClip footClip, radioClip, fireClip, chorroClip, nieblaClip, extClip, gameOverClip;
     AudioClip bossYawnClip, levelClearClip;
@@ -93,6 +94,15 @@ public class GameplaySfx : MonoBehaviour
     {
         var sfx = Ensure();
         sfx.StopLevelClear();
+    }
+
+    /// <summary>
+    /// Hard-mute gameplay loops/one-shots before credits BGM so radio/fire cannot drown Fly Me / jazz.
+    /// </summary>
+    public static void SilenceForCredits()
+    {
+        var sfx = Ensure();
+        sfx.StopAllGameplayAudio();
     }
 
     public static void NotifyO2Pickup()
@@ -159,6 +169,13 @@ public class GameplaySfx : MonoBehaviour
         oneshotSrc.loop = false;
         oneshotSrc.spatialBlend = 0f;
         oneshotSrc.volume = 0.75f;
+
+        // Dedicated source so StopLevelClear can halt reliably (PlayOneShot + isPlaying is flaky).
+        levelClearSrc = gameObject.AddComponent<AudioSource>();
+        levelClearSrc.playOnAwake = false;
+        levelClearSrc.loop = false;
+        levelClearSrc.spatialBlend = 0f;
+        levelClearSrc.volume = 0.9f;
 
         if (footClip != null) footSrc.clip = footClip;
         if (fireClip != null) fireSrc.clip = fireClip;
@@ -325,13 +342,38 @@ public class GameplaySfx : MonoBehaviour
         StopLoop(chorroSrc);
         StopLoop(nieblaSrc);
         StopLoop(extSrc);
-        if (levelClearClip == null || oneshotSrc == null) return;
-        oneshotSrc.PlayOneShot(levelClearClip, 0.9f);
+        if (levelClearClip == null || levelClearSrc == null) return;
+        levelClearSrc.Stop();
+        levelClearSrc.clip = levelClearClip;
+        levelClearSrc.volume = 0.9f;
+        levelClearSrc.Play();
     }
 
     void StopLevelClear()
     {
-        if (oneshotSrc != null && oneshotSrc.isPlaying)
+        if (levelClearSrc != null)
+        {
+            levelClearSrc.Stop();
+            levelClearSrc.clip = null;
+        }
+        // Also clear oneshot in case an older build queued radio there.
+        if (oneshotSrc != null)
             oneshotSrc.Stop();
+    }
+
+    void StopAllGameplayAudio()
+    {
+        StopLoop(footSrc);
+        StopLoop(fireSrc);
+        StopLoop(chorroSrc);
+        StopLoop(nieblaSrc);
+        StopLoop(extSrc);
+        StopLevelClear();
+        if (oneshotSrc != null)
+            oneshotSrc.Stop();
+
+        var heatFx = FindObjectOfType<HeatAmbientFx>();
+        if (heatFx != null)
+            heatFx.enabled = false;
     }
 }

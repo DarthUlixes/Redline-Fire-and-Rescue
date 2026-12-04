@@ -142,27 +142,58 @@ public class CreditsSequence : MonoBehaviour
 
     void StartBgm()
     {
+        // Clear radio / fire loops must not sit on top of credits music.
+        GameplaySfx.SilenceForCredits();
+        AudioListener.pause = false;
+        AudioListener.volume = 1f;
+        if (FindObjectOfType<AudioListener>() == null)
+        {
+            var cam = Camera.main;
+            if (cam != null)
+                cam.gameObject.AddComponent<AudioListener>();
+            else
+            {
+                var go = new GameObject("CreditsAudioListener");
+                go.AddComponent<AudioListener>();
+            }
+        }
+
         string path = bgmTrack == BgmTrack.PerfectClearMoon ? MoonResource : JazzResource;
         var clip = Resources.Load<AudioClip>(path);
         if (clip == null && bgmTrack == BgmTrack.PerfectClearMoon)
         {
             Debug.LogWarning("[Redline] Missing " + MoonResource + " — falling back to jazz.");
             clip = Resources.Load<AudioClip>(JazzResource);
+            if (clip != null)
+                bgmTrack = BgmTrack.Jazz;
         }
-        if (clip == null) return;
+        if (clip == null)
+        {
+            Debug.LogError("[Redline] Credits BGM missing for track " + bgmTrack + " at Resources/" + path);
+            return;
+        }
 
         bgmSource = gameObject.AddComponent<AudioSource>();
         bgmSource.playOnAwake = false;
         bgmSource.loop = true;
+        bgmSource.mute = false;
         bgmSource.spatialBlend = 0f;
-        bgmSource.volume = bgmTrack == BgmTrack.PerfectClearMoon ? 0.78f : 0.72f;
+        bgmSource.ignoreListenerPause = true;
+        bgmSource.priority = 0;
+        // Perfect clear (Fly Me Rei) needs to cut through; jazz slightly quieter.
+        bgmSource.volume = bgmTrack == BgmTrack.PerfectClearMoon ? 1f : 0.72f;
         bgmSource.clip = clip;
         bgmSource.Play();
+        Debug.Log(
+            "[Redline] Credits BGM → " + bgmTrack +
+            " clip=" + clip.name +
+            " len=" + clip.length.ToString("0.00") + "s" +
+            " playing=" + bgmSource.isPlaying);
     }
 
     void StopBgm()
     {
-        if (bgmSource != null && bgmSource.isPlaying)
+        if (bgmSource != null)
             bgmSource.Stop();
     }
 
