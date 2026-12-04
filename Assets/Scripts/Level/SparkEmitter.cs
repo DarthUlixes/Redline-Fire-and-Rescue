@@ -213,6 +213,7 @@ public class SparkProjectile : MonoBehaviour
 {
     float heatDamage = 18f;
     float life = 3.5f;
+    bool dead;
 
     public void Configure(float damage, float lifetime)
     {
@@ -220,21 +221,38 @@ public class SparkProjectile : MonoBehaviour
         life = lifetime;
     }
 
+    /// <summary>Hose / extinguisher stream snuffed this spark — no suit damage.</summary>
+    public void ExtinguishByAgent()
+    {
+        if (dead) return;
+        dead = true;
+        Destroy(gameObject);
+    }
+
     void Update()
     {
+        if (dead) return;
         life -= Time.deltaTime;
         if (life <= 0f) Destroy(gameObject);
     }
 
     void OnTriggerEnter2D(Collider2D other)
     {
-        // Only the firefighter body capsule — ignore spray plume / held-tool child hitboxes
-        // (those were wrongly applying suit damage when the stream overlapped fire/sparks).
-        if (other.GetComponent<CapsuleCollider2D>() == null) return;
-        var heat = other.GetComponent<HeatSystem>() ?? other.GetComponentInParent<HeatSystem>();
+        if (dead || other == null) return;
+
+        // Body hitbox only — never the spray plume / tool child colliders.
+        // Require the player's root CapsuleCollider2D (same GO as FirefighterController).
+        var fighter = other.GetComponent<FirefighterController>()
+                      ?? other.GetComponentInParent<FirefighterController>();
+        if (fighter == null) return;
+        var body = fighter.GetComponent<CapsuleCollider2D>();
+        if (body == null || other != body) return;
+
+        var heat = fighter.GetComponent<HeatSystem>();
         if (heat == null) return;
 
         heat.ApplySparkHit(heatDamage);
+        dead = true;
         Destroy(gameObject);
     }
 }

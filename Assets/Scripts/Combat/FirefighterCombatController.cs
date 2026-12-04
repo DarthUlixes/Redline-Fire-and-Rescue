@@ -199,6 +199,10 @@ public class FirefighterCombatController : MonoBehaviour
         // Sync spray sprite + hitbox to the visible stream (overlap uses this next frame / cone same frame).
         UpdateSprayVisual(IsSpraying && !defeated);
 
+        // Boss sparks: hose + extinguisher destroy projectiles; plume never takes spark damage.
+        if (IsSpraying && !defeated)
+            DestroySparksHitBySpray();
+
         // Plant feet while spraying, mid-axe-swing, or dialogue-frozen.
         if (movement != null)
             movement.MovementLocked = defeated || heat.IsStunned || IsSpraying || IsSwingingAxe || DialogueFrozen;
@@ -384,6 +388,41 @@ public class FirefighterCombatController : MonoBehaviour
                 if (tool == ToolKind.Hose && mode == NozzleMode.Fog && spanishFeedback && Time.frameCount % 90 == 0)
                     ShowFeedback("Niebla: enfría · sigue hasta apagar", 0.9f);
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Snuff boss sparks overlapping the active hose/extinguisher spray hitbox (or stream bounds).
+    /// </summary>
+    void DestroySparksHitBySpray()
+    {
+        if (sprayVisual == null || !sprayVisual.gameObject.activeSelf) return;
+
+        // Prefer the live spray trigger; fall back to visible stream bounds.
+        if (sprayHitbox != null && sprayHitbox.enabled)
+        {
+            var filter = new ContactFilter2D { useTriggers = true, useLayerMask = false };
+            var results = new Collider2D[24];
+            int n = sprayHitbox.OverlapCollider(filter, results);
+            for (int i = 0; i < n; i++)
+            {
+                if (results[i] == null) continue;
+                var spark = results[i].GetComponent<SparkProjectile>()
+                            ?? results[i].GetComponentInParent<SparkProjectile>();
+                if (spark != null)
+                    spark.ExtinguishByAgent();
+            }
+        }
+
+        if (sprayRenderer == null || sprayRenderer.sprite == null) return;
+        Bounds stream = sprayRenderer.bounds;
+        var sparks = FindObjectsOfType<SparkProjectile>();
+        for (int i = 0; i < sparks.Length; i++)
+        {
+            if (sparks[i] == null) continue;
+            var col = sparks[i].GetComponent<Collider2D>();
+            if (col != null && stream.Intersects(col.bounds))
+                sparks[i].ExtinguishByAgent();
         }
     }
 
