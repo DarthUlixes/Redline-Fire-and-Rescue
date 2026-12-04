@@ -249,6 +249,7 @@ public class CivilianRescue : MonoBehaviour
         threatRemaining = 0f;
         if (bubbleRoot != null) bubbleRoot.gameObject.SetActive(false);
         if (label != null) label.text = "FALLECIDO";
+        // Existing bluish/gray death tint on the living body first…
         foreach (var sr in GetComponentsInChildren<SpriteRenderer>())
         {
             if (sr == null) continue;
@@ -256,15 +257,19 @@ public class CivilianRescue : MonoBehaviour
             if (c.a < 0.01f) continue;
             sr.color = new Color(0.35f, 0.32f, 0.32f, 0.55f);
         }
+        // …then angel extras only after death (never while alive / rescued).
         ShowAngelAura();
     }
 
-    /// <summary>Procedural halo + wings after perish (readable over grayed body).</summary>
+    /// <summary>Halo + wings only once perished; kept off living civilians.</summary>
     void ShowAngelAura()
     {
-        EnsureAngelSprites();
+        if (!perished || rescued) return;
         var visual = transform.Find("Visual");
         Transform parent = visual != null ? visual : transform;
+        if (parent.Find("AngelHalo") != null) return; // already applied
+
+        EnsureAngelSprites();
 
         var halo = new GameObject("AngelHalo");
         halo.transform.SetParent(parent, false);
