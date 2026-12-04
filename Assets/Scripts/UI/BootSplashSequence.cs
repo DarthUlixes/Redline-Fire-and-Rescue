@@ -3,13 +3,15 @@ using UnityEngine;
 /// <summary>
 /// Early boot splash before the title prompt:
 /// Screen A — partner logos (7s, no text) → Screen B — Ulixea Astralis + studio song (song length).
-/// Esc skips the current screen. Plays once per app session.
+/// Enter skips the current screen (no on-screen hint). Plays once per app session.
 /// </summary>
 public class BootSplashSequence : MonoBehaviour
 {
     public const float ScreenASeconds = 7f;
     const float FadeInSeconds = 0.4f;
     const float FallbackScreenBSeconds = 8f;
+    /// <summary>Bomberos + UTZMG draw smaller; ROR-IT stays at full column size.</summary>
+    const float PartnerLogoScale = 0.55f;
 
     const string LogoBomberos = "UI/bomberos-tlajomulco";
     const string LogoRorIt = "UI/ror-it";
@@ -97,7 +99,9 @@ public class BootSplashSequence : MonoBehaviour
     {
         if (finishing) return;
 
-        bool skip = Input.GetKeyDown(KeyCode.Escape);
+        bool skip =
+            Input.GetKeyDown(KeyCode.Return) ||
+            Input.GetKeyDown(KeyCode.KeypadEnter);
         if (skip && Time.unscaledTime - screenEnter > 0.15f)
         {
             AdvanceScreen();
@@ -173,7 +177,9 @@ public class BootSplashSequence : MonoBehaviour
 
     void DrawPartnerLogos(float fade)
     {
+        // Order: Bomberos (small), ROR-IT (full), UTZMG (small).
         var logos = new[] { logoBomberos, logoRorIt, logoUtzmg };
+        var scales = new[] { PartnerLogoScale, 1f, PartnerLogoScale };
         int count = 0;
         for (int i = 0; i < logos.Length; i++)
             if (logos[i] != null) count++;
@@ -192,7 +198,12 @@ public class BootSplashSequence : MonoBehaviour
             var tex = logos[i];
             if (tex == null) continue;
             float x = padX + drawn * (colW + gap);
-            DrawContained(tex, new Rect(x, padY, colW, colH), fade);
+            float scale = scales[i];
+            float w = colW * scale;
+            float h = colH * scale;
+            float cx = x + (colW - w) * 0.5f;
+            float cy = padY + (colH - h) * 0.5f;
+            DrawContained(tex, new Rect(cx, cy, w, h), fade);
             drawn++;
         }
     }
