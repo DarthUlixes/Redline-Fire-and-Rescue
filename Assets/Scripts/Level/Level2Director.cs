@@ -212,6 +212,7 @@ public class Level2Director : MonoBehaviour
 
     void Start()
     {
+        LevelMedals.ResetForLevel();
         if (combat == null) combat = FindObjectOfType<FirefighterCombatController>();
         if (combat?.Equipment != null)
         {
@@ -468,8 +469,13 @@ public class Level2Director : MonoBehaviour
                 break;
             case Phase.Success:
                 body = "Misión cumplida — civil a salvo y focos controlados. Buen trabajo, Dante.";
+                LevelMedals.Evaluate(combat);
                 GameplaySfx.NotifyLevelClear();
-                if (!endLogged) { endLogged = true; Debug.Log("[Redline] Level 2 SUCCESS"); }
+                if (!endLogged)
+                {
+                    endLogged = true;
+                    Debug.Log("[Redline] Level 2 SUCCESS medals=" + LevelMedals.Earned.Count);
+                }
                 break;
             case Phase.Defeat:
                 title = "Derrota";
@@ -499,6 +505,8 @@ public class Level2Director : MonoBehaviour
         {
             if (showDialogue && !string.IsNullOrEmpty(body))
                 DrawPanel();
+            if (phase == Phase.Success)
+                LevelMedals.DrawWinMedals(Screen.height * 0.5f);
             DrawEndButtons();
             return;
         }

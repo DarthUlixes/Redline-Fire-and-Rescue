@@ -58,6 +58,7 @@ public class OxygenPickup : MonoBehaviour
 
         float gained = combat.Oxygen.AddOxygen(refillAmount);
         taken = true;
+        LevelMedals.NotifyOxygenPickupUsed();
         GameplaySfx.NotifyO2Pickup();
         if (label != null)
             label.text = gained > 0.5f ? $"O2 +{gained:0}" : "O2 LLENO";

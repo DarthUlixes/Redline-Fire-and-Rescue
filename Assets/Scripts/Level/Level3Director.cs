@@ -104,6 +104,7 @@ public class Level3Director : MonoBehaviour
 
     void Start()
     {
+        LevelMedals.ResetForLevel();
         if (combat == null) combat = FindObjectOfType<FirefighterCombatController>();
         Enter(Phase.Intro);
     }
@@ -186,6 +187,7 @@ public class Level3Director : MonoBehaviour
         if (upstairsPerishAnnounced || civUpstairs == null || !civUpstairs.HasPerished)
             return;
         upstairsPerishAnnounced = true;
+        LevelMedals.NotifyMezzanineCivilianDied();
         ShowBeatrizLine(
             "¡El civil del mezanine no resistió el fuego! Puedes seguir la misión en el piso, pero ya no alcanzamos a salvarlo.");
     }
@@ -283,6 +285,7 @@ public class Level3Director : MonoBehaviour
                 creditsBgm = AllThreeCiviliansRescued()
                     ? CreditsSequence.BgmTrack.PerfectClearMoon
                     : CreditsSequence.BgmTrack.Jazz;
+                LevelMedals.Evaluate(combat);
                 GameplaySfx.NotifyLevelClear();
                 GameplaySfx.NotifyBeatrizRadio(body);
                 if (!endLogged)
@@ -290,7 +293,7 @@ public class Level3Director : MonoBehaviour
                     endLogged = true;
                     Debug.Log(
                         "[Redline] Level 3 SUCCESS creditsBgm=" + creditsBgm +
-                        " rescues=" + CountRescuedCivilians() + "/3");
+                        " rescues=" + CountRescuedCivilians() + "/3 medals=" + LevelMedals.Earned.Count);
                 }
                 break;
             case Phase.Blackout:
@@ -378,6 +381,8 @@ public class Level3Director : MonoBehaviour
         {
             if (showDialogue && !string.IsNullOrEmpty(body))
                 DrawPanel();
+            if (phase == Phase.Success)
+                LevelMedals.DrawWinMedals(Screen.height * 0.5f);
             DrawEndButtons();
             return;
         }

@@ -221,12 +221,13 @@ public class SparkProjectile : MonoBehaviour
         life = lifetime;
     }
 
-    /// <summary>Hose / extinguisher stream snuffed this spark — no suit damage.</summary>
-    public void ExtinguishByAgent()
+    /// <summary>Hose / extinguisher stream snuffed this spark — no suit damage. True if newly destroyed.</summary>
+    public bool ExtinguishByAgent()
     {
-        if (dead) return;
+        if (dead) return false;
         dead = true;
         Destroy(gameObject);
+        return true;
     }
 
     void Update()

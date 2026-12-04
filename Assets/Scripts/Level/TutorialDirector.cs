@@ -115,6 +115,7 @@ public class TutorialDirector : MonoBehaviour
 
     void Start()
     {
+        LevelMedals.ResetForLevel();
         if (combat == null)
             combat = FindObjectOfType<FirefighterCombatController>();
         if (hydrant == null)
@@ -430,10 +431,11 @@ public class TutorialDirector : MonoBehaviour
 
             case Step.Success:
                 SetDialogueLine(DialogueSpeaker.Beatriz, LineWin, spaceTip: false, continueTip: false);
+                LevelMedals.Evaluate(combat);
                 if (!endLogged)
                 {
                     endLogged = true;
-                    Debug.Log("[Redline] Level 1 SUCCESS");
+                    Debug.Log("[Redline] Level 1 SUCCESS medals=" + LevelMedals.Earned.Count);
                 }
                 break;
 
@@ -504,6 +506,8 @@ public class TutorialDirector : MonoBehaviour
         {
             if (dialogueVisible && !string.IsNullOrEmpty(dialogueTitle))
                 DrawDialogueOverlay();
+            if (step == Step.Success)
+                LevelMedals.DrawWinMedals(Screen.height * 0.5f);
             DrawEndButtons();
             return;
         }

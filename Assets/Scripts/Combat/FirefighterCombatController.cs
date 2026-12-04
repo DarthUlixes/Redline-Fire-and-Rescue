@@ -251,6 +251,7 @@ public class FirefighterCombatController : MonoBehaviour
 
         axeSwingTimer = AxeSwingDuration;
         axeSwingCooldown = AxeSwingCooldown;
+        LevelMedals.NotifyToolUsed(ToolKind.ExtB);
 
         float facing = movement != null ? movement.Facing : 1f;
         Vector2 origin = (Vector2)transform.position + new Vector2(facing * 0.55f, 0.85f);
@@ -281,6 +282,8 @@ public class FirefighterCombatController : MonoBehaviour
 
         GameplaySfx.NotifyAxeHit();
         bool destroyed = best.TryAxeHit();
+        if (destroyed)
+            LevelMedals.NotifyDresserDestroyed();
         // Only the first teach dresser announces break; later dressers stay silent.
         if (destroyed && best.AnnounceBreakToast)
             ShowFeedback("se rompió la cómoda", 1.1f);
@@ -312,6 +315,7 @@ public class FirefighterCombatController : MonoBehaviour
             }
 
             IsSpraying = true;
+            LevelMedals.NotifyToolUsed(ToolKind.Hose);
             float strength = nozzle.StrengthPerSecond * dt;
             ApplyAlongAim(fires, tool, nozzle.Mode, strength, origin);
         }
@@ -327,6 +331,7 @@ public class FirefighterCombatController : MonoBehaviour
                 return;
 
             IsSpraying = true;
+            LevelMedals.NotifyToolUsed(tool);
             float strength = 28f * dt;
             ApplyAlongAim(fires, tool, NozzleMode.Straight, strength, origin);
         }
@@ -382,6 +387,8 @@ public class FirefighterCombatController : MonoBehaviour
                 ShowFeedback(Fb("WRONG AGENT", "AGENTE INCORRECTO"), 1f);
                 break;
             case AgentResult.Extinguished:
+                if (tool == ToolKind.Hose && mode == NozzleMode.Fog)
+                    LevelMedals.NotifyFogExtinguishedFire();
                 ShowFeedback(Fb("FIRE OUT", "FUEGO APAGADO"), 1.2f);
                 break;
             case AgentResult.Effective:
@@ -409,8 +416,8 @@ public class FirefighterCombatController : MonoBehaviour
                 if (results[i] == null) continue;
                 var spark = results[i].GetComponent<SparkProjectile>()
                             ?? results[i].GetComponentInParent<SparkProjectile>();
-                if (spark != null)
-                    spark.ExtinguishByAgent();
+                if (spark != null && spark.ExtinguishByAgent())
+                    LevelMedals.NotifySparkDestroyed();
             }
         }
 
@@ -421,8 +428,8 @@ public class FirefighterCombatController : MonoBehaviour
         {
             if (sparks[i] == null) continue;
             var col = sparks[i].GetComponent<Collider2D>();
-            if (col != null && stream.Intersects(col.bounds))
-                sparks[i].ExtinguishByAgent();
+            if (col != null && stream.Intersects(col.bounds) && sparks[i].ExtinguishByAgent())
+                LevelMedals.NotifySparkDestroyed();
         }
     }
 
