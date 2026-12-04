@@ -154,6 +154,14 @@ public class Level3Director : MonoBehaviour
                     Enter(Phase.Success);
                 break;
             case Phase.Success:
+                if (combat != null && combat.Equipment != null) combat.Equipment.AllowUse = false;
+                if (LevelMedals.OverlayActive)
+                {
+                    if (LevelMedals.TickOverlayInput())
+                        GameplaySfx.NotifyBeatrizRadio(body);
+                    break;
+                }
+                break;
             case Phase.Defeat:
                 if (combat != null && combat.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
@@ -287,13 +295,15 @@ public class Level3Director : MonoBehaviour
                     : CreditsSequence.BgmTrack.Jazz;
                 LevelMedals.Evaluate(combat);
                 GameplaySfx.NotifyLevelClear();
-                GameplaySfx.NotifyBeatrizRadio(body);
+                // Beatriz café line after medals overlay (or immediately if none).
+                if (!LevelMedals.OverlayActive)
+                    GameplaySfx.NotifyBeatrizRadio(body);
                 if (!endLogged)
                 {
                     endLogged = true;
                     Debug.Log(
                         "[Redline] Level 3 SUCCESS creditsBgm=" + creditsBgm +
-                        " rescues=" + CountRescuedCivilians() + "/3 medals=" + LevelMedals.Earned.Count);
+                        " rescues=" + CountRescuedCivilians() + "/3 medals=" + LevelMedals.EarnedCount);
                 }
                 break;
             case Phase.Blackout:
@@ -377,12 +387,23 @@ public class Level3Director : MonoBehaviour
         if (phase == Phase.Credits || CreditsSequence.IsActive)
             return;
 
-        if (phase == Phase.Success || phase == Phase.Defeat)
+        if (phase == Phase.Success)
+        {
+            if (LevelMedals.OverlayActive)
+            {
+                LevelMedals.DrawOverlay();
+                return;
+            }
+            if (showDialogue && !string.IsNullOrEmpty(body))
+                DrawPanel();
+            DrawEndButtons();
+            return;
+        }
+
+        if (phase == Phase.Defeat)
         {
             if (showDialogue && !string.IsNullOrEmpty(body))
                 DrawPanel();
-            if (phase == Phase.Success)
-                LevelMedals.DrawWinMedals(Screen.height * 0.5f);
             DrawEndButtons();
             return;
         }

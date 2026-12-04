@@ -172,10 +172,19 @@ public class TutorialDirector : MonoBehaviour
             case Step.HydrantRefill: TickHydrant(); break;
             case Step.AttackFire: TickAttack(); break;
             case Step.Success:
+                if (combat.Equipment != null)
+                    combat.Equipment.AllowUse = false;
+                if (LevelMedals.OverlayActive)
+                {
+                    if (LevelMedals.TickOverlayInput())
+                        GameplaySfx.NotifyBeatrizRadio(dialogueBody);
+                    break;
+                }
+                // After medals (or none): Beatriz + buttons — player chooses next.
+                break;
             case Step.Defeat:
                 if (combat.Equipment != null)
                     combat.Equipment.AllowUse = false;
-                // No auto-skip — player chooses Siguiente nivel / Reiniciar.
                 break;
         }
     }
@@ -430,12 +439,20 @@ public class TutorialDirector : MonoBehaviour
                 break;
 
             case Step.Success:
-                SetDialogueLine(DialogueSpeaker.Beatriz, LineWin, spaceTip: false, continueTip: false);
                 LevelMedals.Evaluate(combat);
+                // Prepare Beatriz line; delay radio until medals overlay is dismissed (or skipped).
+                speaker = DialogueSpeaker.Beatriz;
+                dialogueTitle = NameBeatriz;
+                dialogueBody = LineWin;
+                showSpaceTip = false;
+                showContinueTip = false;
+                dialogueVisible = true;
+                if (!LevelMedals.OverlayActive)
+                    GameplaySfx.NotifyBeatrizRadio(dialogueBody);
                 if (!endLogged)
                 {
                     endLogged = true;
-                    Debug.Log("[Redline] Level 1 SUCCESS medals=" + LevelMedals.Earned.Count);
+                    Debug.Log("[Redline] Level 1 SUCCESS medals=" + LevelMedals.EarnedCount);
                 }
                 break;
 
@@ -502,12 +519,23 @@ public class TutorialDirector : MonoBehaviour
         GUI.depth = -80;
         EnsureKeyIcons();
 
-        if (step == Step.Success || step == Step.Defeat)
+        if (step == Step.Success)
+        {
+            if (LevelMedals.OverlayActive)
+            {
+                LevelMedals.DrawOverlay();
+                return;
+            }
+            if (dialogueVisible && !string.IsNullOrEmpty(dialogueTitle))
+                DrawDialogueOverlay();
+            DrawEndButtons();
+            return;
+        }
+
+        if (step == Step.Defeat)
         {
             if (dialogueVisible && !string.IsNullOrEmpty(dialogueTitle))
                 DrawDialogueOverlay();
-            if (step == Step.Success)
-                LevelMedals.DrawWinMedals(Screen.height * 0.5f);
             DrawEndButtons();
             return;
         }

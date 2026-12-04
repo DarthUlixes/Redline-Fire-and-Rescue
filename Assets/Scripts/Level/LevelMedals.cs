@@ -2,11 +2,17 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// End-of-level medals: counters during play, Spanish names on the win screen.
-/// Call <see cref="ResetForLevel"/> when a director starts; <see cref="Evaluate"/> on Success.
+/// End-of-level medals. On win: show Medallas overlay (name + reason) first;
+/// Enter dismisses; then directors show Beatriz + Continuar/Reiniciar alone.
 /// </summary>
 public static class LevelMedals
 {
+    public struct EarnedMedal
+    {
+        public string Name;
+        public string Reason;
+    }
+
     public const string NameLeñador = "Leñador";
     public const string NamePilarNiebla = "Pilar de la niebla";
     public const string NameLlévameLuna = "Llévame volando a la Luna";
@@ -20,6 +26,7 @@ public static class LevelMedals
 
     const int DressersForLeñador = 5;
     const int SparksForChispas = 10;
+    const float OverlayInputDelay = 0.35f;
 
     static int dressersDestroyed;
     static int fogFiresExtinguished;
@@ -30,9 +37,16 @@ public static class LevelMedals
     static bool usedExtB; // Class B extinguisher (ExtC in code)
     static bool usedOxygenPickup;
     static bool mezzanineCivilianDied;
-    static readonly List<string> earnedCache = new List<string>(10);
+    static readonly List<EarnedMedal> earnedCache = new List<EarnedMedal>(10);
+    static bool overlayDismissed;
+    static float overlayShownAt = -999f;
+    static Texture2D iconKeyEnter;
 
-    public static IReadOnlyList<string> Earned => earnedCache;
+    public static IReadOnlyList<EarnedMedal> Earned => earnedCache;
+    public static int EarnedCount => earnedCache.Count;
+
+    /// <summary>True while the Medallas card is up (blocks Beatriz / end buttons).</summary>
+    public static bool OverlayActive => earnedCache.Count > 0 && !overlayDismissed;
 
     public static void ResetForLevel()
     {
@@ -46,6 +60,8 @@ public static class LevelMedals
         usedOxygenPickup = false;
         mezzanineCivilianDied = false;
         earnedCache.Clear();
+        overlayDismissed = false;
+        overlayShownAt = -999f;
     }
 
     public static void NotifyDresserDestroyed() => dressersDestroyed++;
@@ -73,50 +89,71 @@ public static class LevelMedals
     }
 
     /// <summary>
-    /// Snapshot medals earned for this clear. Clears previous cache.
+    /// Snapshot medals for this clear. If any earned, opens the Medallas overlay.
     /// </summary>
-    public static IReadOnlyList<string> Evaluate(FirefighterCombatController combat)
+    public static IReadOnlyList<EarnedMedal> Evaluate(FirefighterCombatController combat)
     {
         earnedCache.Clear();
+        overlayDismissed = false;
 
         if (dressersDestroyed >= DressersForLeñador)
-            earnedCache.Add(NameLeñador);
+            Add(NameLeñador, $"Destruiste {dressersDestroyed} cómodas (mínimo {DressersForLeñador}).");
 
         if (fogFiresExtinguished >= 1)
-            earnedCache.Add(NamePilarNiebla);
+            Add(NamePilarNiebla, "Apagaste al menos un fuego con la boquilla de niebla.");
 
         if (AllCiviliansRescuedThisLevel())
-            earnedCache.Add(NameLlévameLuna);
+            Add(NameLlévameLuna, "Rescataste a todos los civiles de este nivel.");
 
         if (mezzanineCivilianDied || OptionalMezzanineDied())
-            earnedCache.Add(NameMalDia);
+            Add(NameMalDia, "El civil opcional del mezanine no sobrevivió.");
 
-        // L3 O2 tank: earn only when a pickup existed and was never taken.
         if (!usedOxygenPickup && LevelHasOxygenPickup())
-            earnedCache.Add(NamePulmones);
+            Add(NamePulmones, "No usaste el tanque de O2 en este nivel.");
 
         float suit01 = combat?.Heat != null ? combat.Heat.SuitHpNormalized : 1f;
+        int suitPct = Mathf.RoundToInt(suit01 * 100f);
         if (suit01 >= 0.999f)
-            earnedCache.Add(NameSinRasguño);
+            Add(NameSinRasguño, $"Terminaste con el traje al {suitPct}%.");
         else if (suit01 <= 0.30f)
-            earnedCache.Add(NameAlRojoVivo);
+            Add(NameAlRojoVivo, $"Terminaste con el traje al {suitPct}% (≤30%).");
 
         if (usedHose && usedExtA && usedAxe && usedExtB)
-            earnedCache.Add(NameMaestroEquipo);
+            Add(NameMaestroEquipo, "Usaste manguera, Ext A, hacha y Ext B en el mismo nivel.");
 
         float water01 = combat?.Truck != null ? combat.Truck.Normalized : 1f;
+        int waterPct = Mathf.RoundToInt(water01 * 100f);
         if (water01 <= 0.30f)
-            earnedCache.Add(NameUltimaGota);
+            Add(NameUltimaGota, $"Terminaste con {waterPct}% de agua (≤30%).");
 
         if (sparksDestroyed >= SparksForChispas)
-            earnedCache.Add(NameChispas);
+            Add(NameChispas, $"Destruiste {sparksDestroyed} chispas del jefe (mínimo {SparksForChispas}).");
+
+        if (earnedCache.Count > 0)
+            overlayShownAt = Time.unscaledTime;
 
         return earnedCache;
     }
 
+    static void Add(string name, string reason) =>
+        earnedCache.Add(new EarnedMedal { Name = name, Reason = reason });
+
+    /// <summary>
+    /// Call each frame while OverlayActive. Returns true the frame Enter dismisses it.
+    /// </summary>
+    public static bool TickOverlayInput()
+    {
+        if (!OverlayActive) return false;
+        if (Time.unscaledTime - overlayShownAt < OverlayInputDelay)
+            return false;
+        if (!Input.GetKeyDown(KeyCode.Return) && !Input.GetKeyDown(KeyCode.KeypadEnter))
+            return false;
+        overlayDismissed = true;
+        return true;
+    }
+
     static bool LevelHasOxygenPickup()
     {
-        // Unused pickup still in scene, or was taken earlier this run.
         if (usedOxygenPickup) return true;
         return Object.FindObjectOfType<OxygenPickup>() != null;
     }
@@ -149,45 +186,97 @@ public static class LevelMedals
     }
 
     /// <summary>
-    /// Draw earned medal names under the win dialogue / above end buttons.
+    /// Centered Medallas card: title, name + reason per medal, Enter icon only at bottom.
     /// </summary>
-    public static void DrawWinMedals(float buttonsCenterY)
+    public static void DrawOverlay()
     {
-        if (earnedCache.Count == 0) return;
+        if (!OverlayActive) return;
+
+        if (iconKeyEnter == null)
+            iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
 
         var titleStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 14,
+            fontSize = 18,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter,
             wordWrap = true
         };
         var nameStyle = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 13,
-            alignment = TextAnchor.MiddleCenter,
+            fontSize = 14,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.UpperLeft,
+            wordWrap = true
+        };
+        var reasonStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 12,
+            alignment = TextAnchor.UpperLeft,
             wordWrap = true
         };
 
-        float w = Mathf.Min(480f, Screen.width - 80f);
-        float lineH = 18f;
-        float pad = 10f;
-        float contentH = 22f + earnedCache.Count * lineH + pad;
-        float h = contentH + pad;
-        float y = buttonsCenterY - 20f - h - 16f;
-        if (y < 80f) y = 80f;
-        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, y, w, h);
+        float w = Mathf.Min(520f, Screen.width - 48f);
+        float pad = 14f;
+        float titleH = 28f;
+        float enterH = 28f;
+        float gap = 10f;
+
+        float listH = 0f;
+        float textW = w - pad * 2f;
+        for (int i = 0; i < earnedCache.Count; i++)
+        {
+            float nameH = nameStyle.CalcHeight(new GUIContent("★ " + earnedCache[i].Name), textW);
+            float reasonH = reasonStyle.CalcHeight(new GUIContent(earnedCache[i].Reason), textW);
+            listH += nameH + reasonH + 8f;
+        }
+
+        float h = pad + titleH + 8f + listH + gap + enterH + pad;
+        h = Mathf.Min(h, Screen.height - 40f);
+        var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
 
         RedlineUiCards.DrawCard(rect, accentLeft: true);
         GUI.color = RedlineUiCards.CreamText;
-        GUI.Label(new Rect(rect.x + 8f, rect.y + 6f, rect.width - 16f, 20f), "Medallas", titleStyle);
+        GUI.Label(new Rect(rect.x + pad, rect.y + pad, rect.width - pad * 2f, titleH), "Medallas", titleStyle);
 
+        float y = rect.y + pad + titleH + 8f;
+        float listBottom = rect.yMax - pad - enterH - gap;
         for (int i = 0; i < earnedCache.Count; i++)
         {
-            GUI.Label(
-                new Rect(rect.x + 8f, rect.y + 26f + i * lineH, rect.width - 16f, lineH),
-                "★ " + earnedCache[i],
-                nameStyle);
+            if (y >= listBottom) break;
+            float nameH = nameStyle.CalcHeight(new GUIContent("★ " + earnedCache[i].Name), textW);
+            float reasonH = reasonStyle.CalcHeight(new GUIContent(earnedCache[i].Reason), textW);
+            GUI.Label(new Rect(rect.x + pad, y, textW, nameH), "★ " + earnedCache[i].Name, nameStyle);
+            y += nameH;
+            GUI.color = new Color(0.95f, 0.92f, 0.86f, 0.95f);
+            GUI.Label(new Rect(rect.x + pad, y, textW, reasonH), earnedCache[i].Reason, reasonStyle);
+            GUI.color = RedlineUiCards.CreamText;
+            y += reasonH + 8f;
+        }
+
+        // Enter icon only — no extra tip text clutter.
+        float keyH = 24f;
+        float keyY = rect.yMax - pad - keyH;
+        if (iconKeyEnter != null)
+        {
+            float aspect = iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height);
+            float keyW = keyH * Mathf.Clamp(aspect, 0.85f, 2.8f);
+            GUI.color = Color.white;
+            GUI.DrawTexture(
+                new Rect(rect.x + (rect.width - keyW) * 0.5f, keyY, keyW, keyH),
+                iconKeyEnter,
+                ScaleMode.ScaleToFit,
+                true);
+        }
+        else
+        {
+            var tip = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            GUI.Label(new Rect(rect.x + pad, keyY, textW, keyH), "Enter", tip);
         }
         GUI.color = Color.white;
     }

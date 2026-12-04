@@ -301,9 +301,16 @@ public class Level2Director : MonoBehaviour
                     Enter(Phase.Success);
                 break;
             case Phase.Success:
+                if (combat.Equipment != null) combat.Equipment.AllowUse = false;
+                if (LevelMedals.OverlayActive)
+                {
+                    if (LevelMedals.TickOverlayInput())
+                        GameplaySfx.NotifyBeatrizRadio(body);
+                    break;
+                }
+                break;
             case Phase.Defeat:
                 if (combat.Equipment != null) combat.Equipment.AllowUse = false;
-                // Keep win/defeat dialogue visible — buttons choose next action (no auto-skip).
                 break;
         }
     }
@@ -471,10 +478,13 @@ public class Level2Director : MonoBehaviour
                 body = "Misión cumplida — civil a salvo y focos controlados. Buen trabajo, Dante.";
                 LevelMedals.Evaluate(combat);
                 GameplaySfx.NotifyLevelClear();
+                // Beatriz radio after medals overlay (or immediately if none).
+                if (!LevelMedals.OverlayActive)
+                    GameplaySfx.NotifyBeatrizRadio(body);
                 if (!endLogged)
                 {
                     endLogged = true;
-                    Debug.Log("[Redline] Level 2 SUCCESS medals=" + LevelMedals.Earned.Count);
+                    Debug.Log("[Redline] Level 2 SUCCESS medals=" + LevelMedals.EarnedCount);
                 }
                 break;
             case Phase.Defeat:
@@ -485,7 +495,8 @@ public class Level2Director : MonoBehaviour
                 break;
         }
 
-        if (showDialogue && title == "Beatriz")
+        // Success handles Beatriz radio after medals; other Beatriz lines play here.
+        if (showDialogue && title == "Beatriz" && next != Phase.Success)
             GameplaySfx.NotifyBeatrizRadio(body);
     }
 
@@ -501,12 +512,23 @@ public class Level2Director : MonoBehaviour
     {
         GUI.depth = -80;
 
-        if (phase == Phase.Success || phase == Phase.Defeat)
+        if (phase == Phase.Success)
+        {
+            if (LevelMedals.OverlayActive)
+            {
+                LevelMedals.DrawOverlay();
+                return;
+            }
+            if (showDialogue && !string.IsNullOrEmpty(body))
+                DrawPanel();
+            DrawEndButtons();
+            return;
+        }
+
+        if (phase == Phase.Defeat)
         {
             if (showDialogue && !string.IsNullOrEmpty(body))
                 DrawPanel();
-            if (phase == Phase.Success)
-                LevelMedals.DrawWinMedals(Screen.height * 0.5f);
             DrawEndButtons();
             return;
         }
