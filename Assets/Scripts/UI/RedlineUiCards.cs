@@ -45,8 +45,14 @@ public static class RedlineUiCards
         DrawCard(rect, accentLeft);
         Color prev = GUI.color;
         GUI.color = CreamText;
+        // Unique hover id per label+slot so re-entering a different option taps again.
+        object hoverId = label + "@" + rect.x.ToString("0") + "," + rect.y.ToString("0");
+        bool hovered = rect.Contains(Event.current.mousePosition);
+        MenuUiSfx.TickHover(hoverId, hovered);
         bool hit = GUI.Button(rect, label, style);
         GUI.color = prev;
+        if (hit)
+            MenuUiSfx.PlaySelect();
         return hit;
     }
 }
