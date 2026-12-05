@@ -172,12 +172,15 @@ public static class FirefighterPixelArt
         var px = new Color[w * h];
         Fill(px, w, h, new Color(0, 0, 0, 0));
 
-        int[] frontLeg = { 0, 6, 10, 4, -4 };
-        int[] backLeg = { 0, -4, -8, 2, 6 };
+        // Tighter carry-walk: less horizontal splay for hose / axe / extinguisher / all held tools.
+        int[] frontLeg = { 0, 3, 5, 2, -2 };
+        int[] backLeg = { 0, -2, -4, 1, 3 };
         int fl = walking ? frontLeg[walkPhase % 5] : 0;
         int bl = walking ? backLeg[walkPhase % 5] : 0;
         int bob = walking && (walkPhase == 1 || walkPhase == 3) ? 2 : 0;
         int baseY = 4 + bob;
+        // Pull boots inward a bit while walking so stance stays under the hips.
+        int stance = walking ? 3 : 0;
 
         bool hose = kind <= AimKind.HoseDown;
         bool axe = kind == AimKind.AxeIdle || kind == AimKind.AxeSwing;
@@ -187,10 +190,10 @@ public static class FirefighterPixelArt
         if (swinging) aim = -1;
 
         // Legs
-        DrawBoot(px, w, h, 44 + bl, baseY, true);
-        DrawBoot(px, w, h, 68 + fl, baseY, false);
-        DrawLeg(px, w, h, 48 + bl, baseY + 10, OliveDark, OliveMid, true);
-        DrawLeg(px, w, h, 70 + fl, baseY + 10, OliveMid, Olive, false);
+        DrawBoot(px, w, h, 44 + stance + bl, baseY, true);
+        DrawBoot(px, w, h, 68 - stance + fl, baseY, false);
+        DrawLeg(px, w, h, 48 + stance + bl, baseY + 10, OliveDark, OliveMid, true);
+        DrawLeg(px, w, h, 70 - stance + fl, baseY + 10, OliveMid, Olive, false);
 
         int ty = baseY + 36;
         DrawCoat(px, w, h, 40, ty);
