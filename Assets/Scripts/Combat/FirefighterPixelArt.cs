@@ -46,9 +46,12 @@ public static class FirefighterPixelArt
     static readonly Color ExtLabel = new Color(0.96f, 0.96f, 0.92f);
     static readonly Color AxeHandle = new Color(0.42f, 0.26f, 0.12f);
     static readonly Color AxeHandleHi = new Color(0.58f, 0.38f, 0.18f);
-    static readonly Color AxeSteel = new Color(0.72f, 0.76f, 0.80f);
-    static readonly Color AxeSteelDark = new Color(0.42f, 0.46f, 0.50f);
-    static readonly Color AxeSteelHi = new Color(0.90f, 0.92f, 0.95f);
+    // Axe head: red body with a white edge/stripe (not grey steel).
+    static readonly Color AxeHead = new Color(0.86f, 0.14f, 0.12f);
+    static readonly Color AxeHeadMid = new Color(0.72f, 0.10f, 0.09f);
+    static readonly Color AxeHeadDark = new Color(0.48f, 0.06f, 0.05f);
+    static readonly Color AxeHeadHi = new Color(0.98f, 0.36f, 0.28f);
+    static readonly Color AxeEdge = new Color(0.98f, 0.98f, 0.96f);
     static readonly Color WaterCore = new Color(0.60f, 0.86f, 1f, 0.95f);
     static readonly Color WaterMid = new Color(0.32f, 0.62f, 0.95f, 0.88f);
     static readonly Color WaterEdge = new Color(0.88f, 0.96f, 1f, 0.5f);
@@ -127,8 +130,10 @@ public static class FirefighterPixelArt
         }
         else
         {
+            // Match DrawExtinguisher horn mouth: tipX = 84+28, tipY = 75 + aim*14
+            // (idle baseY=4 → ty=40 → DrawExt y = 44+aim*10, horn center = y+31+dy).
             tipPxX = 112f;
-            tipPxY = Mathf.Lerp(58f, t >= 0f ? 68f : 48f, Mathf.Abs(t));
+            tipPxY = 75f + t * 14f;
         }
 
         float ox = (tipPxX / CW - 0.48f) * (CW / Ppu) * visualScale;
@@ -353,34 +358,36 @@ public static class FirefighterPixelArt
         RectO(px, w, h, x + 2, y + 14 + dy, 14, 10, ExtLabel, Outline);
         Rect(px, w, h, x + 4, y + 17 + dy, 10, 4, Outline);
         Rect(px, w, h, x + 6, y + 18 + dy, 6, 2, ExtMid); // A mark
-        // Valve / handle / horn
+        // Valve / handle / horn — discharge puff sits on the horn mouth (all aims).
         RectO(px, w, h, x + 4, y + 32 + dy, 10, 8, Nozzle, Outline);
         RectO(px, w, h, x + 12, y + 28 + dy, 16, 6, NozzleDark, Outline);
-        Rect(px, w, h, x + 26, y + 26 + dy + aim * 2, 8, 6, FogWhite);
+        Rect(px, w, h, x + 28, y + 29 + dy, 8, 4, FogWhite);
     }
 
     static void DrawAxe(Color[] px, int w, int h, int x, int y, bool swinging)
     {
-        // Wooden haft
+        // Wooden haft; red head + white edge stripe (idle / walk / swing).
         if (swinging)
         {
             // Horizontal chop — blade forward.
             ThickLine(px, w, h, x - 4, y + 6, x + 28, y + 2, 5, AxeHandle, AxeHandleHi);
-            // Blade wedge
-            RectO(px, w, h, x + 22, y - 8, 18, 22, AxeSteel, Outline);
-            Rect(px, w, h, x + 24, y - 6, 8, 18, AxeSteelHi);
-            Rect(px, w, h, x + 32, y - 4, 6, 14, AxeSteelDark);
-            // Cutting edge
-            Rect(px, w, h, x + 36, y - 2, 4, 10, AxeSteelHi);
+            RectO(px, w, h, x + 22, y - 8, 18, 22, AxeHead, Outline);
+            Rect(px, w, h, x + 24, y - 6, 8, 18, AxeHeadHi);
+            Rect(px, w, h, x + 32, y - 4, 6, 14, AxeHeadDark);
+            // White cutting-edge stripe
+            Rect(px, w, h, x + 36, y - 2, 3, 10, AxeEdge);
+            Rect(px, w, h, x + 28, y + 2, 10, 2, AxeEdge);
         }
         else
         {
             // Carry pose — haft up, blade near shoulder.
             ThickLine(px, w, h, x + 4, y - 4, x + 10, y + 28, 5, AxeHandle, AxeHandleHi);
-            RectO(px, w, h, x - 2, y + 22, 22, 16, AxeSteel, Outline);
-            Rect(px, w, h, x, y + 24, 10, 12, AxeSteelHi);
-            Rect(px, w, h, x + 12, y + 26, 6, 10, AxeSteelDark);
-            Rect(px, w, h, x + 16, y + 28, 4, 6, AxeSteelHi);
+            RectO(px, w, h, x - 2, y + 22, 22, 16, AxeHead, Outline);
+            Rect(px, w, h, x, y + 24, 10, 12, AxeHeadHi);
+            Rect(px, w, h, x + 12, y + 26, 6, 10, AxeHeadDark);
+            // White edge stripe along the blade face
+            Rect(px, w, h, x + 16, y + 24, 3, 12, AxeEdge);
+            Rect(px, w, h, x + 2, y + 34, 16, 2, AxeEdge);
         }
     }
 
