@@ -36,9 +36,9 @@ public class Level1TutorialBuilder : MonoBehaviour
     public const int HydrantSortingOrder = 13; // above player Visual (10) / held tool (11)
     public const int PlayerSortingOrder = 10;
 
-    // Beatriz (no helmet) repairing motor — Level 1 scenic NPC only (not L2/L3, not dialogue portrait).
-    // Procedural pixel art (BeatrizRepairPixelArt) — never the AI JPG. Cab faces +X.
-    public const float BeatrizRepairX = 6.15f;
+    // Beatriz (no helmet) beside the real Truck — Level 1 only. Character prop, no mini-truck collage.
+    // Truck center x=1, scale 3 → right edge ≈ 8.2; stand just past the cab facing the truck.
+    public const float BeatrizRepairX = 8.85f;
     public const float BeatrizRepairScale = BeatrizRepairPixelArt.RecommendedScale;
     public const int BeatrizRepairSortingOrder = 5; // above Truck (4), below player (10)
 
@@ -85,8 +85,8 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Beatriz repairing the truck motor (procedural pixel) — Level 1 playable world only.
-        SpawnBeatrizTruckRepair();
+        // Beatriz beside the real Truck (procedural, Dante palette, idle anim) — Level 1 only.
+        SpawnBeatrizTruckRepair(truckGo);
 
         // Hydrant on sidewalk (X fixed; Y = HydrantY). Never throw — blank Game view was Build abort here.
         HydrantInteractable hydrant = null;
@@ -228,21 +228,28 @@ public class Level1TutorialBuilder : MonoBehaviour
         director.Bind(combat, fire, hydrant);
     }
 
-    void SpawnBeatrizTruckRepair()
+    void SpawnBeatrizTruckRepair(GameObject truckGo)
     {
-        var sprite = BeatrizRepairPixelArt.Repair;
-        if (sprite == null) return;
+        // Prefer just past the live Truck bounds so she stands beside it (not on the tire).
+        float x = BeatrizRepairX;
+        if (truckGo != null)
+        {
+            var truckSr = truckGo.GetComponent<SpriteRenderer>();
+            if (truckSr != null)
+                x = truckSr.bounds.max.x + 0.55f;
+        }
 
-        var go = CreateSprite("BeatrizTruckRepair", new Vector3(BeatrizRepairX, GroundTopY, 0f),
-            new Vector3(BeatrizRepairScale, BeatrizRepairScale, 1f), sprite, Color.white);
+        var go = CreateSprite("BeatrizTruckRepair", new Vector3(x, GroundTopY, 0f),
+            new Vector3(BeatrizRepairScale, BeatrizRepairScale, 1f), BeatrizRepairPixelArt.Idle(0), Color.white);
         var sr = go.GetComponent<SpriteRenderer>();
         sr.sortingOrder = BeatrizRepairSortingOrder;
+        sr.flipX = true; // face the truck cab (sprite art faces +X)
         if (sr.sprite != null && sr.sprite.texture != null)
             sr.sprite.texture.filterMode = FilterMode.Point;
-        // Seat feet on ground (bottom-ish pivot).
         float bottom = sr.bounds.min.y;
         var p = go.transform.position;
         go.transform.position = new Vector3(p.x, p.y + (GroundTopY - bottom), p.z);
+        go.AddComponent<BeatrizIdleAnimator>();
     }
 
     static Sprite LoadHydrantSpriteBottomPivot()
