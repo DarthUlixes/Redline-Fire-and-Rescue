@@ -37,9 +37,9 @@ public class Level1TutorialBuilder : MonoBehaviour
     public const int PlayerSortingOrder = 10;
 
     // Beatriz (no helmet) repairing motor — Level 1 scenic NPC only (not L2/L3, not dialogue portrait).
-    // Cab of procedural truck faces +X; stand her at the front/engine end by the in-level Truck.
+    // Procedural pixel art (BeatrizRepairPixelArt) — never the AI JPG. Cab faces +X.
     public const float BeatrizRepairX = 6.15f;
-    public const float BeatrizRepairScale = 0.32f;
+    public const float BeatrizRepairScale = BeatrizRepairPixelArt.RecommendedScale;
     public const int BeatrizRepairSortingOrder = 5; // above Truck (4), below player (10)
 
     [SerializeField] bool buildOnAwake = true;
@@ -85,7 +85,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         var water = truckGo.AddComponent<TruckWaterSystem>();
         water.Configure(500f, 420f);
 
-        // Beatriz repairing the truck motor (concept art) — Level 1 playable world only.
+        // Beatriz repairing the truck motor (procedural pixel) — Level 1 playable world only.
         SpawnBeatrizTruckRepair();
 
         // Hydrant on sidewalk (X fixed; Y = HydrantY). Never throw — blank Game view was Build abort here.
@@ -230,12 +230,8 @@ public class Level1TutorialBuilder : MonoBehaviour
 
     void SpawnBeatrizTruckRepair()
     {
-        var sprite = LoadBeatrizTruckRepairSprite();
-        if (sprite == null)
-        {
-            Debug.LogWarning("[Redline] Beatriz truck-repair prop missing at Resources/Props/BeatrizTruckRepair");
-            return;
-        }
+        var sprite = BeatrizRepairPixelArt.Repair;
+        if (sprite == null) return;
 
         var go = CreateSprite("BeatrizTruckRepair", new Vector3(BeatrizRepairX, GroundTopY, 0f),
             new Vector3(BeatrizRepairScale, BeatrizRepairScale, 1f), sprite, Color.white);
@@ -243,20 +239,10 @@ public class Level1TutorialBuilder : MonoBehaviour
         sr.sortingOrder = BeatrizRepairSortingOrder;
         if (sr.sprite != null && sr.sprite.texture != null)
             sr.sprite.texture.filterMode = FilterMode.Point;
-        // Seat feet on ground (bottom pivot).
+        // Seat feet on ground (bottom-ish pivot).
         float bottom = sr.bounds.min.y;
         var p = go.transform.position;
         go.transform.position = new Vector3(p.x, p.y + (GroundTopY - bottom), p.z);
-    }
-
-    static Sprite LoadBeatrizTruckRepairSprite()
-    {
-        var tex = Resources.Load<Texture2D>("Props/BeatrizTruckRepair");
-        if (tex == null)
-            return Resources.Load<Sprite>("Props/BeatrizTruckRepair");
-        tex.filterMode = FilterMode.Point;
-        // Bottom-center pivot so she stands on the Level 1 sidewalk by the truck.
-        return Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0f), 100f);
     }
 
     static Sprite LoadHydrantSpriteBottomPivot()
