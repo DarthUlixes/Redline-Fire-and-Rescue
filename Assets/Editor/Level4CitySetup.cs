@@ -4,13 +4,13 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Menu: Redline → Setup Level 4 Secret City (Balada) — RFR-57
+/// Menu: Redline → Setup Level 4 Secret City (La Balada de Beatriz) — RFR-57
 /// </summary>
 public static class Level4CitySetup
 {
     public const string ScenePath = "Assets/Scenes/Level4_SecretCity.unity";
 
-    [MenuItem("Redline/Setup Level 4 Secret City (Balada)")]
+    [MenuItem("Redline/Setup Level 4 Secret City (La Balada de Beatriz)")]
     public static void Setup()
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -19,8 +19,8 @@ public static class Level4CitySetup
         camGo.tag = "MainCamera";
         var cam = camGo.AddComponent<Camera>();
         cam.orthographic = true;
-        cam.orthographicSize = 5.6f;
-        cam.backgroundColor = new Color(0.22f, 0.12f, 0.32f, 1f);
+        cam.orthographicSize = 5.6f; // L1–L3 parity
+        cam.backgroundColor = new Color(0.18f, 0.08f, 0.28f, 1f);
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.transform.position = new Vector3(4f, 2.5f, -10f);
         camGo.AddComponent<AudioListener>();

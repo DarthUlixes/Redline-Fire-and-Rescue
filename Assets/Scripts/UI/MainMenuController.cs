@@ -12,8 +12,7 @@ public class MainMenuController : MonoBehaviour
     public const string Level2Scene = "Level2_House";
     public const string Level3Scene = "Level3_Factory";
     public const string Level4Scene = "Level4_SecretCity";
-    public const string Level4DisplayName = Level4CityBuilder.DisplayName; // Balada
-    const string SecretUnlockPref = "RFR57_SecretCityUnlocked";
+    public const string Level4DisplayName = Level4CityBuilder.DisplayName; // La Balada de Beatriz
     const int SecretTitleClicksNeeded = 10;
 
     enum Phase
@@ -28,13 +27,12 @@ public class MainMenuController : MonoBehaviour
     float blink;
     Texture2D titleLogo;
     int levelSelectTitleClicks;
-    bool secretCityUnlocked;
 
     void Awake()
     {
         Time.timeScale = 1f;
         titleLogo = RedlineMenuTitleArt.Logo;
-        secretCityUnlocked = PlayerPrefs.GetInt(SecretUnlockPref, 0) == 1;
+        // Prefs/file unlock is read live in DrawLevelSelect — never reset on boot.
         // Backdrop, garden BGM, and menu UI wait until splash A+B finishes.
         BootSplashSequence.Begin(OnBootSplashFinished);
     }
@@ -175,21 +173,24 @@ public class MainMenuController : MonoBehaviour
 
     void DrawLevelSelect(float left, float cy)
     {
+        // Always re-read — unlock must survive relaunch; never clear prefs here.
+        bool secretCityUnlocked = SecretCityUnlock.IsUnlocked();
+
         var titleRect = new Rect(left, cy - 140f, 420f, 36f);
         RedlineUiCards.DrawSectionHeader(titleRect, "Elegir nivel", 22);
-        // Secret unlock (RFR-57): click "Elegir nivel" 10 times.
-        if (Event.current.type == EventType.MouseDown &&
-            Event.current.button == 0 &&
-            titleRect.Contains(Event.current.mousePosition))
+        // Secret unlock (RFR-57): click "Elegir nivel" 10 times (persisted).
+        var invis = new GUIStyle(GUI.skin.label) { stretchWidth = true, stretchHeight = true };
+        if (GUI.Button(titleRect, GUIContent.none, invis))
         {
-            levelSelectTitleClicks++;
-            Event.current.Use();
-            if (!secretCityUnlocked && levelSelectTitleClicks >= SecretTitleClicksNeeded)
+            if (!secretCityUnlocked)
             {
-                secretCityUnlocked = true;
-                PlayerPrefs.SetInt(SecretUnlockPref, 1);
-                PlayerPrefs.Save();
-                Debug.Log("[Redline] RFR-57 unlocked: " + Level4DisplayName);
+                levelSelectTitleClicks++;
+                if (levelSelectTitleClicks >= SecretTitleClicksNeeded)
+                {
+                    SecretCityUnlock.Unlock();
+                    secretCityUnlocked = true;
+                    levelSelectTitleClicks = 0;
+                }
             }
         }
 
@@ -208,7 +209,7 @@ public class MainMenuController : MonoBehaviour
 
         if (secretCityUnlocked)
         {
-            if (MenuButton(new Rect(left, y, 340f, 44f), Level4DisplayName))
+            if (MenuButton(new Rect(left, y, 380f, 44f), Level4DisplayName))
                 LoadLevel(Level4Scene);
             y += 54f;
         }
