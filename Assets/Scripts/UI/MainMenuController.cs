@@ -94,13 +94,13 @@ public class MainMenuController : MonoBehaviour
     /// <summary>Almost-imperceptible full-screen frost so station art stays readable.</summary>
     void DrawMenuFrost()
     {
-        // Muted cool-gray veil (not bright white); ~10% stronger diffusion than prior wash.
+        // Muted cool-gray veil (not bright white); +30% diffusion vs prior muted pass.
         var full = new Rect(0, 0, Screen.width, Screen.height);
-        GUI.color = new Color(0.38f, 0.41f, 0.46f, 0.062f); // soft blur body
+        GUI.color = new Color(0.36f, 0.39f, 0.44f, 0.081f); // soft blur body
         GUI.DrawTexture(full, whiteTex);
-        GUI.color = new Color(0.52f, 0.55f, 0.60f, 0.044f); // mid frost
+        GUI.color = new Color(0.48f, 0.51f, 0.56f, 0.057f); // mid frost
         GUI.DrawTexture(full, whiteTex);
-        GUI.color = new Color(0.62f, 0.65f, 0.70f, 0.028f); // light haze edge
+        GUI.color = new Color(0.56f, 0.59f, 0.64f, 0.036f); // light haze edge
         GUI.DrawTexture(full, whiteTex);
         GUI.color = Color.white;
     }
