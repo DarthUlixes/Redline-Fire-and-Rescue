@@ -182,7 +182,7 @@ public class MainMenuController : MonoBehaviour
 
     void DrawLevelSelect(float left, float cy)
     {
-        // Never wipe unlock here. Hidden until exactly 10 header MouseUps; then file+prefs persist.
+        // Session-only: hidden until exactly 10 header MouseUps; resets every Play/exe restart.
         bool secretCityUnlocked = SecretCityUnlock.IsUnlocked();
 
         if (!loggedLevelSelectUnlock)

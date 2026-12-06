@@ -2,148 +2,90 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// RFR-57 secret unlock.
-/// Authority: flag file under Application.persistentDataPath (stable across companyName changes).
-/// PlayerPrefs mirrors the file. Never cleared on boot/Awake/Start.
+/// RFR-57 secret unlock — session only.
+/// Unlocks for the current play session after 10× "Elegir nivel"; resets on every
+/// game restart / Editor Play Mode start. No PlayerPrefs or disk persistence.
 /// </summary>
 public static class SecretCityUnlock
 {
+    /// <summary>Legacy key — deleted on boot so old builds cannot resurrect unlock.</summary>
     public const string PrefKey = "RFR57_SecretCityUnlocked";
     const string FlagFileName = "rfr57_secret_city_unlocked.flag";
-    /// <summary>Payload written only by Unlock() — rejects empty/corrupt leftovers.</summary>
-    const string FlagPayload = "RFR57_UNLOCKED_V1";
+    const string LegacyAltFlagName = "redline_rfr57_unlocked.txt";
 
-    static bool cached;
-    static bool cacheValid;
+    static bool unlocked;
+    static bool scrubbedLegacy;
 
-    /// <summary>
-    /// Clears static cache when Editor play-mode runs without domain reload
-    /// (otherwise a prior Unlock() sticks forever in-memory).
-    /// </summary>
+    /// <summary>Every Play Mode enter / player boot: Balada locked again.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStaticsOnPlay()
+    static void ResetOnPlay()
     {
-        cached = false;
-        cacheValid = false;
-    }
-
-    public static string PersistentFlagPath
-    {
-        get
-        {
-            try { return Path.Combine(Application.persistentDataPath, FlagFileName); }
-            catch { return null; }
-        }
+        unlocked = false;
+        scrubbedLegacy = false;
     }
 
     public static bool IsUnlocked()
     {
-        if (cacheValid) return cached;
-
-        bool fileOn = ReadFlagFile();
-        int prefs = PlayerPrefs.GetInt(PrefKey, 0);
-        bool prefsOn = prefs == 1;
-
-        // File is authoritative (survives companyName/PlayerPrefs remaps).
-        bool on = fileOn || prefsOn;
-
-        if (on)
-        {
-            // Keep both stores in sync when either side says unlocked.
-            if (!fileOn) WriteFlagFile();
-            if (!prefsOn)
-            {
-                PlayerPrefs.SetInt(PrefKey, 1);
-                PlayerPrefs.Save();
-            }
-        }
-
-        cached = on;
-        cacheValid = true;
-        return cached;
+        ScrubLegacyPersistenceOnce();
+        return unlocked;
     }
 
     public static void Unlock()
     {
-        PlayerPrefs.SetInt(PrefKey, 1);
-        PlayerPrefs.Save();
-        WriteFlagFile();
-        cached = true;
-        cacheValid = true;
-        Debug.Log("[Redline] RFR-57 Unlock() persisted. prefs=1 file=" + PersistentFlagPath);
+        unlocked = true;
+        ScrubLegacyPersistenceOnce();
+        Debug.Log("[Redline] RFR-57 Unlock() — session only (no prefs/file).");
     }
 
-    /// <summary>Diagnostic snapshot for LevelSelect logging / tests.</summary>
     public static string DebugSnapshot()
     {
-        string path = PersistentFlagPath ?? "(null)";
-        bool fileExists = false;
-        string fileBody = "";
+        ScrubLegacyPersistenceOnce();
+        int leftoverPrefs = 0;
+        try { leftoverPrefs = PlayerPrefs.GetInt(PrefKey, 0); } catch { /* ignore */ }
+        return $"IsUnlocked={unlocked} sessionOnly=true leftoverPrefs[{PrefKey}]={leftoverPrefs} company={Application.companyName} product={Application.productName}";
+    }
+
+    /// <summary>Editor/test helper — locks again for this session.</summary>
+    public static void ClearForTesting()
+    {
+        unlocked = false;
+        ScrubLegacyPersistenceOnce();
+        Debug.Log("[Redline] RFR-57 ClearForTesting (session lock). " + DebugSnapshot());
+    }
+
+    /// <summary>
+    /// One-shot per play: delete leftover prefs/flag files from older persistent builds
+    /// so they cannot confuse diagnostics or any future code paths.
+    /// </summary>
+    static void ScrubLegacyPersistenceOnce()
+    {
+        if (scrubbedLegacy) return;
+        scrubbedLegacy = true;
         try
         {
-            fileExists = !string.IsNullOrEmpty(path) && File.Exists(path);
-            if (fileExists) fileBody = File.ReadAllText(path).Trim();
+            if (PlayerPrefs.HasKey(PrefKey))
+            {
+                PlayerPrefs.DeleteKey(PrefKey);
+                PlayerPrefs.Save();
+            }
         }
         catch { /* ignore */ }
 
-        int prefs = PlayerPrefs.GetInt(PrefKey, 0);
-        bool unlocked = IsUnlocked();
-        return $"IsUnlocked={unlocked} prefs[{PrefKey}]={prefs} fileExists={fileExists} fileBody='{fileBody}' path={path} company={Application.companyName} product={Application.productName} persistentDataPath={Application.persistentDataPath}";
-    }
-
-    /// <summary>Editor/test helper — clears prefs + flag file (simulates fresh install).</summary>
-    public static void ClearForTesting()
-    {
-        PlayerPrefs.DeleteKey(PrefKey);
-        PlayerPrefs.Save();
         try
         {
-            string path = PersistentFlagPath;
-            if (!string.IsNullOrEmpty(path) && File.Exists(path))
-                File.Delete(path);
-            // Remove legacy alt flag from earlier builds.
-            string alt = Path.Combine(Application.persistentDataPath, "redline_rfr57_unlocked.txt");
-            if (File.Exists(alt)) File.Delete(alt);
+            string root = Application.persistentDataPath;
+            if (string.IsNullOrEmpty(root)) return;
+            TryDelete(Path.Combine(root, FlagFileName));
+            TryDelete(Path.Combine(root, LegacyAltFlagName));
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning("[Redline] RFR-57 ClearForTesting file delete: " + e.Message);
-        }
-        cached = false;
-        cacheValid = false;
-        Debug.Log("[Redline] RFR-57 ClearForTesting done. " + DebugSnapshot());
-    }
-
-    static bool ReadFlagFile()
-    {
-        try
-        {
-            string path = PersistentFlagPath;
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return false;
-            string body = File.ReadAllText(path).Trim();
-            // Accept V1 payload only (ignore empty / garbage files).
-            return body == FlagPayload || body.StartsWith(FlagPayload);
-        }
-        catch
-        {
-            return false;
+            Debug.LogWarning("[Redline] RFR-57 legacy scrub: " + e.Message);
         }
     }
 
-    static void WriteFlagFile()
+    static void TryDelete(string path)
     {
-        try
-        {
-            string path = PersistentFlagPath;
-            if (string.IsNullOrEmpty(path)) return;
-            string dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                Directory.CreateDirectory(dir);
-            File.WriteAllText(path, FlagPayload + "\n");
-        }
-        catch (System.Exception e)
-        {
-            Debug.LogWarning("[Redline] RFR-57 flag write failed: " + e.Message);
-        }
+        if (File.Exists(path)) File.Delete(path);
     }
 }

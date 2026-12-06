@@ -1,7 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>Editor helpers to verify / reset RFR-57 unlock (does not run in player).</summary>
+/// <summary>Editor helpers for RFR-57 session-only unlock.</summary>
 public static class SecretCityUnlockTools
 {
     [MenuItem("Redline/RFR-57/Log Unlock State")]
@@ -10,21 +10,21 @@ public static class SecretCityUnlockTools
         Debug.Log("[Redline] " + SecretCityUnlock.DebugSnapshot());
     }
 
-    [MenuItem("Redline/RFR-57/Clear Unlock (fresh install)")]
+    [MenuItem("Redline/RFR-57/Clear Unlock (session)")]
     public static void ClearUnlock()
     {
         SecretCityUnlock.ClearForTesting();
-        Debug.Log("[Redline] Cleared RFR-57 unlock. Balada must stay hidden until 10× Elegir nivel.");
+        Debug.Log("[Redline] Session unlock cleared. Balada hidden until 10× Elegir nivel.");
     }
 
-    [MenuItem("Redline/RFR-57/Force Unlock")]
+    [MenuItem("Redline/RFR-57/Force Unlock (session)")]
     public static void ForceUnlock()
     {
         SecretCityUnlock.Unlock();
-        Debug.Log("[Redline] Forced RFR-57 unlock.");
+        Debug.Log("[Redline] Forced RFR-57 session unlock.");
     }
 
-    [MenuItem("Redline/RFR-57/Verify Locked→Unlock→Persist")]
+    [MenuItem("Redline/RFR-57/Verify Session-Only Unlock")]
     public static void VerifyCycle()
     {
         SecretCityUnlock.ClearForTesting();
@@ -41,26 +41,20 @@ public static class SecretCityUnlockTools
         Debug.Log("[Redline] VERIFY after Unlock: IsUnlocked=" + b + " (expect true)");
         if (!b)
         {
-            Debug.LogError("[Redline] VERIFY FAIL: Unlock() did not stick.");
+            Debug.LogError("[Redline] VERIFY FAIL: Unlock() did not stick in session.");
             return;
         }
 
-        // Simulate Editor domain-reload static wipe + re-read from disk.
-        SecretCityUnlock.ClearForTesting(); // wipe — then re-unlock and check file alone
-        SecretCityUnlock.Unlock();
-        PlayerPrefs.DeleteKey(SecretCityUnlock.PrefKey);
-        PlayerPrefs.Save();
-        // Force re-read: ClearForTesting resets cache; Unlock set cache; delete prefs only —
-        // re-call via reflection of cache clear:
+        // Simulate Play Mode restart (SubsystemRegistration).
         typeof(SecretCityUnlock)
-            .GetMethod("ResetStaticsOnPlay", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            .GetMethod("ResetOnPlay", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
             ?.Invoke(null, null);
 
         bool c = SecretCityUnlock.IsUnlocked();
-        Debug.Log("[Redline] VERIFY after prefs wipe (file remains): IsUnlocked=" + c + " (expect true) " + SecretCityUnlock.DebugSnapshot());
-        if (!c)
-            Debug.LogError("[Redline] VERIFY FAIL: file authority did not survive prefs wipe.");
+        Debug.Log("[Redline] VERIFY after ResetOnPlay: IsUnlocked=" + c + " (expect false) " + SecretCityUnlock.DebugSnapshot());
+        if (c)
+            Debug.LogError("[Redline] VERIFY FAIL: unlock survived Play Mode reset (must be session-only).");
         else
-            Debug.Log("[Redline] VERIFY PASS: locked when cleared; unlocked persists via persistentDataPath file.");
+            Debug.Log("[Redline] VERIFY PASS: unlock is session-only; Balada hidden again after restart.");
     }
 }
