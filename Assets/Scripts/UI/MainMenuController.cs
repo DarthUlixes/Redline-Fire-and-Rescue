@@ -59,11 +59,10 @@ public class MainMenuController : MonoBehaviour
         blink += Time.unscaledDeltaTime;
         bool padBack = RedlineGamepad.PauseDown();
 
-        // Esc / Circle returns from buttons to title gate — don't treat those as advance.
+        // BootTitle: any keyboard key OR any pad button 0–19 (face/shoulder/Options/Share/D-pad).
+        // Stick/trigger axes alone never advance (no drift auto-skip).
         if (phase == Phase.BootTitle &&
-            ((Input.anyKeyDown && !Input.GetKeyDown(KeyCode.Escape)) ||
-             RedlineGamepad.EnterDown() || RedlineGamepad.CrossDown()) &&
-            !padBack)
+            (Input.anyKeyDown || RedlineGamepad.AnyJoystickButtonDown()))
         {
             phase = Phase.MainMenu;
             mainMenuFocus = 0;

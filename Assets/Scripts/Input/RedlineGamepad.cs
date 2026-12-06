@@ -124,6 +124,19 @@ public static class RedlineGamepad
     public static bool CrossDown() => JoyDown(0);
     public static bool ConfirmDown() => EnterDown() || CrossDown();
 
+    /// <summary>
+    /// Any joystick button 0–19 down (face, shoulders, Options, Share, D-pad btns, etc.).
+    /// Does not read stick/trigger axes — safe for BootTitle without drift auto-skip.
+    /// </summary>
+    public static bool AnyJoystickButtonDown()
+    {
+        for (int b = 0; b <= 19; b++)
+        {
+            if (JoyDown(b)) return true;
+        }
+        return false;
+    }
+
     public static int MenuNavVerticalStep()
     {
         float y = MenuNavRawY();
