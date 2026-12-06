@@ -75,26 +75,27 @@ public class Level4CityBuilder : MonoBehaviour
             else DestroyImmediate(child);
         }
 
+        seatJobs.Clear();
         EnsureClimbableTag();
         BuildBackdrop();
         BuildGround();
         BuildPedestrianBridges();
 
         // Extra-wide gaps (~28–36u). Class A = trees, Class B = menu traffic cars.
+        // Bridge props/civs MUST sit on an actual deck span (no mid-air gaps).
         var f0 = CreateTreeFire("Fire_Tree1", 28f, 55f);
         var f1 = CreateCarFire("Fire_Car1", 58f, 58f);
         var f2 = CreateTreeFire("Fire_Tree2", 90f, 60f);
         var f3 = CreateCarFire("Fire_Car2", 122f, 62f);
         var f4 = CreateTreeFire("Fire_Tree3", 154f, 64f);
         var f5 = CreateCarFire("Fire_Car3", 210f, 66f);
-        var f6 = CreateTreeFireAt("Fire_TreeBridge", 105f, BridgeLow + PropTopY, 62f);
-        var f7 = CreateCarFireAt("Fire_CarBridge", 230f, BridgeLow, 68f);
+        var f6 = CreateTreeFireAt("Fire_TreeBridge", 105f, BridgeLow, 62f);       // Bridge_L1 75–120
+        var f7 = CreateCarFireAt("Fire_CarBridge", 250f, BridgeLow, 68f);        // Bridge_L3 235–280
         var f8 = CreateTreeFire("Fire_Tree4", 260f, 70f);
         var f9 = CreateCarFire("Fire_Car4", 285f, 72f);
 
-        // Mid boss = 3× Class A bus on bridge; end boss = Virgilio’s cafeteria (B)
-        float busHalfH = 1.7f * BusScale * 0.5f;
-        var bossA = CreateBusBoss("Fire_BossBusA", new Vector3(BossMidX, BridgeLow + busHalfH, 0f),
+        // Mid boss = 3× Class A bus on Bridge_L2; end boss = Virgilio’s cafeteria (ground)
+        var bossA = CreateBusBoss("Fire_BossBusA", BossMidX, BridgeLow,
             FireClass.A, 240f, "CLASE A · AUTOBÚS", FlameA);
         bossA.ConfigureHazard(10f, 7.5f, 50f);
         bossA.ConfigureRegen(9f, 0.55f);
@@ -103,7 +104,7 @@ public class Level4CityBuilder : MonoBehaviour
         sparkA.transform.localPosition = new Vector3(0f, 1.4f * BusScale, 0f);
         sparkA.AddComponent<SparkEmitter>().Bind(bossA);
 
-        var bossB = CreateVirgilioCafeteriaBoss("Fire_BossVirgilio", new Vector3(BossEndX, 1.7f, 0f),
+        var bossB = CreateVirgilioCafeteriaBoss("Fire_BossVirgilio", BossEndX, GroundTopY,
             FireClass.B, 250f, "CLASE B · VIRGILIO'S", FlameB);
         bossB.ConfigureHazard(8.0f, 6.2f, 52f);
         bossB.ConfigureRegen(9f, 0.55f);
@@ -117,15 +118,20 @@ public class Level4CityBuilder : MonoBehaviour
             f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, bossA, bossB
         };
 
-        // 8 civilians — longer perish timers; feet seated on deck/ground
+        // 8 civilians — feet on deck/ground (bridge Xs only where decks exist)
         SpawnCiv("Civ_E1", 50f, GroundTopY, f1, EarlyCivSeconds);
         SpawnCiv("Civ_E2", 100f, GroundTopY, f3, EarlyCivSeconds);
-        SpawnCiv("Civ_E3", 110f, BridgeLow, f6, EarlyCivSeconds);
+        SpawnCiv("Civ_E3", 110f, BridgeLow, f6, EarlyCivSeconds);   // Bridge_L1
         SpawnCiv("Civ_E4", 165f, GroundTopY, f5, EarlyCivSeconds);
-        SpawnCiv("Civ_L1", 220f, BridgeLow, f7, LateCivSeconds);
+        SpawnCiv("Civ_L1", 245f, BridgeLow, f7, LateCivSeconds);    // Bridge_L3 (was 220 gap → air)
         SpawnCiv("Civ_L2", 250f, GroundTopY, f8, LateCivSeconds);
-        SpawnCiv("Civ_L3", 275f, BridgeHigh, f9, LateCivSeconds);
+        SpawnCiv("Civ_L3", 275f, BridgeHigh, f9, LateCivSeconds);   // Bridge_H1 255–295
         SpawnCiv("Civ_L4", 295f, GroundTopY, bossB, LateCivSeconds);
+
+        // Final pass: seat every civ + every fire prop bottom onto its deck.
+        GroundSeatEverything();
+        if (Application.isPlaying)
+            StartCoroutine(GroundSeatEverythingNextFrames());
 
         CreateOxygenTank(new Vector3(40f, GroundTopY + 0.35f, 0f), 50f);
         CreateOxygenTank(new Vector3(160f, GroundTopY + 0.35f, 0f), 50f);
@@ -497,26 +503,29 @@ public class Level4CityBuilder : MonoBehaviour
     }
 
     FireSource CreateTreeFire(string name, float x, float hp) =>
-        CreateTreeFireAt(name, x, GroundTopY + PropTopY, hp);
+        CreateTreeFireAt(name, x, GroundTopY, hp);
 
-    FireSource CreateTreeFireAt(string name, float x, float fireY, float hp)
+    FireSource CreateTreeFireAt(string name, float x, float deckY, float hp)
     {
-        float floorY = fireY - PropTopY;
-        // Class A prop = tree (prop height near L3 dresser+flame)
-        var trunk = CreateSprite(name + "_Trunk", new Vector3(x, floorY + 0.7f, 0f), Vector3.one,
+        // Class A prop = tree; trunk soles on deck, flame on canopy.
+        var trunk = CreateSprite(name + "_Trunk", new Vector3(x, deckY + 0.6f, 0f), Vector3.one,
             GreyboxSpriteUtil.White, PalmTrunk);
         var tsr = trunk.GetComponent<SpriteRenderer>();
         tsr.drawMode = SpriteDrawMode.Tiled;
         tsr.size = new Vector2(0.28f, 1.2f);
         tsr.sortingOrder = 6;
+        SeatOpaqueBottom(trunk.transform, deckY, skipFlames: false);
+        RememberSeat(trunk.transform, deckY, skipFlames: false);
 
-        var canopy = CreateSprite(name + "_Canopy", new Vector3(x, floorY + 1.45f, -0.02f), Vector3.one,
+        float trunkTop = tsr.bounds.max.y;
+        var canopy = CreateSprite(name + "_Canopy", new Vector3(x, trunkTop + 0.35f, -0.02f), Vector3.one,
             GreyboxSpriteUtil.White, new Color(0.18f, 0.42f, 0.22f, 1f));
         var csr = canopy.GetComponent<SpriteRenderer>();
         csr.drawMode = SpriteDrawMode.Tiled;
         csr.size = new Vector2(1.4f, 0.9f);
         csr.sortingOrder = 6;
 
+        float fireY = Mathf.Max(deckY + PropTopY, csr.bounds.min.y + 0.2f);
         return AttachPropFire(name, x, fireY, FireClass.A, hp, "CLASE A · ÁRBOL", FlameA, 0.82f);
     }
 
@@ -528,7 +537,6 @@ public class Level4CityBuilder : MonoBehaviour
         // Same sprites + scale + wheel locals as menu traffic; wheels seated on deck.
         Color tint = TrafficTints[Mathf.Abs(name.GetHashCode()) % TrafficTints.Length];
 
-        // Body pivot = sprite bottom; wheel bottoms sit ~1/32*scale below pivot → lift slightly.
         float bodyY = deckY + TrafficCarScale / 32f;
         var body = CreateSprite(name + "_Car", new Vector3(x, bodyY, 0f),
             new Vector3(TrafficCarScale, TrafficCarScale, 1f),
@@ -547,21 +555,25 @@ public class Level4CityBuilder : MonoBehaviour
         wR.transform.localPosition = new Vector3(12f / 32f, 4f / 32f, 0f);
         wR.GetComponent<SpriteRenderer>().sortingOrder = 7;
 
-        SeatSpriteBottom(body.transform, deckY);
+        SeatOpaqueBottom(body.transform, deckY, skipFlames: false);
+        RememberSeat(body.transform, deckY, skipFlames: false);
 
         float fireY = deckY + (22f / 32f) * TrafficCarScale * 0.55f;
         return AttachPropFire(name, x, fireY, FireClass.B, hp, "CLASE B · AUTO", FlameB, 1.0f);
     }
 
-    /// <summary>Snap lowest opaque renderer bottom to deckY (fixes floating props).</summary>
-    static void SeatSpriteBottom(Transform root, float deckY)
+    /// <summary>Snap lowest opaque renderer bottom to deckY. Optionally ignore Flame* sprites.</summary>
+    static void SeatOpaqueBottom(Transform root, float deckY, bool skipFlames)
     {
+        if (root == null) return;
         float minY = float.MaxValue;
         var srs = root.GetComponentsInChildren<SpriteRenderer>();
         for (int i = 0; i < srs.Length; i++)
         {
-            if (srs[i] == null || srs[i].color.a < 0.05f) continue;
-            minY = Mathf.Min(minY, srs[i].bounds.min.y);
+            var sr = srs[i];
+            if (sr == null || sr.color.a < 0.05f) continue;
+            if (skipFlames && sr.gameObject.name.StartsWith("Flame")) continue;
+            minY = Mathf.Min(minY, sr.bounds.min.y);
         }
         if (minY < float.MaxValue - 1f)
             root.position += new Vector3(0f, deckY - minY, 0f);
@@ -572,6 +584,7 @@ public class Level4CityBuilder : MonoBehaviour
     {
         var fireGo = new GameObject(name);
         fireGo.transform.SetParent(transform, false);
+        // Root pivot at deck of the flame base (fireY is mid-flame); keep flame soles near prop.
         fireGo.transform.position = new Vector3(x, fireY, 0f);
 
         var flame = CreateSprite("Flame", new Vector3(0.02f, 0.35f * scale, 0f),
@@ -595,11 +608,11 @@ public class Level4CityBuilder : MonoBehaviour
         return fire;
     }
 
-    FireSource CreateBusBoss(string name, Vector3 pos, FireClass cls, float hp, string label, Color color)
+    FireSource CreateBusBoss(string name, float x, float deckY, FireClass cls, float hp, string label, Color color)
     {
         var fireGo = new GameObject(name);
         fireGo.transform.SetParent(transform, false);
-        fireGo.transform.position = pos;
+        fireGo.transform.position = new Vector3(x, deckY, 0f);
         float s = BusScale; // 3× prior footprint; Class A
 
         var bus = CreateSprite("BusBody", new Vector3(0f, 0.1f * s, 0f), Vector3.one,
@@ -656,6 +669,10 @@ public class Level4CityBuilder : MonoBehaviour
         fCol.size = new Vector2(3.0f * s, 2.4f * s);
         fCol.offset = new Vector2(0f, 0.35f * s);
 
+        // Wheels on deck — ignore Flame sprites when seating.
+        SeatOpaqueBottom(fireGo.transform, deckY, skipFlames: true);
+        RememberSeat(fireGo.transform, deckY, skipFlames: true);
+
         var fire = fireGo.AddComponent<FireSource>();
         fire.BindFlameVisual(flame.transform, flameSr);
         fire.Configure(cls, hp, label, color); // Class A for bus
@@ -666,11 +683,11 @@ public class Level4CityBuilder : MonoBehaviour
     /// <summary>
     /// End boss: Virgilio’s chrome diner (credits look) engulfed in Class B fire.
     /// </summary>
-    FireSource CreateVirgilioCafeteriaBoss(string name, Vector3 pos, FireClass cls, float hp, string label, Color color)
+    FireSource CreateVirgilioCafeteriaBoss(string name, float x, float deckY, FireClass cls, float hp, string label, Color color)
     {
         var fireGo = new GameObject(name);
         fireGo.transform.SetParent(transform, false);
-        fireGo.transform.position = pos;
+        fireGo.transform.position = new Vector3(x, deckY, 0f);
 
         // Chrome diner body
         var body = CreateSprite("DinerBody", new Vector3(0f, 0.15f, 0f), Vector3.one,
@@ -774,6 +791,10 @@ public class Level4CityBuilder : MonoBehaviour
         fCol.size = new Vector2(5.2f, 3.2f);
         fCol.offset = new Vector2(0f, 0.5f);
 
+        // Diner / bush bottoms on ground — ignore Flame sprites.
+        SeatOpaqueBottom(fireGo.transform, deckY, skipFlames: true);
+        RememberSeat(fireGo.transform, deckY, skipFlames: true);
+
         var fire = fireGo.AddComponent<FireSource>();
         fire.BindFlameVisual(flame.transform, flameSr);
         fire.Configure(cls, hp, label, color);
@@ -781,22 +802,55 @@ public class Level4CityBuilder : MonoBehaviour
         return fire;
     }
 
+    readonly System.Collections.Generic.List<SeatJob> seatJobs =
+        new System.Collections.Generic.List<SeatJob>(24);
+
+    struct SeatJob
+    {
+        public Transform root;
+        public float deckY;
+        public bool skipFlames;
+        public bool isCivilian;
+    }
+
+    void RememberSeat(Transform root, float deckY, bool skipFlames)
+    {
+        if (root == null) return;
+        seatJobs.Add(new SeatJob { root = root, deckY = deckY, skipFlames = skipFlames, isCivilian = false });
+    }
+
+    void RememberCivSeat(Transform root, float deckY)
+    {
+        if (root == null) return;
+        seatJobs.Add(new SeatJob { root = root, deckY = deckY, skipFlames = false, isCivilian = true });
+    }
+
+    void GroundSeatEverything()
+    {
+        for (int i = 0; i < seatJobs.Count; i++)
+        {
+            var job = seatJobs[i];
+            if (job.root == null) continue;
+            if (job.isCivilian) SeatCivilianOnDeck(job.root, job.deckY);
+            else SeatOpaqueBottom(job.root, job.deckY, job.skipFlames);
+        }
+    }
+
+    System.Collections.IEnumerator GroundSeatEverythingNextFrames()
+    {
+        yield return null;
+        GroundSeatEverything();
+        yield return null;
+        GroundSeatEverything();
+    }
+
     void SpawnCiv(string name, float x, float deckY, FireSource threat, float seconds)
     {
         var civ = CreateCivilian(new Vector3(x, deckY, 0f), name);
         SeatCivilianOnDeck(civ.transform, deckY);
+        RememberCivSeat(civ.transform, deckY);
         civ.BindTruckTarget(new Vector3(TruckPos.x + 1.6f, GroundTopY, 0f));
         civ.ConfigureThreatTimer(threat, seconds);
-        // Bounds settle after first layout — reseat next frame.
-        if (Application.isPlaying)
-            StartCoroutine(SeatCivilianNextFrame(civ.transform, deckY));
-    }
-
-    System.Collections.IEnumerator SeatCivilianNextFrame(Transform civ, float deckY)
-    {
-        yield return null;
-        if (civ != null)
-            SeatCivilianOnDeck(civ, deckY);
     }
 
     /// <summary>Feet on deck using Visual body parts only (ignore help-bubble sprites).</summary>
