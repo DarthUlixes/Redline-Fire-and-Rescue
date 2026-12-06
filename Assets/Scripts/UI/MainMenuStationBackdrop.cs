@@ -112,6 +112,9 @@ public class MainMenuStationBackdrop : MonoBehaviour
         var follow = cam.GetComponent<CameraFollow2D>();
         if (follow != null) follow.enabled = false;
 
+        // Gaussian blur of the station when menu buttons are up (toggled by MainMenuController).
+        MenuBackdropBlur.EnsureOn(cam);
+
         // Full-bleed sky fill behind everything (kills grey Game-view pillars).
         var fillGo = new GameObject("MenuViewportFill");
         var fill = fillGo.AddComponent<CameraViewportFill>();

@@ -23,12 +23,10 @@ public class MainMenuController : MonoBehaviour
     Phase phase = Phase.BootSplash;
     float blink;
     Texture2D titleLogo;
-    Texture2D whiteTex;
 
     void Awake()
     {
         Time.timeScale = 1f;
-        whiteTex = Texture2D.whiteTexture;
         titleLogo = RedlineMenuTitleArt.Logo;
         // Backdrop, garden BGM, and menu UI wait until splash A+B finishes.
         BootSplashSequence.Begin(OnBootSplashFinished);
@@ -57,6 +55,17 @@ public class MainMenuController : MonoBehaviour
             phase = Phase.BootTitle;
         else if (phase == Phase.LevelSelect && Input.GetKeyDown(KeyCode.Escape))
             phase = Phase.MainMenu;
+
+        SyncBackdropBlur();
+    }
+
+    void SyncBackdropBlur()
+    {
+        // Real Gaussian blur of the station behind buttons — sharp on title gate / splash / credits.
+        bool blur = (phase == Phase.MainMenu || phase == Phase.LevelSelect) &&
+                    !BootSplashSequence.IsActive &&
+                    !CreditsSequence.IsActive;
+        MenuBackdropBlur.SetActive(blur);
     }
 
     void OnGUI()
@@ -69,10 +78,6 @@ public class MainMenuController : MonoBehaviour
 
         if (phase == Phase.BootSplash)
             return;
-
-        // Slight full-screen frost behind button screens only (not boot title).
-        if (phase == Phase.MainMenu || phase == Phase.LevelSelect)
-            DrawMenuFrost();
 
         float left = Mathf.Max(36f, Screen.width * 0.06f);
         float cy = Screen.height * 0.5f;
@@ -89,20 +94,6 @@ public class MainMenuController : MonoBehaviour
                 DrawLevelSelect(left, cy);
                 break;
         }
-    }
-
-    /// <summary>Almost-imperceptible full-screen frost so station art stays readable.</summary>
-    void DrawMenuFrost()
-    {
-        // Muted cool-gray veil (not bright white); +30% diffusion vs prior muted pass.
-        var full = new Rect(0, 0, Screen.width, Screen.height);
-        GUI.color = new Color(0.36f, 0.39f, 0.44f, 0.081f); // soft blur body
-        GUI.DrawTexture(full, whiteTex);
-        GUI.color = new Color(0.48f, 0.51f, 0.56f, 0.057f); // mid frost
-        GUI.DrawTexture(full, whiteTex);
-        GUI.color = new Color(0.56f, 0.59f, 0.64f, 0.036f); // light haze edge
-        GUI.DrawTexture(full, whiteTex);
-        GUI.color = Color.white;
     }
 
     void DrawTitleLogo(float centerX, float top, float maxWidth)
