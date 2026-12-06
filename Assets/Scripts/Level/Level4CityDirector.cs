@@ -196,17 +196,27 @@ public class Level4CityDirector : MonoBehaviour
     {
         if (dantePraiseGo != null) return;
 
-        // Player approaches diner from the left; Dante enters from the opposite (right) side.
+        // Enter from off-screen right of diner; stop ~one screen-sweep away from Beatriz (not on top of her).
         float dinerX = virgilioBoss != null ? virgilioBoss.transform.position.x : BossFallbackX();
-        float dinerHalf = 4.6f * 3f * 0.5f; // ~half of 3× landmark width
+        float dinerHalf = 4.6f * 3f * 0.5f;
         if (virgilioBoss != null)
         {
             var col = virgilioBoss.GetComponent<BoxCollider2D>();
             if (col != null) dinerHalf = col.size.x * 0.5f;
         }
 
-        Vector3 stop = new Vector3(dinerX - dinerHalf - 1.6f, 0.02f, 0f); // front/left of diner
-        Vector3 start = new Vector3(dinerX + dinerHalf + 10f, 0.02f, 0f); // off-screen right
+        float screenW = 11.2f; // 2 × ortho 5.6 fallback
+        var cam = Camera.main;
+        if (cam != null && cam.orthographic)
+            screenW = cam.orthographicSize * 2f * Mathf.Max(1.2f, cam.aspect);
+
+        float beatrizX = combat != null ? combat.transform.position.x : dinerX - dinerHalf;
+        // Stay to Beatriz’s right by about one full camera width.
+        float stopX = beatrizX + screenW;
+        float startX = Mathf.Max(dinerX + dinerHalf + 10f, stopX + screenW * 0.35f);
+
+        Vector3 stop = new Vector3(stopX, 0.02f, 0f);
+        Vector3 start = new Vector3(startX, 0.02f, 0f);
 
         dantePraiseGo = new GameObject("DantePraise");
         dantePraiseGo.transform.SetParent(transform, false);
@@ -220,7 +230,6 @@ public class Level4CityDirector : MonoBehaviour
         sr.sprite = FirefighterPixelArt.Walk(0);
         sr.sortingOrder = 12;
 
-        // Seat feet on ground.
         if (sr.sprite != null)
         {
             float bottom = sr.bounds.min.y;

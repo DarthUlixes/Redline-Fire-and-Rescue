@@ -94,9 +94,9 @@ public class Level4CityBuilder : MonoBehaviour
         var f8 = CreateTreeFire("Fire_Tree4", 260f, 70f);
         var f9 = CreateCarFire("Fire_Car4", 285f, 72f);
 
-        // Mid boss = 3× Class A bus on Bridge_L2; end boss = Virgilio’s cafeteria (ground)
-        var bossA = CreateBusBoss("Fire_BossBusA", BossMidX, BridgeLow,
-            FireClass.A, 240f, "CLASE A · AUTOBÚS", FlameA);
+        // Mid boss = 3× Class B bus on Bridge_L2; end boss = Virgilio’s cafeteria (Class B)
+        var bossA = CreateBusBoss("Fire_BossBusB", BossMidX, BridgeLow,
+            FireClass.B, 240f, "CLASE B · AUTOBÚS", FlameB);
         bossA.ConfigureHazard(10f, 7.5f, 50f);
         bossA.ConfigureRegen(9f, 0.55f);
         var sparkA = new GameObject("SparkEmitter_A");
@@ -508,26 +508,29 @@ public class Level4CityBuilder : MonoBehaviour
 
     FireSource CreateTreeFireAt(string name, float x, float deckY, float hp)
     {
-        // Class A prop = tree; trunk soles on deck, flame on canopy.
-        var trunk = CreateSprite(name + "_Trunk", new Vector3(x, deckY + 0.6f, 0f), Vector3.one,
+        // Class A prop = tree; noticeably larger than cars (~2.4× prior).
+        const float treeScale = 2.4f;
+        float trunkH = 1.2f * treeScale;
+        float trunkW = 0.28f * treeScale;
+        var trunk = CreateSprite(name + "_Trunk", new Vector3(x, deckY + trunkH * 0.5f, 0f), Vector3.one,
             GreyboxSpriteUtil.White, PalmTrunk);
         var tsr = trunk.GetComponent<SpriteRenderer>();
         tsr.drawMode = SpriteDrawMode.Tiled;
-        tsr.size = new Vector2(0.28f, 1.2f);
+        tsr.size = new Vector2(trunkW, trunkH);
         tsr.sortingOrder = 6;
         SeatOpaqueBottom(trunk.transform, deckY, skipFlames: false);
         RememberSeat(trunk.transform, deckY, skipFlames: false);
 
         float trunkTop = tsr.bounds.max.y;
-        var canopy = CreateSprite(name + "_Canopy", new Vector3(x, trunkTop + 0.35f, -0.02f), Vector3.one,
+        var canopy = CreateSprite(name + "_Canopy", new Vector3(x, trunkTop + 0.55f * treeScale, -0.02f), Vector3.one,
             GreyboxSpriteUtil.White, new Color(0.18f, 0.42f, 0.22f, 1f));
         var csr = canopy.GetComponent<SpriteRenderer>();
         csr.drawMode = SpriteDrawMode.Tiled;
-        csr.size = new Vector2(1.4f, 0.9f);
+        csr.size = new Vector2(1.4f * treeScale, 0.9f * treeScale);
         csr.sortingOrder = 6;
 
-        float fireY = Mathf.Max(deckY + PropTopY, csr.bounds.min.y + 0.2f);
-        return AttachPropFire(name, x, fireY, FireClass.A, hp, "CLASE A · ÁRBOL", FlameA, 0.82f);
+        float fireY = Mathf.Max(deckY + PropTopY * treeScale, csr.bounds.min.y + 0.35f * treeScale);
+        return AttachPropFire(name, x, fireY, FireClass.A, hp, "CLASE A · ÁRBOL", FlameA, 0.82f * treeScale);
     }
 
     FireSource CreateCarFire(string name, float x, float hp) =>
@@ -676,7 +679,7 @@ public class Level4CityBuilder : MonoBehaviour
 
         var fire = fireGo.AddComponent<FireSource>();
         fire.BindFlameVisual(flame.transform, flameSr);
-        fire.Configure(cls, hp, label, color); // Class A for bus
+        fire.Configure(cls, hp, label, color);
         fire.SetIntensity(hp);
         return fire;
     }
