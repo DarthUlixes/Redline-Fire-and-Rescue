@@ -27,6 +27,8 @@ public class Level2Director : MonoBehaviour
 
     const string LineAxe =
         "Hay un obstáculo bloqueando el paso. Presiona [3] para equipar tu hacha y Espacio para romper ese primer mueble.";
+    const string LineAxePad =
+        "Hay un obstáculo bloqueando el paso. Usa L1/R1 para el hacha y R2/Cross para romper ese primer mueble.";
     const string LineBossChem =
         "Charco químico… Fuego Clase B. ¿Qué hace un solvente como este en una casa? Alguien lo guardó mal. El agua lo empeora — necesito agente Tipo B, no chorro.";
     const string LineBossFire =
@@ -97,12 +99,10 @@ public class Level2Director : MonoBehaviour
         // Procedural evil face for Fuego dialogue — never use BossFireFace JPG.
         if (firePortrait == null)
             firePortrait = BuildProceduralEvilFacePortrait();
-        if (iconKeyEnter == null)
-            iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
-        if (iconKeySpace == null)
-            iconKeySpace = Resources.Load<Texture2D>("HUD/icon-key-space");
-        if (iconKey3 == null)
-            iconKey3 = Resources.Load<Texture2D>("HUD/icon-key-3");
+        RedlinePromptIcons.Ensure();
+        if (iconKeyEnter == null) iconKeyEnter = RedlinePromptIcons.KeyEnter;
+        if (iconKeySpace == null) iconKeySpace = RedlinePromptIcons.KeySpace;
+        if (iconKey3 == null) iconKey3 = RedlinePromptIcons.Key3;
     }
 
     /// <summary>Tiny procedural evil-face portrait for Fuego lines (concept-inspired).</summary>
@@ -351,7 +351,9 @@ public class Level2Director : MonoBehaviour
             combat.Equipment.AllowUse = true;
             // Space HUD prompt only while teaching the first dresser.
             showAxeKeyPrompt = true;
-            body = "¡Bien! Acércate al primer mueble y pulsa Espacio para romperlo con el hacha.";
+            body = RedlinePromptIcons.PreferPad
+                ? "¡Bien! Acércate al primer mueble y usa R2/Cross para romperlo con el hacha."
+                : "¡Bien! Acércate al primer mueble y pulsa Espacio para romperlo con el hacha.";
             GameplaySfx.NotifyBeatrizRadio(body);
         }
 
@@ -437,21 +439,27 @@ public class Level2Director : MonoBehaviour
         switch (next)
         {
             case Phase.Intro:
-                body = "Nivel 2 — Casa habitación. Recarga agua en el hidrante junto al camión ([R]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
+                body = RedlinePromptIcons.PreferPad
+                    ? "Nivel 2 — Casa habitación. Recarga agua en el hidrante (touchpad), rompe obstáculos con el hacha y apaga el foco de la entrada."
+                    : "Nivel 2 — Casa habitación. Recarga agua en el hidrante junto al camión ([R]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
                 break;
             case Phase.TeachAxe:
-                body = LineAxe;
+                body = RedlinePromptIcons.PreferPad ? LineAxePad : LineAxe;
                 ApplyTeachAxeGates();
                 break;
             case Phase.ClearSmall:
-                body = "Apaga el foco pequeño para desbloquear la puerta. Usa [1] manguera / [2] extintor; el hacha sigue en [3].";
+                body = RedlinePromptIcons.PreferPad
+                    ? "Apaga el foco pequeño para desbloquear la puerta. L1/R1 cambian herramienta; el hacha sigue en el ciclo."
+                    : "Apaga el foco pequeño para desbloquear la puerta. Usa [1] manguera / [2] extintor; el hacha sigue en [3].";
                 UnlockFullCombat();
                 break;
             case Phase.DoorOpen:
                 body = "¡Puerta libre! Avanza con cuidado: hay obstáculos y más fuego adentro. Rompe escombros con el hacha si bloquean el paso.";
                 break;
             case Phase.RescueCivilian:
-                body = "¡Ese civil pide ayuda! Acércate, mantén [E] para rescatarlo y déjalo correr al camión.";
+                body = RedlinePromptIcons.PreferPad
+                    ? "¡Ese civil pide ayuda! Acércate, mantén el touchpad para rescatarlo y déjalo correr al camión."
+                    : "¡Ese civil pide ayuda! Acércate, mantén [E] para rescatarlo y déjalo correr al camión.";
                 break;
             case Phase.ClearMid:
                 body = "Extingue el fuego de la sala. Cuando esté apagado, la puerta libre a la causa del incendio se abrirá.";
@@ -489,7 +497,9 @@ public class Level2Director : MonoBehaviour
             case Phase.BossAwaitPickup:
                 UnlockWalkOnlyForPickup();
                 title = "Dante";
-                body = "Toma el Extintor Clase B aquí en la sala — [E] cerca del equipo.";
+                body = RedlinePromptIcons.PreferPad
+                    ? "Toma el Extintor Clase B aquí en la sala — touchpad cerca del equipo."
+                    : "Toma el Extintor Clase B aquí en la sala — [E] cerca del equipo.";
                 showPickupPrompt = true;
                 if (classBPickup != null && !classBTaken)
                     classBPickup.SetActive(true);
@@ -596,16 +606,29 @@ public class Level2Director : MonoBehaviour
             DrawAxeOprime(textLeft, rect.yMax - pad - 26f, rect.width - (textLeft - rect.x) - pad);
         else if (showPickupPrompt)
         {
+            const float keyH = 24f;
             var tip = new GUIStyle(GUI.skin.label)
             {
                 fontSize = 12,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleLeft
             };
+            float cursor = textLeft;
             GUI.color = new Color(0.95f, 0.85f, 0.45f, 1f);
-            GUI.Label(new Rect(textLeft, rect.yMax - pad - 26f, rect.width - (textLeft - rect.x) - pad, 24f),
-                "Acércate al Extintor Clase B y pulsa [E] para tomarlo", tip);
+            string pickupTxt = RedlinePromptIcons.PreferPad
+                ? "Acércate al Extintor Clase B y pulsa"
+                : "Acércate al Extintor Clase B y pulsa [E] para tomarlo";
+            float tw = tip.CalcSize(new GUIContent(pickupTxt)).x + 4f;
+            GUI.Label(new Rect(cursor, rect.yMax - pad - 26f, tw, keyH), pickupTxt, tip);
+            cursor += tw;
             GUI.color = Color.white;
+            if (RedlinePromptIcons.PreferPad)
+            {
+                cursor = RedlinePromptIcons.Draw(cursor, rect.yMax - pad - 26f, keyH, RedlinePromptIcons.InteractIcon);
+                GUI.color = new Color(0.95f, 0.85f, 0.45f, 1f);
+                GUI.Label(new Rect(cursor, rect.yMax - pad - 26f, 120f, keyH), "para tomarlo", tip);
+                GUI.color = Color.white;
+            }
         }
         else if (showContinuePrompt)
             DrawEnterOprime(textLeft, rect.yMax - pad - 26f);
@@ -628,12 +651,9 @@ public class Level2Director : MonoBehaviour
         GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
         GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
         cursor += prefixW;
-        if (iconKeyEnter != null)
-        {
-            float kw = keyH * Mathf.Clamp(iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height), 0.8f, 2.4f);
-            GUI.DrawTexture(new Rect(cursor, y, kw, keyH), iconKeyEnter, ScaleMode.ScaleToFit, true);
-            cursor += kw + 6f;
-        }
+        GUI.color = Color.white;
+        cursor = RedlinePromptIcons.Draw(cursor, y, keyH, RedlinePromptIcons.ContinueIcon);
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
         GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
         GUI.color = Color.white;
     }
@@ -647,6 +667,7 @@ public class Level2Director : MonoBehaviour
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft
         };
+        bool pad = RedlinePromptIcons.PreferPad;
         const string prefix = "Oprime:";
         const string suffix = "para continuar";
         float prefixW = labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
@@ -657,26 +678,27 @@ public class Level2Director : MonoBehaviour
         GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
         GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
         cursor += prefixW;
+        GUI.color = Color.white;
 
-        Texture2D first = axeEquipped ? iconKeySpace : iconKey3;
-        if (first != null)
-        {
-            float kw = keyH * Mathf.Clamp(first.width / (float)Mathf.Max(1, first.height), 0.8f, 2.4f);
-            GUI.DrawTexture(new Rect(cursor, y, kw, keyH), first, ScaleMode.ScaleToFit, true);
-            cursor += kw + 6f;
-        }
+        Texture2D first = axeEquipped
+            ? RedlinePromptIcons.UseToolIcon
+            : (pad ? RedlinePromptIcons.R1 : iconKey3);
+        cursor = RedlinePromptIcons.Draw(cursor, y, keyH, first);
 
-        if (!axeEquipped && iconKeySpace != null)
+        if (!axeEquipped)
         {
+            GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
             GUI.Label(new Rect(cursor, y, oW, keyH), "luego", labelStyle);
             cursor += oW;
-            float kw = keyH * Mathf.Clamp(iconKeySpace.width / (float)Mathf.Max(1, iconKeySpace.height), 0.8f, 2.4f);
-            GUI.DrawTexture(new Rect(cursor, y, kw, keyH), iconKeySpace, ScaleMode.ScaleToFit, true);
-            cursor += kw + 6f;
+            GUI.color = Color.white;
+            cursor = RedlinePromptIcons.Draw(cursor, y, keyH, RedlinePromptIcons.UseToolIcon);
         }
 
         if (cursor + suffixW < x + maxWidth)
+        {
+            GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
             GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
+        }
         GUI.color = Color.white;
     }
 

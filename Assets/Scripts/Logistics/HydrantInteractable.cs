@@ -69,7 +69,13 @@ public class HydrantInteractable : MonoBehaviour
                 ? $"ABASTECIENDO\n{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%"
                 : $"SUPPLYING\n{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%";
         else if (playerInRange)
-            label.text = SpanishLabels ? "HIDRANTE\n[R] Mantén" : "HYDRANT\n[R] Hold";
+        {
+            bool pad = RedlinePromptIcons.PreferPad;
+            if (SpanishLabels)
+                label.text = pad ? "HIDRANTE\nTouchpad Mantén" : "HIDRANTE\n[R] Mantén";
+            else
+                label.text = pad ? "HYDRANT\nHold Touchpad" : "HYDRANT\n[R] Hold";
+        }
         else
             label.text = SpanishLabels ? "HIDRANTE" : "HYDRANT";
     }

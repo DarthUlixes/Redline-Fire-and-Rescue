@@ -55,8 +55,9 @@ public class Level4CityDirector : MonoBehaviour
             beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
         if (dantePortrait == null)
             dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
+        RedlinePromptIcons.Ensure();
         if (iconKeyEnter == null)
-            iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
+            iconKeyEnter = RedlinePromptIcons.KeyEnter;
         Enter(Phase.IntroFlee);
     }
 
@@ -403,10 +404,12 @@ public class Level4CityDirector : MonoBehaviour
             };
             tip.normal.textColor = RedlineUiCards.CreamText;
             float y = rect.yMax - pad - 26f;
-            GUI.Label(new Rect(textLeft, y, 70f, 24f), "Oprime:", tip);
-            if (iconKeyEnter != null)
-                GUI.DrawTexture(new Rect(textLeft + 72f, y, 48f, 24f), iconKeyEnter, ScaleMode.ScaleToFit, true);
-            GUI.Label(new Rect(textLeft + 124f, y, 160f, 24f), "para continuar", tip);
+            float cursor = textLeft;
+            GUI.Label(new Rect(cursor, y, 70f, 24f), "Oprime:", tip);
+            cursor += 70f;
+            GUI.color = Color.white;
+            cursor = RedlinePromptIcons.Draw(cursor, y, 24f, RedlinePromptIcons.ContinueIcon);
+            GUI.Label(new Rect(cursor, y, 160f, 24f), "para continuar", tip);
         }
     }
 

@@ -30,13 +30,19 @@ public class TutorialDirector : MonoBehaviour
     const string NameBeatriz = "Beatriz";
     const string NameDante = "Dante";
 
-    // Literary Level 1 lines (2ª entrega).
+    // Literary Level 1 lines (2ª entrega) — keyboard copy (pad variants resolved at draw time).
     const string LineEquip =
         "¡Bienvenido al turno, Dante! Antes de salir a servicio repasemos tu equipo. Presiona [1] para equipar tu manguera de alta presión y [2] para cambiar a tu extintor.";
+    const string LineEquipPad =
+        "¡Bienvenido al turno, Dante! Antes de salir a servicio repasemos tu equipo. Desplázate por los slots de herramientas con:";
     const string LineNozzle =
         "Usa las teclas [Q] y [E] para alternar la boquilla de tu manguera: el modo Chorro tiene largo alcance y potencia directa, mientras que el modo Cono o Niebla cubre un área amplia para enfriar el ambiente y protegerte del calor.";
+    const string LineNozzlePad =
+        "Usa Cuadrado y Triángulo en el mando para alternar la boquilla: Chorro (largo alcance) o Niebla/cono (área amplia para enfriar y protegerte del calor).";
     const string LineAimAttack =
         "Apunta hacia arriba o hacia abajo con [W] y [S]. Ahora apaga ese foco de incendio frente al camión.";
+    const string LineAimAttackPad =
+        "Apunta con el stick o D-pad arriba/abajo. Usa la herramienta (R2 / Cross) y apaga ese foco frente al camión.";
 
     // Teaching lines (Beatriz) — PSI / O2 / traje / hidrante.
     const string LinePsi =
@@ -47,11 +53,10 @@ public class TutorialDirector : MonoBehaviour
         "La resistencia del traje baja cuando el calor sube. Las zonas van de Seguro a Peligro; sobre 260°C el traje sufre daño serio. Usa niebla para enfriar y retira si es necesario.";
     const string LineHydrant =
         "Acércate al hidrante junto a la unidad y mantén [R] (o el touchpad del mando) para cargar agua al tanque. Espera a que el abastecimiento suba el nivel de AGUA antes de volver al fuego.";
+    const string LineHydrantPad =
+        "Acércate al hidrante junto a la unidad y mantén el touchpad del DualShock para cargar agua al tanque. Espera a que el abastecimiento suba el nivel de AGUA antes de volver al fuego.";
     const string LineWin =
         "¡Excelente trabajo! Acaba de entrar un reporte urgente: incendio en casa habitación. Sube a la unidad — siguiente: Nivel 2.";
-
-    const string SpaceTip = "Espacio = usar herramienta · Espacio+[W]/[S] apunta";
-    const string ContinueTip = "Pulsa Enter para continuar";
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource targetFire;
@@ -397,7 +402,10 @@ public class TutorialDirector : MonoBehaviour
         if (tool != ToolKind.Hose && tool != ToolKind.ExtA)
         {
             dialogueVisible = true;
-            SetSystemLine("Herramienta incorrecta", "Clase A → manguera [1] o extintor [2].");
+            SetSystemLine("Herramienta incorrecta",
+                RedlinePromptIcons.PreferPad
+                    ? "Clase A → manguera / extintor (L1·R1)."
+                    : "Clase A → manguera [1] o extintor [2].");
         }
         else if (dialogueVisible && dialogueTitle == "Herramienta incorrecta")
         {
@@ -425,17 +433,17 @@ public class TutorialDirector : MonoBehaviour
         switch (next)
         {
             case Step.Equip:
-                SetDialogueLine(DialogueSpeaker.Beatriz, LineEquip, spaceTip: false, continueTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, EquipBody(), spaceTip: false, continueTip: false);
                 break;
 
             case Step.Nozzle:
-                SetDialogueLine(DialogueSpeaker.Beatriz, LineNozzle, spaceTip: false, continueTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, NozzleBody(), spaceTip: false, continueTip: false);
                 if (combat?.Nozzle != null) combat.Nozzle.SetMode(NozzleMode.Straight);
                 if (combat?.Equipment != null) combat.Equipment.Select(ToolKind.Hose);
                 break;
 
             case Step.Aim:
-                SetDialogueLine(DialogueSpeaker.Beatriz, LineAimAttack, spaceTip: true, continueTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, AimBody(), spaceTip: true, continueTip: false);
                 break;
 
             case Step.ExplainPsi:
@@ -451,7 +459,7 @@ public class TutorialDirector : MonoBehaviour
                 break;
 
             case Step.HydrantRefill:
-                SetDialogueLine(DialogueSpeaker.Beatriz, LineHydrant, spaceTip: false, continueTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, HydrantBody(), spaceTip: false, continueTip: false);
                 if (combat?.Truck != null)
                 {
                     // Drain so refill teach is meaningful.
@@ -463,7 +471,7 @@ public class TutorialDirector : MonoBehaviour
 
             case Step.AttackFire:
                 // Brief reminder then auto-hide (TickAttack) so combat UI stays clear.
-                SetDialogueLine(DialogueSpeaker.Beatriz, LineAimAttack, spaceTip: true, continueTip: false);
+                SetDialogueLine(DialogueSpeaker.Beatriz, AimBody(), spaceTip: true, continueTip: false);
                 if (combat?.Equipment != null)
                 {
                     if (choseHose) combat.Equipment.Select(ToolKind.Hose);
@@ -538,14 +546,37 @@ public class TutorialDirector : MonoBehaviour
         showContinueTip = false;
     }
 
+    static string EquipBody() => RedlinePromptIcons.PreferPad ? LineEquipPad : LineEquip;
+    static string NozzleBody() => RedlinePromptIcons.PreferPad ? LineNozzlePad : LineNozzle;
+    static string AimBody() => RedlinePromptIcons.PreferPad ? LineAimAttackPad : LineAimAttack;
+    static string HydrantBody() => RedlinePromptIcons.PreferPad ? LineHydrantPad : LineHydrant;
+
     void EnsureKeyIcons()
     {
-        if (iconKeySpace == null) iconKeySpace = Resources.Load<Texture2D>("HUD/icon-key-space");
-        if (iconKeyEnter == null) iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
-        if (iconKey1 == null) iconKey1 = Resources.Load<Texture2D>("HUD/icon-key-1");
-        if (iconKey2 == null) iconKey2 = Resources.Load<Texture2D>("HUD/icon-key-2");
-        if (iconKey3 == null) iconKey3 = Resources.Load<Texture2D>("HUD/icon-key-3");
-        if (iconKey4 == null) iconKey4 = Resources.Load<Texture2D>("HUD/icon-key-4");
+        RedlinePromptIcons.Ensure();
+        if (iconKeySpace == null) iconKeySpace = RedlinePromptIcons.KeySpace;
+        if (iconKeyEnter == null) iconKeyEnter = RedlinePromptIcons.KeyEnter;
+        if (iconKey1 == null) iconKey1 = RedlinePromptIcons.Key1;
+        if (iconKey2 == null) iconKey2 = RedlinePromptIcons.Key2;
+        if (iconKey3 == null) iconKey3 = RedlinePromptIcons.Key3;
+        if (iconKey4 == null) iconKey4 = RedlinePromptIcons.Key4;
+    }
+
+    /// <summary>Refresh pad/keyboard copy if a DualShock is plugged mid-step.</summary>
+    void RefreshPadAwareBody()
+    {
+        if (!dialogueVisible || speaker != DialogueSpeaker.Beatriz) return;
+        string next = step switch
+        {
+            Step.Equip => EquipBody(),
+            Step.Nozzle => NozzleBody(),
+            Step.Aim => AimBody(),
+            Step.AttackFire => AimBody(),
+            Step.HydrantRefill => HydrantBody(),
+            _ => null
+        };
+        if (next != null && dialogueBody != next)
+            dialogueBody = next;
     }
 
     void OnGUI()
@@ -583,6 +614,7 @@ public class TutorialDirector : MonoBehaviour
 
     void DrawDialogueOverlay()
     {
+        RefreshPadAwareBody();
         // Top panel — height grows so Beatriz body text is never truncated.
         var portrait = ActivePortrait;
         float portraitSize = HasCharacterPortrait && portrait != null ? 64f : 0f;
@@ -601,7 +633,9 @@ public class TutorialDirector : MonoBehaviour
         float bodyH = Mathf.Max(48f, bodyStyle.CalcHeight(new GUIContent(dialogueBody ?? ""), textWidthGuess) + 4f);
         float footerH = 16f;
         bool showEquipKeys = step == Step.Equip;
-        bool showOprime = showSpaceTip || showContinueTip || showEquipKeys;
+        bool showNozzleKeys = step == Step.Nozzle;
+        bool showHydrantPrompt = step == Step.HydrantRefill && RedlinePromptIcons.PreferPad;
+        bool showOprime = showSpaceTip || showContinueTip || showEquipKeys || showNozzleKeys || showHydrantPrompt;
         float promptH = showOprime ? 32f : 0f;
         float contentH = pad + titleH + 4f + bodyH + promptH + footerH + pad;
         float h = Mathf.Max(contentH, portraitSize > 0f ? portraitSize + pad * 2f + promptH : 0f);
@@ -626,11 +660,11 @@ public class TutorialDirector : MonoBehaviour
         bodyStyle.normal.textColor = RedlineUiCards.CreamText;
         GUI.Label(new Rect(textLeft, rect.y + pad + titleH + 2f, textWidth, bodyH), dialogueBody, bodyStyle);
 
-        // Inside the card: "Oprime: [key(s)] para continuar"
+        // Inside the card: keyboard keys or DualShock button icons.
         if (showOprime)
         {
             float promptY = rect.yMax - footerH - promptH;
-            DrawOprimeLineInside(textLeft, promptY, textWidth, showEquipKeys);
+            DrawOprimeLineInside(textLeft, promptY, textWidth, showEquipKeys, showNozzleKeys, showHydrantPrompt);
         }
 
         string footer = step switch
@@ -650,9 +684,9 @@ public class TutorialDirector : MonoBehaviour
     }
 
     /// <summary>
-    /// Inline inside Beatriz card: Oprime: [key] para continuar — or Equip: Oprime: [1] o [2] para continuar.
+    /// Inline prompt row: keyboard key PNGs, or DualShock button icons when a pad is connected.
     /// </summary>
-    void DrawOprimeLineInside(float x, float y, float maxWidth, bool equipKeys)
+    void DrawOprimeLineInside(float x, float y, float maxWidth, bool equipKeys, bool nozzleKeys, bool hydrantPad)
     {
         const float keyH = 24f;
         var labelStyle = new GUIStyle(GUI.skin.label)
@@ -661,49 +695,83 @@ public class TutorialDirector : MonoBehaviour
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft
         };
-        const string prefix = "Oprime:";
-        const string suffix = "para continuar";
-        float prefixW = labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
-        float suffixW = labelStyle.CalcSize(new GUIContent(suffix)).x + 4f;
+        bool pad = RedlinePromptIcons.PreferPad;
+        // Equip+pad: body already ends with "con:" — icons only, no Oprime prefix.
+        bool bareIcons = equipKeys && pad;
+        string prefix = bareIcons ? "" : "Oprime:";
+        string suffix = bareIcons
+            ? ""
+            : hydrantPad
+                ? "mantén para cargar"
+                : nozzleKeys
+                    ? "para cambiar boquilla"
+                    : "para continuar";
+        float prefixW = string.IsNullOrEmpty(prefix) ? 0f : labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
+        float suffixW = string.IsNullOrEmpty(suffix) ? 0f : labelStyle.CalcSize(new GUIContent(suffix)).x + 4f;
         float oW = labelStyle.CalcSize(new GUIContent("o")).x + 6f;
 
         float cursor = x;
-        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
-        GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
-        cursor += prefixW;
+        if (!string.IsNullOrEmpty(prefix))
+        {
+            GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+            GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
+            cursor += prefixW;
+        }
         GUI.color = Color.white;
 
         if (equipKeys)
         {
-            cursor = DrawKeyIcon(cursor, y, keyH, iconKey1);
+            Texture2D a = pad ? RedlinePromptIcons.L1 : iconKey1;
+            Texture2D b = pad ? RedlinePromptIcons.R1 : iconKey2;
+            cursor = RedlinePromptIcons.Draw(cursor, y, keyH, a);
             GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
             GUI.Label(new Rect(cursor, y, oW, keyH), "o", labelStyle);
             cursor += oW;
             GUI.color = Color.white;
-            cursor = DrawKeyIcon(cursor, y, keyH, iconKey2);
+            cursor = RedlinePromptIcons.Draw(cursor, y, keyH, b);
+        }
+        else if (nozzleKeys)
+        {
+            Texture2D a = pad ? RedlinePromptIcons.Square : null;
+            Texture2D b = pad ? RedlinePromptIcons.Triangle : null;
+            if (a != null || b != null)
+            {
+                cursor = RedlinePromptIcons.Draw(cursor, y, keyH, a);
+                GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+                GUI.Label(new Rect(cursor, y, oW, keyH), "o", labelStyle);
+                cursor += oW;
+                GUI.color = Color.white;
+                cursor = RedlinePromptIcons.Draw(cursor, y, keyH, b);
+            }
+            else
+            {
+                // Keyboard nozzle gate: Q / E text (no dedicated key PNGs).
+                GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+                GUI.Label(new Rect(cursor, y, 48f, keyH), "[Q] o [E]", labelStyle);
+                cursor += 56f;
+                GUI.color = Color.white;
+            }
+        }
+        else if (hydrantPad)
+        {
+            cursor = RedlinePromptIcons.Draw(cursor, y, keyH, RedlinePromptIcons.InteractIcon);
         }
         else
         {
             Texture2D key = null;
-            if (showContinueTip && iconKeyEnter != null) key = iconKeyEnter;
-            else if (showSpaceTip && iconKeySpace != null) key = iconKeySpace;
-            cursor = DrawKeyIcon(cursor, y, keyH, key);
+            if (showContinueTip) key = RedlinePromptIcons.ContinueIcon;
+            else if (showSpaceTip) key = RedlinePromptIcons.UseToolIcon;
+            cursor = RedlinePromptIcons.Draw(cursor, y, keyH, key);
         }
 
-        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
-        if (cursor + suffixW > x + maxWidth)
-            cursor = Mathf.Max(x, x + maxWidth - suffixW);
-        GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
+        if (!string.IsNullOrEmpty(suffix))
+        {
+            GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+            if (cursor + suffixW > x + maxWidth)
+                cursor = Mathf.Max(x, x + maxWidth - suffixW);
+            GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
+        }
         GUI.color = Color.white;
-    }
-
-    static float DrawKeyIcon(float x, float y, float keyH, Texture2D key)
-    {
-        if (key == null) return x;
-        float aspect = key.width / (float)Mathf.Max(1, key.height);
-        float keyW = keyH * Mathf.Clamp(aspect, 0.85f, 2.8f);
-        GUI.DrawTexture(new Rect(x, y, keyW, keyH), key, ScaleMode.ScaleToFit, true);
-        return x + keyW + 6f;
     }
 
     void DrawEndButtons()

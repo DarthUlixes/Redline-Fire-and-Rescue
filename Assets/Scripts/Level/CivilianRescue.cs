@@ -220,12 +220,13 @@ public class CivilianRescue : MonoBehaviour
             progress = Mathf.MoveTowards(progress, 0f, Time.deltaTime * 0.6f);
             if (label != null)
             {
+                string hold = RedlinePromptIcons.PreferPad ? "Touchpad Rescatar" : "[E] Rescatar";
                 if (ThreatActive)
                     label.text = near
-                        ? $"[E] Rescatar\n¡FUEGO! {Mathf.CeilToInt(threatRemaining)}s"
+                        ? $"{hold}\n¡FUEGO! {Mathf.CeilToInt(threatRemaining)}s"
                         : $"¡PELIGRO!\n{Mathf.CeilToInt(threatRemaining)}s";
                 else
-                    label.text = near ? "[E] Rescatar" : "";
+                    label.text = near ? hold : "";
             }
             SetBubbleCopy(ThreatActive ? "¡ayuda!!!" : "ayuda!!!");
         }

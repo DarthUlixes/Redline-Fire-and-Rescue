@@ -192,8 +192,12 @@ public static class LevelMedals
     {
         if (!OverlayActive) return;
 
-        if (iconKeyEnter == null)
-            iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
+        RedlinePromptIcons.Ensure();
+        Texture2D continueIcon = RedlinePromptIcons.ContinueIcon;
+        if (continueIcon == null)
+            continueIcon = iconKeyEnter != null
+                ? iconKeyEnter
+                : Resources.Load<Texture2D>("HUD/icon-key-enter");
 
         var nameStyle = new GUIStyle(GUI.skin.label)
         {
@@ -248,17 +252,17 @@ public static class LevelMedals
             y += reasonH + 8f;
         }
 
-        // Enter icon only — no extra tip text clutter.
+        // Enter / Cross icon only — no extra tip text clutter.
         float keyH = 24f;
         float keyY = rect.yMax - pad - keyH;
-        if (iconKeyEnter != null)
+        if (continueIcon != null)
         {
-            float aspect = iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height);
+            float aspect = continueIcon.width / (float)Mathf.Max(1, continueIcon.height);
             float keyW = keyH * Mathf.Clamp(aspect, 0.85f, 2.8f);
             GUI.color = Color.white;
             GUI.DrawTexture(
                 new Rect(rect.x + (rect.width - keyW) * 0.5f, keyY, keyW, keyH),
-                iconKeyEnter,
+                continueIcon,
                 ScaleMode.ScaleToFit,
                 true);
         }
@@ -270,7 +274,8 @@ public static class LevelMedals
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
-            GUI.Label(new Rect(rect.x + pad, keyY, textW, keyH), "Enter", tip);
+            GUI.Label(new Rect(rect.x + pad, keyY, textW, keyH),
+                RedlinePromptIcons.PreferPad ? "Cross" : "Enter", tip);
         }
         GUI.color = Color.white;
     }

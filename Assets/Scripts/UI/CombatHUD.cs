@@ -229,8 +229,15 @@ public class CombatHUD : MonoBehaviour
     {
         if (eq == null) return;
 
+        RedlinePromptIcons.Ensure();
         Texture2D[] icons = { iconManguera, iconExtintor, iconHacha, iconClaseB };
-        Texture2D[] keyIcons = { iconKey1, iconKey2, iconKey3, iconKey4 };
+        Texture2D[] keyIcons =
+        {
+            RedlinePromptIcons.ToolSlotIcon(0) ?? iconKey1,
+            RedlinePromptIcons.ToolSlotIcon(1) ?? iconKey2,
+            RedlinePromptIcons.ToolSlotIcon(2) ?? iconKey3,
+            RedlinePromptIcons.ToolSlotIcon(3) ?? iconKey4
+        };
         string[] keys = { "1", "2", "3", "4" };
         int slots = Mathf.Min(4, eq.Tools.Length);
         if (visibleToolSlotLimit > 0)
@@ -317,9 +324,14 @@ public class CombatHUD : MonoBehaviour
             var nozzleStyle = new GUIStyle(labelStyle) { richText = true };
             string mode = nozzle.ModeLabel;
             string hex = ColorUtility.ToHtmlStringRGB(RedlineUiCards.AccentHot);
+            bool pad = RedlinePromptIcons.PreferPad;
             string line = spanish
-                ? $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · Espacio  · Espacio+W/S"
-                : $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · Space  · Space+W/S";
+                ? (pad
+                    ? $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · R2/Cross  · stick apunta"
+                    : $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · Espacio  · Espacio+W/S")
+                : (pad
+                    ? $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · R2/Cross  · stick aim"
+                    : $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · Space  · Space+W/S");
             Color prevNozzle = GUI.color;
             GUI.color = Color.white;
             GUILayout.Label(line, nozzleStyle);
@@ -327,7 +339,9 @@ public class CombatHUD : MonoBehaviour
         }
         else if (spanish)
         {
-            GUILayout.Label("Espacio = usar herramienta", labelStyle);
+            GUILayout.Label(
+                RedlinePromptIcons.PreferPad ? "R2/Cross = usar herramienta" : "Espacio = usar herramienta",
+                labelStyle);
         }
         GUILayout.EndArea();
     }

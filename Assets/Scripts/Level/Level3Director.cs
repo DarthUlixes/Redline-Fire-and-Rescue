@@ -85,8 +85,9 @@ public class Level3Director : MonoBehaviour
             beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
         if (dantePortrait == null)
             dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
+        RedlinePromptIcons.Ensure();
         if (iconKeyEnter == null)
-            iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
+            iconKeyEnter = RedlinePromptIcons.KeyEnter;
     }
 
     bool PressContinue() =>
@@ -498,12 +499,9 @@ public class Level3Director : MonoBehaviour
         GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
         GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
         cursor += prefixW;
-        if (iconKeyEnter != null)
-        {
-            float kw = keyH * Mathf.Clamp(iconKeyEnter.width / (float)Mathf.Max(1, iconKeyEnter.height), 0.8f, 2.4f);
-            GUI.DrawTexture(new Rect(cursor, y, kw, keyH), iconKeyEnter, ScaleMode.ScaleToFit, true);
-            cursor += kw + 6f;
-        }
+        GUI.color = Color.white;
+        cursor = RedlinePromptIcons.Draw(cursor, y, keyH, RedlinePromptIcons.ContinueIcon);
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
         GUI.Label(new Rect(cursor, y, suffixW, keyH), suffix, labelStyle);
         GUI.color = Color.white;
     }

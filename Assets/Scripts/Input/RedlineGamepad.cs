@@ -267,6 +267,26 @@ public static class RedlineGamepad
 
     public static void InvalidatePadLayoutCache() => psDirectInputLayout = null;
 
+    /// <summary>
+    /// Any named joystick currently reported by Unity (DualShock, DS4Windows, etc.).
+    /// Used to prefer DualShock prompt icons; keyboard remains fully playable when false.
+    /// </summary>
+    public static bool HasJoystickConnected()
+    {
+        try
+        {
+            string[] names = Input.GetJoystickNames();
+            if (names == null) return false;
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(names[i]))
+                    return true;
+            }
+        }
+        catch { /* ignore */ }
+        return false;
+    }
+
     public static int MenuNavVerticalStep()
     {
         float y = MenuNavRawY();

@@ -56,7 +56,9 @@ public class ExtinguisherPickup : MonoBehaviour
 
         bool near = Vector2.Distance(combat.transform.position, transform.position) <= interactRadius;
         if (label != null)
-            label.text = near ? $"{labelName}\n[E] Tomar" : labelName;
+            label.text = near
+                ? (RedlinePromptIcons.PreferPad ? $"{labelName}\nTouchpad Tomar" : $"{labelName}\n[E] Tomar")
+                : labelName;
 
         bool take = near && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.R) ||
                              RedlineGamepad.TouchpadDown());
