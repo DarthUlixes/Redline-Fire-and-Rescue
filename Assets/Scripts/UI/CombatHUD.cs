@@ -313,14 +313,16 @@ public class CombatHUD : MonoBehaviour
 
         if (eq.ActiveTool == ToolKind.Hose && nozzle != null)
         {
-            // Hotter than hover red so CHORRO/NIEBLA reads clearly on the HUD.
-            var nozzleStyle = new GUIStyle(labelStyle) { fontStyle = FontStyle.Bold };
-            nozzleStyle.normal.textColor = RedlineUiCards.AccentHot;
+            // Only the mode word (CHORRO / NIEBLA) in hot red; rest stays white.
+            var nozzleStyle = new GUIStyle(labelStyle) { richText = true };
+            string mode = nozzle.ModeLabel;
+            string hex = ColorUtility.ToHtmlStringRGB(RedlineUiCards.AccentHot);
+            string line = spanish
+                ? $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · Espacio  · Espacio+W/S"
+                : $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · Space  · Space+W/S";
             Color prevNozzle = GUI.color;
-            GUI.color = RedlineUiCards.AccentHot;
-            GUILayout.Label(spanish
-                ? $"Boquilla: {nozzle.ModeLabel}  · Espacio  · Espacio+W/S"
-                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S", nozzleStyle);
+            GUI.color = Color.white;
+            GUILayout.Label(line, nozzleStyle);
             GUI.color = prevNozzle;
         }
         else if (spanish)
@@ -334,10 +336,14 @@ public class CombatHUD : MonoBehaviour
     {
         int outCount = combat.CountExtinguished();
         int total = Mathf.Max(1, combat.CountFires());
-        float pctOut = (1f - combat.TotalFireRemaining01()) * 100f;
+        // Extinguished threshold leaves a tiny residual intensity — force 100% when all out.
+        float rem = combat.TotalFireRemaining01();
+        int pctOut = (outCount >= total || rem <= 0.005f)
+            ? 100
+            : Mathf.Clamp(Mathf.RoundToInt((1f - rem) * 100f), 0, 99);
         string text = spanish
-            ? $"INCENDIOS  {outCount}/{total}  · {pctOut:0}%"
-            : $"FIRES  {outCount}/{total}  · {pctOut:0}%";
+            ? $"INCENDIOS  {outCount}/{total}  · {pctOut}%"
+            : $"FIRES  {outCount}/{total}  · {pctOut}%";
 
         float w = 300f;
         // Keep tops inside the stone floor/wall band (not poking into sky).

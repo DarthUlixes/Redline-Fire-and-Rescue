@@ -23,10 +23,12 @@ public class MainMenuController : MonoBehaviour
     Phase phase = Phase.BootSplash;
     float blink;
     Texture2D titleLogo;
+    Texture2D whiteTex;
 
     void Awake()
     {
         Time.timeScale = 1f;
+        whiteTex = Texture2D.whiteTexture;
         titleLogo = RedlineMenuTitleArt.Logo;
         // Backdrop, garden BGM, and menu UI wait until splash A+B finishes.
         BootSplashSequence.Begin(OnBootSplashFinished);
@@ -68,7 +70,9 @@ public class MainMenuController : MonoBehaviour
         if (phase == Phase.BootSplash)
             return;
 
-        // No dark dim — station art stays clear behind buttons.
+        // Slight full-screen frost behind button screens only (not boot title).
+        if (phase == Phase.MainMenu || phase == Phase.LevelSelect)
+            DrawMenuFrost();
 
         float left = Mathf.Max(36f, Screen.width * 0.06f);
         float cy = Screen.height * 0.5f;
@@ -85,6 +89,17 @@ public class MainMenuController : MonoBehaviour
                 DrawLevelSelect(left, cy);
                 break;
         }
+    }
+
+    /// <summary>Almost-imperceptible full-screen frost so station art stays readable.</summary>
+    void DrawMenuFrost()
+    {
+        // Soft cool wash — reads as faint frost/blur, not a dark dim.
+        GUI.color = new Color(0.92f, 0.95f, 0.98f, 0.07f);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), whiteTex);
+        GUI.color = new Color(1f, 1f, 1f, 0.035f);
+        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), whiteTex);
+        GUI.color = Color.white;
     }
 
     void DrawTitleLogo(float centerX, float top, float maxWidth)
