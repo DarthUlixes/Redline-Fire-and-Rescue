@@ -23,7 +23,7 @@ public class FirefighterVisualController : MonoBehaviour
         combat = combatCtrl;
     }
 
-    /// <summary>Balada Beatriz: open face, no gas mask.</summary>
+    /// <summary>Balada Beatriz: open face + helmet, no gas mask / no ponytail.</summary>
     public void SetBeatrizNoMask(bool on)
     {
         beatrizNoMask = on;

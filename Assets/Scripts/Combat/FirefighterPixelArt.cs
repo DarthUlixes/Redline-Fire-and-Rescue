@@ -351,36 +351,29 @@ public static class FirefighterPixelArt
     {
         if (openFace)
         {
-            // Match BeatrizRepairPixelArt.DrawHead — open face, hair crown/bangs/ponytail; no helmet/mask.
-            RectO(px, w, h, x + 4, y, 28, 22, Skin, Outline);
-            Rect(px, w, h, x + 6, y + 2, 12, 16, SkinHi);
-            Rect(px, w, h, x + 22, y + 4, 6, 14, SkinSh);
-            Rect(px, w, h, x + 24, y + 12, 5, 3, Outline); // eye
-            Rect(px, w, h, x + 25, y + 13, 2, 1, new Color(0.95f, 0.95f, 0.98f));
-            Rect(px, w, h, x + 22, y + 6, 5, 2, SkinSh);
-            // Hair crown + bangs
-            RectO(px, w, h, x, y + 14, 36, 16, Hair, Outline);
-            Rect(px, w, h, x + 2, y + 16, 14, 10, HairHi);
-            Rect(px, w, h, x + 6, y + 10, 10, 8, Hair);
-            Rect(px, w, h, x + 14, y + 8, 6, 6, HairHi);
-            // High ponytail (same silhouette as Level 1 repair NPC)
-            int tx = x - 14;
-            RectO(px, w, h, tx, y + 18, 16, 12, Hair, Outline);
-            Rect(px, w, h, tx + 2, y + 20, 8, 6, HairHi);
-            ThickLine(px, w, h, tx + 4, y + 18, tx - 2, y - 8, 5, Hair, HairHi);
-            RectO(px, w, h, tx - 4, y - 16, 12, 18, Hair, Outline);
-            Rect(px, w, h, tx - 2, y - 14, 6, 12, HairHi);
-            return; // no helmet
+            // Balada playable Beatriz: open face (no gas mask), firefighter helmet, no ponytail.
+            // L1 scenic NPC uses BeatrizRepairPixelArt (unchanged — hair/ponytail, no helmet).
+            RectO(px, w, h, x + 6, y, 24, 18, Skin, Outline);
+            Rect(px, w, h, x + 8, y + 2, 10, 14, SkinHi);
+            Rect(px, w, h, x + 18, y + 4, 8, 12, SkinSh);
+            Rect(px, w, h, x + 12, y + 8, 3, 3, Outline); // eye
+            Rect(px, w, h, x + 20, y + 8, 3, 3, Outline);
+            Rect(px, w, h, x + 13, y + 9, 1, 1, new Color(0.95f, 0.95f, 0.98f));
+            // Short hair under helmet only (no ponytail)
+            Rect(px, w, h, x + 8, y + 14, 16, 4, Hair);
+            Rect(px, w, h, x + 10, y + 12, 6, 3, HairHi);
         }
-
-        // Facepiece (Dante / masked look)
-        RectO(px, w, h, x + 4, y, 28, 20, Mask, Outline);
-        Rect(px, w, h, x + 6, y + 2, 10, 16, MaskMid);
-        RectO(px, w, h, x + 10, y + 4, 16, 10, MaskLens, Outline);
-        Rect(px, w, h, x + 12, y + 6, 5, 4, LensGlint);
-        Rect(px, w, h, x + 20, y + 8, 3, 2, LensGlint);
-        Rect(px, w, h, x + 2, y + 8, 4, 8, MaskMid);
-        // Helmet
+        else
+        {
+            // Facepiece (Dante / masked look)
+            RectO(px, w, h, x + 4, y, 28, 20, Mask, Outline);
+            Rect(px, w, h, x + 6, y + 2, 10, 16, MaskMid);
+            RectO(px, w, h, x + 10, y + 4, 16, 10, MaskLens, Outline);
+            Rect(px, w, h, x + 12, y + 6, 5, 4, LensGlint);
+            Rect(px, w, h, x + 20, y + 8, 3, 2, LensGlint);
+            Rect(px, w, h, x + 2, y + 8, 4, 8, MaskMid);
+        }
+        // Helmet (Balada open-face Beatriz + masked Dante)
         RectO(px, w, h, x, y + 12, 36, 24, HelmetMid, Outline);
         Rect(px, w, h, x + 2, y + 16, 20, 16, Helmet);
         Rect(px, w, h, x + 2, y + 28, 28, 6, HelmetHi);
