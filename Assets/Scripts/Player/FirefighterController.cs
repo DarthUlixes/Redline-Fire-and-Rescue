@@ -163,8 +163,14 @@ public class FirefighterController : MonoBehaviour
         }
         else
         {
-            moveX = Input.GetAxisRaw("Horizontal");
-            moveY = Input.GetAxisRaw("Vertical");
+            // Horizontal/Vertical already include left stick; RedlineGamepad merges D-pad.
+            float padX = RedlineGamepad.MoveX();
+            float padY = RedlineGamepad.MoveY();
+            float keyX = Input.GetAxisRaw("Horizontal");
+            float keyY = Input.GetAxisRaw("Vertical");
+            // Prefer stronger signal so keyboard and pad can coexist; pad D-pad overrides deadzone stick.
+            moveX = Mathf.Abs(padX) >= Mathf.Abs(keyX) ? padX : keyX;
+            moveY = Mathf.Abs(padY) >= Mathf.Abs(keyY) ? padY : keyY;
             jumpPressed = JumpEnabled && (Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space));
             jumpHeld = JumpEnabled && (Input.GetKey(KeyCode.Space) || Input.GetButton("Jump"));
             crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||

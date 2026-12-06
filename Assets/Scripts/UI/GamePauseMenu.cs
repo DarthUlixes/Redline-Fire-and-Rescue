@@ -17,7 +17,7 @@ public class GamePauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (!Input.GetKeyDown(KeyCode.Escape)) return;
+        if (!Input.GetKeyDown(KeyCode.Escape) && !RedlineGamepad.PauseDown()) return;
 
         if (paused)
             Resume();

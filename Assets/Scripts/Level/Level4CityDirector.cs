@@ -83,7 +83,7 @@ public class Level4CityDirector : MonoBehaviour
             case Phase.IntroDialogue:
                 if (showContinuePrompt &&
                     (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                     Input.GetKeyDown(KeyCode.Space)))
+                     Input.GetKeyDown(KeyCode.Space) || RedlineGamepad.ConfirmDown()))
                     Enter(Phase.Combat);
                 break;
             case Phase.Combat:
@@ -116,7 +116,7 @@ public class Level4CityDirector : MonoBehaviour
 
                 if (danteLineShown && showContinuePrompt &&
                     (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                     Input.GetKeyDown(KeyCode.Space)))
+                     Input.GetKeyDown(KeyCode.Space) || RedlineGamepad.ConfirmDown()))
                     Enter(Phase.Success);
                 else if (danteLineShown && danteArrivedAt > 0f &&
                          Time.unscaledTime - danteArrivedAt >= 4.5f)

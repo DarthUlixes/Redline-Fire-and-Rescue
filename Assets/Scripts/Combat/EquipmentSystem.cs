@@ -135,18 +135,41 @@ public class EquipmentSystem : MonoBehaviour
             return;
         }
 
-        if ((Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) && CanHotkeySelect(0)) Select(0);
-        if ((Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) && CanHotkeySelect(1)) Select(1);
+        if ((Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1) || RedlineGamepad.Tool1Down())
+            && CanHotkeySelect(0)) Select(0);
+        if ((Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2) || RedlineGamepad.Tool2Down())
+            && CanHotkeySelect(1)) Select(1);
         if ((Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) && CanHotkeySelect(2)) Select(2);
         // Hide/lock [4] until Class B (ExtC) has charge from the room pickup.
         if ((Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) && CanHotkeySelect(3)
             && GetCharge(ToolKind.ExtC) > 0.01f)
             Select(3);
 
+        // Shoulders cycle tools (reaches axe / slot 3+ without eating Cross/A).
+        if (AllowHotkeys && RedlineGamepad.ToolPrevDown())
+            CycleTool(-1);
+        if (AllowHotkeys && RedlineGamepad.ToolNextDown())
+            CycleTool(+1);
+
         if (useSpaceToFire)
-            IsUsing = AllowUse && Input.GetKey(KeyCode.Space);
+            IsUsing = AllowUse && (Input.GetKey(KeyCode.Space) || RedlineGamepad.ToolUseHeld());
         else
-            IsUsing = AllowUse && (Input.GetButton("Fire1") || Input.GetMouseButton(0) || Input.GetKey(KeyCode.F));
+            IsUsing = AllowUse && (Input.GetButton("Fire1") || Input.GetMouseButton(0) || Input.GetKey(KeyCode.F)
+                                   || RedlineGamepad.ToolUseHeld());
+    }
+
+    void CycleTool(int delta)
+    {
+        if (tools == null || tools.Length == 0) return;
+        int start = activeIndex;
+        for (int n = 0; n < tools.Length; n++)
+        {
+            int i = (start + delta * (n + 1) + tools.Length * 8) % tools.Length;
+            if (!CanHotkeySelect(i)) continue;
+            if (i == 3 && GetCharge(ToolKind.ExtC) <= 0.01f) continue;
+            Select(i);
+            return;
+        }
     }
 
     /// <summary>

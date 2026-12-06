@@ -216,7 +216,7 @@ public class FirefighterCombatController : MonoBehaviour
         // Space alone = forward. Aim up/down ONLY while holding Space + W/S (or ↑/↓).
         // Gate on Space key (not AllowUse) so tutorial Aim step can practice without spraying.
         bool holdingSpray = hoseAimEnabled
-            ? Input.GetKey(KeyCode.Space)
+            ? (Input.GetKey(KeyCode.Space) || RedlineGamepad.ToolUseHeld())
             : (equipment != null && equipment.IsUsing);
         if (!hoseAimEnabled || !holdingSpray)
         {
@@ -227,7 +227,13 @@ public class FirefighterCombatController : MonoBehaviour
         float v = 0f;
         if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) v = 1f;
         else if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) v = -1f;
-        // Do not use raw Vertical alone — avoids changing aim while walking without Space.
+        else
+        {
+            // Gamepad: stick / D-pad up-down only while tool-use held (same gate as Space+W/S).
+            float pad = RedlineGamepad.AimVertical();
+            if (Mathf.Abs(pad) > 0.01f) v = pad;
+        }
+        // Do not use raw Vertical alone without Space — avoids changing aim while walking.
 
         if (Mathf.Abs(v) > 0.01f)
             aimPitch = Mathf.Clamp(aimPitch + v * 2.4f * dt, -0.85f, 0.85f);
@@ -247,7 +253,7 @@ public class FirefighterCombatController : MonoBehaviour
     void TryAxeSwing()
     {
         // Edge-trigger on Space while axe equipped; cooldown prevents spray-like spam.
-        if (axeSwingCooldown > 0f || !Input.GetKeyDown(KeyCode.Space)) return;
+        if (axeSwingCooldown > 0f || !(Input.GetKeyDown(KeyCode.Space) || RedlineGamepad.ToolUseDown())) return;
 
         axeSwingTimer = AxeSwingDuration;
         axeSwingCooldown = AxeSwingCooldown;

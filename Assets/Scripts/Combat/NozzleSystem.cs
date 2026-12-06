@@ -80,5 +80,7 @@ public class NozzleSystem : MonoBehaviour
             mode = NozzleMode.Straight;
         else if (scroll < -0.01f || Input.GetKeyDown(KeyCode.E))
             mode = NozzleMode.Fog;
+        else if (Input.GetKeyDown(KeyCode.JoystickButton6)) // Share / Back — toggle nozzle
+            Toggle();
     }
 }
