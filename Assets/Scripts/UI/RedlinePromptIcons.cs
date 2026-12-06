@@ -41,7 +41,7 @@ public static class RedlinePromptIcons
     public static Texture2D UseToolIcon => PreferPad ? (R2 != null ? R2 : Cross) : KeySpace;
 
     /// <summary>Interact hold (hydrant / rescue / pickup): R/E keys or touchpad.</summary>
-    public static Texture2D InteractIcon => PreferPad ? (TouchpadPill != null ? TouchpadPill : Touchpad) : null;
+    public static Texture2D InteractIcon => PreferPad ? (Touchpad != null ? Touchpad : TouchpadPill) : null;
 
     public static Texture2D ToolSlotIcon(int index0)
     {
@@ -57,10 +57,10 @@ public static class RedlinePromptIcons
                 _ => null
             };
         }
-        // Pad cycles with shoulders — show L1 on first slot, R1 on second+ as cycle hint.
+        // DualShock HUD: L1 on slot 1 only, R2 on slot 4 only; hide on slots 2/3.
         if (index0 == 0) return btnL1;
-        if (index0 == 1) return btnR1;
-        return btnR1;
+        if (index0 == 3) return btnR2;
+        return null;
     }
 
     public static void Ensure()

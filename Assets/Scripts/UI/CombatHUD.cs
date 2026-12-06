@@ -231,13 +231,23 @@ public class CombatHUD : MonoBehaviour
 
         RedlinePromptIcons.Ensure();
         Texture2D[] icons = { iconManguera, iconExtintor, iconHacha, iconClaseB };
-        Texture2D[] keyIcons =
-        {
-            RedlinePromptIcons.ToolSlotIcon(0) ?? iconKey1,
-            RedlinePromptIcons.ToolSlotIcon(1) ?? iconKey2,
-            RedlinePromptIcons.ToolSlotIcon(2) ?? iconKey3,
-            RedlinePromptIcons.ToolSlotIcon(3) ?? iconKey4
-        };
+        // Pad: L1 on slot 1, R2 on slot 4 only (null = hide). Keyboard: 1–4 key PNGs.
+        bool preferPad = RedlinePromptIcons.PreferPad;
+        Texture2D[] keyIcons = preferPad
+            ? new[]
+            {
+                RedlinePromptIcons.ToolSlotIcon(0),
+                RedlinePromptIcons.ToolSlotIcon(1),
+                RedlinePromptIcons.ToolSlotIcon(2),
+                RedlinePromptIcons.ToolSlotIcon(3)
+            }
+            : new[]
+            {
+                RedlinePromptIcons.ToolSlotIcon(0) ?? iconKey1,
+                RedlinePromptIcons.ToolSlotIcon(1) ?? iconKey2,
+                RedlinePromptIcons.ToolSlotIcon(2) ?? iconKey3,
+                RedlinePromptIcons.ToolSlotIcon(3) ?? iconKey4
+            };
         string[] keys = { "1", "2", "3", "4" };
         int slots = Mathf.Min(4, eq.Tools.Length);
         if (visibleToolSlotLimit > 0)
@@ -288,14 +298,14 @@ public class CombatHUD : MonoBehaviour
                 GUI.DrawTexture(new Rect(ix, slot.y + 6f, ToolIconSize, ToolIconSize), icons[i], ScaleMode.ScaleToFit, true);
             }
 
-            // Number key PNG (same style as Space/Enter); fallback to digit text.
+            // Keyboard: key PNG / digit. Pad: L1 on slot1, R2 on slot4; slots 2/3 blank.
             Texture2D keyTex = i < keyIcons.Length ? keyIcons[i] : null;
             if (keyTex != null)
             {
                 const float keySz = 22f;
                 GUI.DrawTexture(new Rect(slot.x + 4f, slot.y + 3f, keySz, keySz), keyTex, ScaleMode.ScaleToFit, true);
             }
-            else
+            else if (!preferPad)
             {
                 var keyStyle = new GUIStyle(GUI.skin.label)
                 {
