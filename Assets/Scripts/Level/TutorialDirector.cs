@@ -308,8 +308,11 @@ public class TutorialDirector : MonoBehaviour
     {
         if (!CanAdvance) return;
 
-        bool press1 = Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1);
-        bool press2 = Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2);
+        // Keyboard 1/2 or pad L1/R1 (same as tool select).
+        bool press1 = Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)
+                      || RedlineGamepad.ToolPrevDown();
+        bool press2 = Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)
+                      || RedlineGamepad.ToolNextDown();
         if (!press1 && !press2) return;
 
         choseHose = press1;
@@ -327,8 +330,11 @@ public class TutorialDirector : MonoBehaviour
     {
         if (!CanAdvance) return;
 
-        bool toggleQ = Input.GetKeyDown(KeyCode.Q) || Input.mouseScrollDelta.y > 0.01f;
-        bool toggleE = Input.GetKeyDown(KeyCode.E) || Input.mouseScrollDelta.y < -0.01f;
+        // Keyboard Q/E, scroll, or pad Square/Triangle (CHORRO / NIEBLA).
+        bool toggleQ = Input.GetKeyDown(KeyCode.Q) || Input.mouseScrollDelta.y > 0.01f
+                       || RedlineGamepad.NozzleChorroDown();
+        bool toggleE = Input.GetKeyDown(KeyCode.E) || Input.mouseScrollDelta.y < -0.01f
+                       || RedlineGamepad.NozzleNieblaDown();
         if (!toggleQ && !toggleE) return;
 
         if (toggleE)
@@ -341,11 +347,13 @@ public class TutorialDirector : MonoBehaviour
 
     void TickAim()
     {
-        if (Input.GetKey(KeyCode.Space))
+        // Space or pad Cross/R2 (ToolUse) while aiming counts toward the demo gate.
+        if (Input.GetKey(KeyCode.Space) || RedlineGamepad.ToolUseHeld())
             peakAimAbs = Mathf.Max(peakAimAbs, Mathf.Abs(combat.AimPitch));
         if (peakAimAbs >= 0.2f)
             aimDemoDone = true;
 
+        // Continue: Enter/Space/Cross/Options.
         bool confirm = RedlineGamepad.DialogueConfirmDown();
         bool longWait = Time.time - stepEnterTime >= minStepSeconds + 5f;
         if (CanAdvance && ((aimDemoDone && (confirm || Time.time - stepEnterTime >= minStepSeconds + 1.2f)) || longWait))
@@ -355,6 +363,7 @@ public class TutorialDirector : MonoBehaviour
     void TickExplainAdvance(Step next)
     {
         if (!CanAdvance) return;
+        // Enter / Space / Cross / Options advance PSI·O2·suit lines.
         if (RedlineGamepad.DialogueConfirmDown())
             EnterStep(next);
     }
