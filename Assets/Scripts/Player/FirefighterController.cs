@@ -180,14 +180,20 @@ public class FirefighterController : MonoBehaviour
         }
         else
         {
-            // Keyboard WASD/arrows only — never GetAxis/Horizontal (merges stick, no raw deadzone).
-            // Pad: RedlineGamepad gates D-pad axis-5 phantoms + requires quiet→press before move.
+            // Keyboard WASD/arrows only. Pad MoveX = digital D-pad buttons (axes never applied).
             float keyX = KeyboardAxisX();
             float keyY = KeyboardAxisY();
             float padX = RedlineGamepad.MoveX();
             float padY = RedlineGamepad.MoveY();
             moveX = Mathf.Clamp(keyX + padX, -1f, 1f);
             moveY = Mathf.Clamp(keyY + padY, -1f, 1f);
+            if (moveX < -0.01f && Time.frameCount % 60 == 0)
+            {
+                Debug.Log("[Firefighter] left moveX=" + moveX.ToString("0.00") +
+                          " keyX=" + keyX.ToString("0.00") +
+                          " padX=" + padX.ToString("0.00") +
+                          " padSrc=" + RedlineGamepad.LastMoveSourceX);
+            }
             jumpPressed = JumpEnabled && (Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space));
             jumpHeld = JumpEnabled && (Input.GetKey(KeyCode.Space) || Input.GetButton("Jump"));
             crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||

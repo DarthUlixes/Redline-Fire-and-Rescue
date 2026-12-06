@@ -5,48 +5,43 @@ using UnityEngine.SceneManagement;
 /// Optional DualShock 4 via classic Input Manager (no Input System package).
 /// Keyboard bindings stay unchanged — callers OR these in.
 ///
-/// Remap:
-/// - D-pad (+ left stick) → move (WASD)
-/// - R2 → attack / Space tool use
-/// - Options → Enter (confirm)
-/// - L1 / R1 → prev / next tool
-/// - Square → nozzle CHORRO (Straight)
-/// - Triangle → nozzle NIEBLA (Fog)
-/// - Circle → Esc (pause / back)
-/// - Cross → menu confirm / activate focused button
+/// GAMEPLAY MOVE (nuclear anti-drift):
+/// - Digital only by default: joystick D-pad BUTTONS 12–15 (SDL/XInput), never axes.
+/// - Continuous axes (Horizontal, GamepadStickX, DPadHorizontal, any GetAxis*) are
+///   NEVER applied to MoveX/MoveY unless stick analog is explicitly armed.
+/// - Stick analog arms only after quiet + (|dx|&gt;0.85 pulse OR recent face/shoulder),
+///   then hard-deadzones to ±1. Prefer digital until then.
 ///
-/// Drift reproduce path (level start left walk with idle hands):
-/// 1) DPadHorizontal is bound to joystick axis 5. On many Windows/DS4/XInput layouts
-///    that axis is NOT a real D-pad — it can rest near −1 while “idle”.
-/// 2) MoveX() used to treat |axis|≥dead as left → constant padX=−1 → player drifts left.
-/// 3) GetAxisRaw bypasses InputManager deadzone, so phantoms pass through easily.
-/// Fix: per-axis “seen quiet then arm” gates; never-centered D-pad axes are ignored;
-/// pad move stays 0 until a real press after a quiet sample (scene load resets gates).
+/// Drift reproduce (pre-nuclear): axis-5 DPadHorizontal rested near −1 → MoveX=−1.
 /// </summary>
 public static class RedlineGamepad
 {
-    const float StickDead = 0.45f;
-    const float StickQuiet = 0.18f;
-    const float DpadPress = 0.9f;
-    const float DpadQuiet = 0.15f;
+    const float StickHardDead = 0.55f;
+    const float StickArmPulse = 0.85f;
+    const float StickQuiet = 0.12f;
     const float TriggerDown = 0.35f;
+    const float FaceWindow = 0.45f;
+
+    // SDL / XInput extended digital D-pad button indices
+    const int BtnDpadUp = 12;
+    const int BtnDpadDown = 13;
+    const int BtnDpadLeft = 14;
+    const int BtnDpadRight = 15;
 
     static float r2PrevFrame;
     static float menuNavYPrev;
     static float menuNavXPrev;
 
-    // Move gates — reset on every scene load so level start never inherits phantom “pressed”.
     static bool stickSeenQuiet;
-    static bool stickArmed;
-    static bool dpadXSeenQuiet;
-    static bool dpadXArmed;
-    static bool dpadYSeenQuiet;
-    static bool dpadYArmed;
-    static bool dpadXRejected;
-    static bool dpadYRejected;
+    static bool stickAnalogArmed;
+    static float lastFaceOrShoulderTime = -999f;
     static bool hookedScenes;
+    static int lastPhantomLogFrame = -999;
+    static int lastApplyLogFrame = -999;
+    static string lastMoveSourceX = "none";
 
     public static void StoreR2Sample(float value) => r2PrevFrame = value;
+    public static string LastMoveSourceX => lastMoveSourceX;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void HookSceneResets()
@@ -60,79 +55,75 @@ public static class RedlineGamepad
     public static void ResetMoveGates(string reason = null)
     {
         stickSeenQuiet = false;
-        stickArmed = false;
-        dpadXSeenQuiet = false;
-        dpadXArmed = false;
-        dpadYSeenQuiet = false;
-        dpadYArmed = false;
-        dpadXRejected = false;
-        dpadYRejected = false;
+        stickAnalogArmed = false;
+        lastFaceOrShoulderTime = -999f;
         menuNavXPrev = 0f;
         menuNavYPrev = 0f;
+        lastMoveSourceX = "none";
         if (!string.IsNullOrEmpty(reason))
-            Debug.Log("[RedlineGamepad] move gates reset (" + reason + ") — pad move idle until quiet then press");
+            Debug.Log("[RedlineGamepad] DIGITAL-ONLY move until stick armed (" + reason + ")");
     }
 
-    /// <summary>D-pad and left stick → move. Idle / unarmed returns exactly 0.</summary>
+    /// <summary>
+    /// Gameplay move X — digital D-pad buttons, optional hard-armed stick.
+    /// Never applies DPadHorizontal / Horizontal / GetAxis directly.
+    /// </summary>
     public static float MoveX()
     {
-        TickGates();
-        float d = ReadDpadXArmed();
-        if (d != 0f) return d;
-        return ReadStickXArmed();
+        TickStickArming();
+        LogPhantomLeftSources();
+
+        float digital = DigitalDpadX();
+        if (digital != 0f)
+        {
+            lastMoveSourceX = digital < 0f ? "dpadBtn14_left" : "dpadBtn15_right";
+            LogAppliedLeft(digital);
+            return digital;
+        }
+
+        float stick = ArmedStickX();
+        if (stick != 0f)
+        {
+            lastMoveSourceX = stick < 0f ? "stickArmed_left" : "stickArmed_right";
+            LogAppliedLeft(stick);
+            return stick;
+        }
+
+        lastMoveSourceX = "none";
+        return 0f;
     }
 
     public static float MoveY()
     {
-        TickGates();
-        float d = ReadDpadYArmed();
-        if (d != 0f) return d;
-        return ReadStickYArmed();
+        TickStickArming();
+        float digital = DigitalDpadY();
+        if (digital != 0f) return digital;
+        return ArmedStickY();
     }
 
-    /// <summary>R2 — hold for tool use (Space).</summary>
     public static bool ToolUseHeld() => ReadR2() >= TriggerDown;
 
     public static bool ToolUseDown() =>
         ReadR2() >= TriggerDown && r2PrevFrame < TriggerDown;
 
-    /// <summary>Aim while spraying: stick / D-pad Y (same arming as move).</summary>
     public static float AimVertical()
     {
-        TickGates();
-        float d = ReadDpadYArmed();
+        TickStickArming();
+        float d = DigitalDpadY();
         if (d != 0f) return d;
-        float y = ReadStickYArmed();
+        float y = ArmedStickY();
         return y == 0f ? 0f : Mathf.Sign(y);
     }
 
-    public static bool ToolPrevDown() => Input.GetKeyDown(KeyCode.JoystickButton4); // L1
-    public static bool ToolNextDown() => Input.GetKeyDown(KeyCode.JoystickButton5); // R1
-
-    public static bool NozzleChorroDown() => Input.GetKeyDown(KeyCode.JoystickButton2); // Square
-    public static bool NozzleNieblaDown() => Input.GetKeyDown(KeyCode.JoystickButton3); // Triangle
-
-    /// <summary>Circle → Esc.</summary>
-    public static bool PauseDown() => Input.GetKeyDown(KeyCode.JoystickButton1);
-
-    /// <summary>Options → Enter.</summary>
-    public static bool EnterDown() =>
-        Input.GetKeyDown(KeyCode.JoystickButton7) || Input.GetKeyDown(KeyCode.JoystickButton9);
-
-    /// <summary>Cross / South face → menu click / confirm focused control.</summary>
-    public static bool CrossDown()
-    {
-        return Input.GetKeyDown(KeyCode.JoystickButton0)
-            || Input.GetKeyDown(KeyCode.Joystick1Button0)
-            || Input.GetKeyDown(KeyCode.Joystick2Button0)
-            || Input.GetKeyDown(KeyCode.Joystick3Button0)
-            || Input.GetKeyDown(KeyCode.Joystick4Button0);
-    }
-
-    /// <summary>Dialogue: Options (Enter) or Cross.</summary>
+    public static bool ToolPrevDown() => JoyDown(4);
+    public static bool ToolNextDown() => JoyDown(5);
+    public static bool NozzleChorroDown() => JoyDown(2);
+    public static bool NozzleNieblaDown() => JoyDown(3);
+    public static bool PauseDown() => JoyDown(1);
+    public static bool EnterDown() => JoyDown(7) || JoyDown(9);
+    public static bool CrossDown() => JoyDown(0);
     public static bool ConfirmDown() => EnterDown() || CrossDown();
 
-    /// <summary>Menu nav vertical edge (−1 = up / +1 = down).</summary>
     public static int MenuNavVerticalStep()
     {
         float y = MenuNavRawY();
@@ -155,117 +146,143 @@ public static class RedlineGamepad
 
     static float MenuNavRawY()
     {
-        TickGates();
-        float d = ReadDpadYArmed();
+        float d = DigitalDpadY();
         if (d != 0f) return d;
-        return ReadStickYArmed();
+        TickStickArming();
+        return ArmedStickY();
     }
 
     static float MenuNavRawX()
     {
-        TickGates();
-        float d = ReadDpadXArmed();
+        float d = DigitalDpadX();
         if (d != 0f) return d;
-        return ReadStickXArmed();
+        TickStickArming();
+        return ArmedStickX();
     }
 
-    static void TickGates()
+    static float DigitalDpadX()
     {
-        float sx = StickAxisX();
-        float sy = StickAxisY();
-        float stickMag = Mathf.Max(Mathf.Abs(sx), Mathf.Abs(sy));
-        if (stickMag <= StickQuiet)
+        float x = 0f;
+        if (JoyHeld(BtnDpadLeft)) x -= 1f;
+        if (JoyHeld(BtnDpadRight)) x += 1f;
+        return Mathf.Clamp(x, -1f, 1f);
+    }
+
+    static float DigitalDpadY()
+    {
+        float y = 0f;
+        if (JoyHeld(BtnDpadDown)) y -= 1f;
+        if (JoyHeld(BtnDpadUp)) y += 1f;
+        return Mathf.Clamp(y, -1f, 1f);
+    }
+
+    static bool JoyHeld(int button) => Joy(button, down: false);
+    static bool JoyDown(int button) => Joy(button, down: true);
+
+    static bool Joy(int button, bool down)
+    {
+        if (button < 0 || button > 19) return false;
+        // JoystickButton0..19 and Joystick1..4Button0..19 are contiguous blocks.
+        if (Key(KeyCode.JoystickButton0, button, down)) return true;
+        if (Key(KeyCode.Joystick1Button0, button, down)) return true;
+        if (Key(KeyCode.Joystick2Button0, button, down)) return true;
+        if (Key(KeyCode.Joystick3Button0, button, down)) return true;
+        if (Key(KeyCode.Joystick4Button0, button, down)) return true;
+        return false;
+    }
+
+    static bool Key(KeyCode baseCode, int offset, bool down)
+    {
+        var code = (KeyCode)((int)baseCode + offset);
+        return down ? Input.GetKeyDown(code) : Input.GetKey(code);
+    }
+
+    static void TickStickArming()
+    {
+        if (AnyFaceOrShoulderHeld())
+            lastFaceOrShoulderTime = Time.unscaledTime;
+
+        // Peek axes ONLY for arming / diagnostics — never applied until armed.
+        float sx = PeekAxisRaw("GamepadStickX");
+        float sy = PeekAxisRaw("GamepadStickY");
+        float mag = Mathf.Max(Mathf.Abs(sx), Mathf.Abs(sy));
+
+        if (mag <= StickQuiet)
             stickSeenQuiet = true;
-        else if (stickSeenQuiet && stickMag >= StickDead)
-            stickArmed = true;
 
-        float dx = AxisRawSafe("DPadHorizontal");
-        float dy = AxisRawSafe("DPadVertical");
-        TickDpadAxis(dx, ref dpadXSeenQuiet, ref dpadXArmed, ref dpadXRejected, "DPadHorizontal");
-        TickDpadAxis(dy, ref dpadYSeenQuiet, ref dpadYArmed, ref dpadYRejected, "DPadVertical");
-    }
+        if (stickAnalogArmed) return;
+        if (!stickSeenQuiet) return;
 
-    static void TickDpadAxis(float raw, ref bool seenQuiet, ref bool armed, ref bool rejected, string name)
-    {
-        if (rejected) return;
-        float a = Mathf.Abs(raw);
-        if (a <= DpadQuiet)
+        bool pulse = mag >= StickArmPulse;
+        bool recentFace = (Time.unscaledTime - lastFaceOrShoulderTime) <= FaceWindow;
+        if (pulse || (recentFace && mag >= StickHardDead))
         {
-            seenQuiet = true;
-            return;
+            stickAnalogArmed = true;
+            Debug.Log("[RedlineGamepad] stick analog ARMED pulse=" + pulse + " face=" + recentFace +
+                      " mag=" + mag.ToString("0.00"));
         }
-        // Still non-quiet since load and never centered → treat as phantom stuck axis (false left).
-        if (!seenQuiet)
-        {
-            // Give a few frames? Immediate reject if strongly deflected without quiet.
-            if (a >= DpadPress)
-            {
-                rejected = true;
-                Debug.LogWarning("[RedlineGamepad] ignoring phantom " + name + " raw=" + raw.ToString("0.00") +
-                                 " (never quiet after load — common axis-5 false left)");
-            }
-            return;
-        }
-        if (a >= DpadPress)
-            armed = true;
     }
 
-    static float ReadDpadXArmed()
+    static bool AnyFaceOrShoulderHeld() =>
+        JoyHeld(0) || JoyHeld(1) || JoyHeld(2) || JoyHeld(3) || JoyHeld(4) || JoyHeld(5);
+
+    static float ArmedStickX()
     {
-        if (dpadXRejected || !dpadXArmed) return 0f;
-        float raw = AxisRawSafe("DPadHorizontal");
-        if (Mathf.Abs(raw) < DpadPress) return 0f;
-        return Mathf.Sign(raw);
+        if (!stickAnalogArmed) return 0f;
+        float v = PeekAxisRaw("GamepadStickX");
+        if (Mathf.Abs(v) < StickHardDead) return 0f;
+        return Mathf.Sign(v);
     }
 
-    static float ReadDpadYArmed()
+    static float ArmedStickY()
     {
-        if (dpadYRejected || !dpadYArmed) return 0f;
-        float raw = AxisRawSafe("DPadVertical");
-        if (Mathf.Abs(raw) < DpadPress) return 0f;
-        return Mathf.Sign(raw);
+        if (!stickAnalogArmed) return 0f;
+        float v = PeekAxisRaw("GamepadStickY");
+        if (Mathf.Abs(v) < StickHardDead) return 0f;
+        return Mathf.Sign(v);
     }
 
-    static float ReadStickXArmed()
+    static void LogAppliedLeft(float x)
     {
-        if (!stickArmed) return 0f;
-        return DeadzoneAnalog(StickAxisX(), StickDead);
+        if (x >= 0f) return;
+        if (Time.frameCount - lastApplyLogFrame < 60) return;
+        lastApplyLogFrame = Time.frameCount;
+        Debug.Log("[RedlineGamepad] applied LEFT move source=" + lastMoveSourceX);
     }
 
-    static float ReadStickYArmed()
+    /// <summary>Log axis phantoms that would have caused left if still trusted.</summary>
+    static void LogPhantomLeftSources()
     {
-        if (!stickArmed) return 0f;
-        return DeadzoneAnalog(StickAxisY(), StickDead);
-    }
+        if (Time.frameCount - lastPhantomLogFrame < 90) return;
 
-    static float StickAxisX() => AxisRawSafe("GamepadStickX");
-    static float StickAxisY() => AxisRawSafe("GamepadStickY");
+        float dpadAxis = PeekAxisRaw("DPadHorizontal");
+        float stickAxis = PeekAxisRaw("GamepadStickX");
+        float horiz = PeekAxisRaw("Horizontal");
 
-    static float DeadzoneAnalog(float v, float dead)
-    {
-        if (Mathf.Abs(v) <= dead) return 0f;
-        float sign = Mathf.Sign(v);
-        float mag = (Mathf.Abs(v) - dead) / (1f - dead);
-        return sign * Mathf.Clamp01(mag);
+        bool dpadPhantom = dpadAxis < -0.4f;
+        bool stickPhantom = !stickAnalogArmed && stickAxis < -0.4f;
+        bool horizPhantom = horiz < -0.4f && !Input.GetKey(KeyCode.A) && !Input.GetKey(KeyCode.LeftArrow);
+
+        if (!(dpadPhantom || stickPhantom || horizPhantom)) return;
+
+        lastPhantomLogFrame = Time.frameCount;
+        Debug.LogWarning(
+            "[RedlineGamepad] BLOCKED phantom LEFT (not in MoveX):" +
+            (dpadPhantom ? " DPadHorizontal=" + dpadAxis.ToString("0.00") : "") +
+            (stickPhantom ? " GamepadStickX=" + stickAxis.ToString("0.00") + "(unarmed)" : "") +
+            (horizPhantom ? " Horizontal=" + horiz.ToString("0.00") : "") +
+            " | MoveXSource=" + lastMoveSourceX);
     }
 
     static float ReadR2()
     {
-        float a = AxisSafe("GamepadR2");
-        if (a >= TriggerDown * 0.5f) return a;
-        // Do not use GamepadR2Alt (axis 2) — often right-stick X, not a trigger.
-        return a;
-    }
-
-    static float AxisRawSafe(string name)
-    {
-        try { return Input.GetAxisRaw(name); }
+        try { return Input.GetAxis("GamepadR2"); }
         catch { return 0f; }
     }
 
-    static float AxisSafe(string name)
+    static float PeekAxisRaw(string name)
     {
-        try { return Input.GetAxis(name); }
+        try { return Input.GetAxisRaw(name); }
         catch { return 0f; }
     }
 }
