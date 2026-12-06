@@ -360,7 +360,14 @@ public class Level4CityBuilder : MonoBehaviour
             farI++;
         }
 
-        // Nearer BG: steel mesh fence + palms
+        // Nearer BG: palms first (behind), then steel mesh fence in front.
+        int palmI = 0;
+        for (float px = artMin + 6f; px < artMax - 4f; px += Random.Range(7f, 11f))
+        {
+            CreatePalm($"Palm_{palmI}", px, GroundTopY);
+            palmI++;
+        }
+
         float meshY = 2.1f;
         var mesh = CreateSprite("SteelMesh", new Vector3(artCx, meshY, 1.05f), Vector3.one,
             GreyboxSpriteUtil.White, SteelMesh);
@@ -389,36 +396,30 @@ public class Level4CityBuilder : MonoBehaviour
             wsr.size = new Vector2(artW + 4f, 0.04f);
             wsr.sortingOrder = -5;
         }
-
-        int palmI = 0;
-        for (float px = artMin + 6f; px < artMax - 4f; px += Random.Range(7f, 11f))
-        {
-            CreatePalm($"Palm_{palmI}", px, GroundTopY);
-            palmI++;
-        }
     }
 
     void CreatePalm(string name, float x, float groundY)
     {
+        // Behind steel mesh: lower sortingOrder + further +Z than fence (mesh ≈ -6/-5 @ z≈1.05).
         float trunkH = Random.Range(2.6f, 3.6f);
-        var trunk = CreateSprite(name + "_Trunk", new Vector3(x, groundY + trunkH * 0.5f, 0.9f),
+        var trunk = CreateSprite(name + "_Trunk", new Vector3(x, groundY + trunkH * 0.5f, 1.22f),
             Vector3.one, GreyboxSpriteUtil.White, PalmTrunk);
         var tsr = trunk.GetComponent<SpriteRenderer>();
         tsr.drawMode = SpriteDrawMode.Tiled;
         tsr.size = new Vector2(0.28f, trunkH);
-        tsr.sortingOrder = -4;
+        tsr.sortingOrder = -12;
 
         float crownY = groundY + trunkH + 0.15f;
         for (int i = 0; i < 5; i++)
         {
             float ang = -50f + i * 25f;
-            var frond = CreateSprite($"{name}_Frond{i}", new Vector3(x, crownY, 0.88f),
+            var frond = CreateSprite($"{name}_Frond{i}", new Vector3(x, crownY, 1.20f),
                 Vector3.one, GreyboxSpriteUtil.White, PalmGreen);
             frond.transform.localRotation = Quaternion.Euler(0f, 0f, ang);
             var fsr = frond.GetComponent<SpriteRenderer>();
             fsr.drawMode = SpriteDrawMode.Tiled;
             fsr.size = new Vector2(1.55f, 0.22f);
-            fsr.sortingOrder = -3;
+            fsr.sortingOrder = -11;
         }
     }
 
