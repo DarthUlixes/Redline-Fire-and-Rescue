@@ -48,6 +48,7 @@ public class Level3Director : MonoBehaviour
     string body = "";
     bool showDialogue;
     bool showContinuePrompt;
+    bool showClimbPrompt;
     bool enterFinishesLine;
     float phaseEnter;
     int endButtonFocus;
@@ -276,6 +277,7 @@ public class Level3Director : MonoBehaviour
         phaseEnter = Time.time;
         showDialogue = false;
         showContinuePrompt = false;
+        showClimbPrompt = false;
         enterFinishesLine = false;
         title = "Beatriz";
         body = "";
@@ -284,8 +286,10 @@ public class Level3Director : MonoBehaviour
         {
             case Phase.Intro:
                 FreezeCombatForDialogue();
-                ShowBeatrizLine(
-                    "Nivel 3 — Fábrica. Traes Extintor Clase B cargado [4]. Alterna Clase A/B, rescata 2 civiles en el piso y el incendio grande es Clase A. Escaleras [W/S]: arriba hay un civil en peligro — intenta salvarlo antes de que sea tarde.");
+                showClimbPrompt = true;
+                ShowBeatrizLine(RedlinePromptIcons.PreferPad
+                    ? "Nivel 3 — Fábrica. Traes Extintor Clase B. Alterna Clase A/B, rescata 2 civiles en el piso y el incendio grande es Clase A. Escaleras: stick arriba/abajo — arriba hay un civil en peligro; intenta salvarlo a tiempo."
+                    : "Nivel 3 — Fábrica. Traes Extintor Clase B cargado [4]. Alterna Clase A/B, rescata 2 civiles en el piso y el incendio grande es Clase A. Escaleras [W/S]: arriba hay un civil en peligro — intenta salvarlo antes de que sea tarde.");
                 break;
             case Phase.ClearGround:
                 UnlockFullCombat();
@@ -294,8 +298,10 @@ public class Level3Director : MonoBehaviour
                 break;
             case Phase.DoorOpen:
                 UnlockFullCombat();
-                ShowBeatrizLine(
-                    "¡Puerta libre! Adentro hay más focos, obstáculos y dos civiles. Hay escaleras al mezanine: intenta salvar al civil de arriba antes de que sea tarde. Tanque O2 +50 antes de subir.");
+                showClimbPrompt = true;
+                ShowBeatrizLine(RedlinePromptIcons.PreferPad
+                    ? "¡Puerta libre! Adentro hay más focos, obstáculos y dos civiles. Hay escaleras al mezanine: intenta salvar al civil de arriba a tiempo. Tanque O2 +50 antes de subir."
+                    : "¡Puerta libre! Adentro hay más focos, obstáculos y dos civiles. Hay escaleras al mezanine: intenta salvar al civil de arriba antes de que sea tarde. Tanque O2 +50 antes de subir.");
                 break;
             case Phase.RescueAndClear:
                 UnlockFullCombat();
@@ -459,7 +465,9 @@ public class Level3Director : MonoBehaviour
         float textW = w - pad * 2f - (hasPortrait ? 66f : 0f);
         var bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         float bodyH = Mathf.Max(48f, bodyStyle.CalcHeight(new GUIContent(body), textW) + 4f);
-        float promptH = showContinuePrompt ? 30f : 0f;
+        float climbH = showClimbPrompt ? 28f : 0f;
+        float contH = showContinuePrompt ? 28f : 0f;
+        float promptH = climbH + contH;
         float h = pad + 22f + bodyH + promptH + pad;
         if (hasPortrait) h = Mathf.Max(h, 56f + pad * 2f + promptH);
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
@@ -478,8 +486,46 @@ public class Level3Director : MonoBehaviour
         bodyStyle.normal.textColor = RedlineUiCards.CreamText;
         GUI.Label(new Rect(textLeft, rect.y + 30f, textWTitle, bodyH), body, bodyStyle);
 
+        float promptY = rect.yMax - pad - promptH;
+        if (showClimbPrompt)
+        {
+            DrawClimbOprime(textLeft, promptY);
+            promptY += climbH;
+        }
         if (showContinuePrompt)
-            DrawEnterOprime(textLeft, rect.yMax - pad - 26f);
+            DrawEnterOprime(textLeft, promptY);
+    }
+
+    /// <summary>Stairs teach: keyboard [W]↑, or DualShock L-stick icon + ↑.</summary>
+    void DrawClimbOprime(float x, float y)
+    {
+        const float keyH = 24f;
+        var labelStyle = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 12,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft
+        };
+        float cursor = x;
+        GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+        const string prefix = "Subir:";
+        float prefixW = labelStyle.CalcSize(new GUIContent(prefix)).x + 4f;
+        GUI.Label(new Rect(cursor, y, prefixW, keyH), prefix, labelStyle);
+        cursor += prefixW;
+        GUI.color = Color.white;
+
+        if (RedlinePromptIcons.PreferPad)
+        {
+            cursor = RedlinePromptIcons.Draw(cursor, y, keyH, RedlinePromptIcons.StickL);
+            GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+            GUI.Label(new Rect(cursor, y, 80f, keyH), "↑  escaleras", labelStyle);
+        }
+        else
+        {
+            GUI.color = new Color(0.92f, 0.95f, 1f, 1f);
+            GUI.Label(new Rect(cursor, y, 120f, keyH), "[W]↑  escaleras", labelStyle);
+        }
+        GUI.color = Color.white;
     }
 
     void DrawEnterOprime(float x, float y)

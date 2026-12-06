@@ -231,7 +231,7 @@ public class CombatHUD : MonoBehaviour
 
         RedlinePromptIcons.Ensure();
         Texture2D[] icons = { iconManguera, iconExtintor, iconHacha, iconClaseB };
-        // Pad: L1 on slot 1, R2 on slot 4 only (null = hide). Keyboard: 1–4 key PNGs.
+        // Pad: L1 on slot 1, R1 on slot 4 only (null = hide). Keyboard: 1–4 key PNGs.
         bool preferPad = RedlinePromptIcons.PreferPad;
         Texture2D[] keyIcons = preferPad
             ? new[]
@@ -298,7 +298,7 @@ public class CombatHUD : MonoBehaviour
                 GUI.DrawTexture(new Rect(ix, slot.y + 6f, ToolIconSize, ToolIconSize), icons[i], ScaleMode.ScaleToFit, true);
             }
 
-            // Keyboard: key PNG / digit. Pad: L1 on slot1, R2 on slot4; slots 2/3 blank.
+            // Keyboard: key PNG / digit. Pad: L1 on slot1, R1 on slot4; slots 2/3 blank.
             Texture2D keyTex = i < keyIcons.Length ? keyIcons[i] : null;
             if (keyTex != null)
             {

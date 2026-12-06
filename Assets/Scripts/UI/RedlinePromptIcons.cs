@@ -57,9 +57,9 @@ public static class RedlinePromptIcons
                 _ => null
             };
         }
-        // DualShock HUD: L1 on slot 1 only, R2 on slot 4 only; hide on slots 2/3.
+        // DualShock HUD: L1 on slot 1 only, R1 on slot 4 only; hide on slots 2/3.
         if (index0 == 0) return btnL1;
-        if (index0 == 3) return btnR2;
+        if (index0 == 3) return btnR1;
         return null;
     }
 

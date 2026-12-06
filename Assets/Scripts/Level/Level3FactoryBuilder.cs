@@ -430,6 +430,7 @@ public class Level3FactoryBuilder : MonoBehaviour
         tm.text = "ESCALERAS\n[W]↑ [S]↓";
         var mr = tip.GetComponent<MeshRenderer>();
         if (mr != null) mr.sortingOrder = 18;
+        tip.AddComponent<ClimbPromptWorldTip>().Bind(tm);
         return go;
     }
 
