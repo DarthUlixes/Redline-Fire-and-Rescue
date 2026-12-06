@@ -4,13 +4,13 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// Menu: Redline → Setup Level 4 Secret City (La balada de Beatriz) — RFR-57
+/// Menu: Redline → Setup Level 4 Secret City (Balada) — RFR-57
 /// </summary>
 public static class Level4CitySetup
 {
     public const string ScenePath = "Assets/Scenes/Level4_SecretCity.unity";
 
-    [MenuItem("Redline/Setup Level 4 Secret City (La balada de Beatriz)")]
+    [MenuItem("Redline/Setup Level 4 Secret City (Balada)")]
     public static void Setup()
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

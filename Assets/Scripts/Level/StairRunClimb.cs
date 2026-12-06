@@ -35,13 +35,14 @@ public class StairRunClimb : MonoBehaviour
 
         treadTopY = new float[steps];
         treadCenterX = new float[steps];
-        float stepH = midFloorY / steps;
+        float rise = Mathf.Max(0.5f, midFloorY - groundTopY);
+        float stepH = rise / steps;
         MinX = float.MaxValue;
         MaxX = float.MinValue;
 
         for (int i = 0; i < steps; i++)
         {
-            float top = (i + 1) * stepH;
+            float top = groundTopY + (i + 1) * stepH;
             float cx = stairAnchorX + riseDir * ((i + 0.5f) * stepPitchX - 0.15f);
             treadTopY[i] = top;
             treadCenterX[i] = cx;

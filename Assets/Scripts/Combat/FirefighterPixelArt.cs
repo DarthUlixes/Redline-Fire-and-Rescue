@@ -25,6 +25,11 @@ public static class FirefighterPixelArt
     static readonly Color Mask = new Color(0.16f, 0.16f, 0.18f);
     static readonly Color MaskMid = new Color(0.28f, 0.28f, 0.30f);
     static readonly Color MaskLens = new Color(0.20f, 0.30f, 0.36f);
+    static readonly Color Skin = new Color(0.72f, 0.48f, 0.34f);
+    static readonly Color SkinHi = new Color(0.86f, 0.62f, 0.46f);
+    static readonly Color SkinSh = new Color(0.52f, 0.32f, 0.22f);
+    static readonly Color Hair = new Color(0.12f, 0.08f, 0.07f);
+    static readonly Color HairHi = new Color(0.28f, 0.18f, 0.14f);
     static readonly Color LensGlint = new Color(0.55f, 0.72f, 0.78f, 0.85f);
     static readonly Color Tank = new Color(0.94f, 0.80f, 0.14f);
     static readonly Color TankMid = new Color(0.82f, 0.66f, 0.10f);
@@ -74,6 +79,16 @@ public static class FirefighterPixelArt
     static Sprite stream, fog, plume;
     static bool ready;
 
+    // Beatriz combat look: no gas mask / open face (Balada).
+    static Sprite[] walkOpen;
+    static Sprite[] axeWalkOpen;
+    static Sprite[] extWalkOpen;
+    static Sprite hoseFwdOpen, hoseUpOpen, hoseDownOpen;
+    static Sprite extFwdOpen, extUpOpen, extDownOpen;
+    static Sprite axeIdleOpen, axeSwingOpen;
+    static Sprite collapseOpen;
+    static bool readyOpen;
+
     public static Sprite Walk(int i)
     {
         Ensure();
@@ -102,6 +117,19 @@ public static class FirefighterPixelArt
     public static Sprite AxeIdle { get { Ensure(); return axeIdle; } }
     public static Sprite AxeSwing { get { Ensure(); return axeSwing; } }
     public static Sprite Collapse { get { Ensure(); return collapse; } }
+
+    public static Sprite WalkOpen(int i) { EnsureOpen(); return walkOpen[Mathf.Clamp(i, 0, walkOpen.Length - 1)]; }
+    public static Sprite AxeWalkOpen(int i) { EnsureOpen(); return axeWalkOpen[Mathf.Clamp(i, 0, axeWalkOpen.Length - 1)]; }
+    public static Sprite ExtWalkOpen(int i) { EnsureOpen(); return extWalkOpen[Mathf.Clamp(i, 0, extWalkOpen.Length - 1)]; }
+    public static Sprite HoseForwardOpen { get { EnsureOpen(); return hoseFwdOpen; } }
+    public static Sprite HoseUpOpen { get { EnsureOpen(); return hoseUpOpen; } }
+    public static Sprite HoseDownOpen { get { EnsureOpen(); return hoseDownOpen; } }
+    public static Sprite ExtForwardOpen { get { EnsureOpen(); return extFwdOpen; } }
+    public static Sprite ExtUpOpen { get { EnsureOpen(); return extUpOpen; } }
+    public static Sprite ExtDownOpen { get { EnsureOpen(); return extDownOpen; } }
+    public static Sprite AxeIdleOpen { get { EnsureOpen(); return axeIdleOpen; } }
+    public static Sprite AxeSwingOpen { get { EnsureOpen(); return axeSwingOpen; } }
+    public static Sprite CollapseOpen { get { EnsureOpen(); return collapseOpen; } }
     public static Sprite WaterStream { get { Ensure(); return stream; } }
     public static Sprite WaterFog { get { Ensure(); return fog; } }
     public static Sprite ExtPlume { get { Ensure(); return plume; } }
@@ -151,27 +179,51 @@ public static class FirefighterPixelArt
         extWalk = new Sprite[5];
         for (int i = 0; i < 5; i++)
         {
-            walk[i] = BuildPose(AimKind.HoseFwd, i, true);
-            axeWalk[i] = BuildPose(AimKind.AxeIdle, i, true);
-            extWalk[i] = BuildPose(AimKind.ExtFwd, i, true);
+            walk[i] = BuildPose(AimKind.HoseFwd, i, true, false);
+            axeWalk[i] = BuildPose(AimKind.AxeIdle, i, true, false);
+            extWalk[i] = BuildPose(AimKind.ExtFwd, i, true, false);
         }
-        hoseFwd = BuildPose(AimKind.HoseFwd, 0, false);
-        hoseUp = BuildPose(AimKind.HoseUp, 0, false);
-        hoseDown = BuildPose(AimKind.HoseDown, 0, false);
-        extFwd = BuildPose(AimKind.ExtFwd, 0, false);
-        extUp = BuildPose(AimKind.ExtUp, 0, false);
-        extDown = BuildPose(AimKind.ExtDown, 0, false);
-        axeIdle = BuildPose(AimKind.AxeIdle, 0, false);
-        axeSwing = BuildPose(AimKind.AxeSwing, 0, false);
+        hoseFwd = BuildPose(AimKind.HoseFwd, 0, false, false);
+        hoseUp = BuildPose(AimKind.HoseUp, 0, false, false);
+        hoseDown = BuildPose(AimKind.HoseDown, 0, false, false);
+        extFwd = BuildPose(AimKind.ExtFwd, 0, false, false);
+        extUp = BuildPose(AimKind.ExtUp, 0, false, false);
+        extDown = BuildPose(AimKind.ExtDown, 0, false, false);
+        axeIdle = BuildPose(AimKind.AxeIdle, 0, false, false);
+        axeSwing = BuildPose(AimKind.AxeSwing, 0, false, false);
         collapse = BuildCollapse();
         stream = BuildStream();
         fog = BuildFog();
         plume = BuildPlume();
     }
 
+    static void EnsureOpen()
+    {
+        if (readyOpen) return;
+        readyOpen = true;
+        walkOpen = new Sprite[5];
+        axeWalkOpen = new Sprite[5];
+        extWalkOpen = new Sprite[5];
+        for (int i = 0; i < 5; i++)
+        {
+            walkOpen[i] = BuildPose(AimKind.HoseFwd, i, true, true);
+            axeWalkOpen[i] = BuildPose(AimKind.AxeIdle, i, true, true);
+            extWalkOpen[i] = BuildPose(AimKind.ExtFwd, i, true, true);
+        }
+        hoseFwdOpen = BuildPose(AimKind.HoseFwd, 0, false, true);
+        hoseUpOpen = BuildPose(AimKind.HoseUp, 0, false, true);
+        hoseDownOpen = BuildPose(AimKind.HoseDown, 0, false, true);
+        extFwdOpen = BuildPose(AimKind.ExtFwd, 0, false, true);
+        extUpOpen = BuildPose(AimKind.ExtUp, 0, false, true);
+        extDownOpen = BuildPose(AimKind.ExtDown, 0, false, true);
+        axeIdleOpen = BuildPose(AimKind.AxeIdle, 0, false, true);
+        axeSwingOpen = BuildPose(AimKind.AxeSwing, 0, false, true);
+        collapseOpen = BuildCollapse(); // same silhouette; mask not visible in collapse
+    }
+
     enum AimKind { HoseFwd, HoseUp, HoseDown, ExtFwd, ExtUp, ExtDown, AxeIdle, AxeSwing }
 
-    static Sprite BuildPose(AimKind kind, int walkPhase, bool walking)
+    static Sprite BuildPose(AimKind kind, int walkPhase, bool walking, bool openFace)
     {
         int w = CW, h = CH;
         var px = new Color[w * h];
@@ -202,7 +254,7 @@ public static class FirefighterPixelArt
 
         int ty = baseY + 36;
         DrawCoat(px, w, h, 40, ty);
-        DrawTank(px, w, h, 18, ty + 4);
+        DrawTank(px, w, h, 18, ty + 4, withMaskHose: !openFace);
 
         if (hose)
         {
@@ -212,7 +264,7 @@ public static class FirefighterPixelArt
         }
 
         int hy = ty + 38;
-        DrawHead(px, w, h, 52, hy);
+        DrawHead(px, w, h, 52, hy, openFace);
 
         int armY = ty + 12 + aim * 6;
         if (swinging) armY = ty + 2;
@@ -226,7 +278,8 @@ public static class FirefighterPixelArt
         else
             DrawExtinguisher(px, w, h, 84, armY - 8 + aim * 4, aim);
 
-        return ToSprite(px, w, h, "PixelFF_" + kind + "_w" + walkPhase, Ppu, new Vector2(0.48f, 0.03f));
+        string tag = openFace ? "PixelBea_" : "PixelFF_";
+        return ToSprite(px, w, h, tag + kind + "_w" + walkPhase, Ppu, new Vector2(0.48f, 0.03f));
     }
 
     static void DrawBoot(Color[] px, int w, int h, int x, int y, bool rear)
@@ -271,7 +324,7 @@ public static class FirefighterPixelArt
         Rect(px, w, h, x + 2, y + 36, 40, 2, OliveHi);
     }
 
-    static void DrawTank(Color[] px, int w, int h, int x, int y)
+    static void DrawTank(Color[] px, int w, int h, int x, int y, bool withMaskHose = true)
     {
         RectO(px, w, h, x, y, 20, 36, TankMid, Outline);
         Rect(px, w, h, x + 2, y + 2, 8, 32, TankHi);
@@ -286,21 +339,40 @@ public static class FirefighterPixelArt
         RectO(px, w, h, x + 4, y + 32, 12, 8, Nozzle, Outline);
         Rect(px, w, h, x + 6, y + 34, 8, 4, NozzleDark);
         Rect(px, w, h, x + 8, y + 36, 4, 3, NozzleHi);
-        // Breathing tube to mask
-        ThickLine(px, w, h, x + 14, y + 28, x + 42, y + 36, 3, Mask, MaskMid);
-        RectO(px, w, h, x + 40, y + 34, 6, 6, MaskMid, Outline);
+        if (withMaskHose)
+        {
+            // Breathing tube to mask
+            ThickLine(px, w, h, x + 14, y + 28, x + 42, y + 36, 3, Mask, MaskMid);
+            RectO(px, w, h, x + 40, y + 34, 6, 6, MaskMid, Outline);
+        }
     }
 
-    static void DrawHead(Color[] px, int w, int h, int x, int y)
+    static void DrawHead(Color[] px, int w, int h, int x, int y, bool openFace = false)
     {
-        // Facepiece
-        RectO(px, w, h, x + 4, y, 28, 20, Mask, Outline);
-        Rect(px, w, h, x + 6, y + 2, 10, 16, MaskMid);
-        RectO(px, w, h, x + 10, y + 4, 16, 10, MaskLens, Outline);
-        Rect(px, w, h, x + 12, y + 6, 5, 4, LensGlint);
-        Rect(px, w, h, x + 20, y + 8, 3, 2, LensGlint);
-        // Side straps
-        Rect(px, w, h, x + 2, y + 8, 4, 8, MaskMid);
+        if (openFace)
+        {
+            // Open face (no gas mask) — Beatriz Balada look; helmet + ponytail.
+            RectO(px, w, h, x + 6, y, 24, 18, Skin, Outline);
+            Rect(px, w, h, x + 8, y + 2, 10, 14, SkinHi);
+            Rect(px, w, h, x + 18, y + 4, 8, 12, SkinSh);
+            Rect(px, w, h, x + 12, y + 8, 3, 3, Outline); // eye
+            Rect(px, w, h, x + 20, y + 8, 3, 3, Outline);
+            // Ponytail behind helmet
+            RectO(px, w, h, x - 6, y + 10, 10, 18, Hair, Outline);
+            Rect(px, w, h, x - 4, y + 12, 6, 12, HairHi);
+            RectO(px, w, h, x - 8, y + 22, 8, 10, Hair, Outline);
+        }
+        else
+        {
+            // Facepiece
+            RectO(px, w, h, x + 4, y, 28, 20, Mask, Outline);
+            Rect(px, w, h, x + 6, y + 2, 10, 16, MaskMid);
+            RectO(px, w, h, x + 10, y + 4, 16, 10, MaskLens, Outline);
+            Rect(px, w, h, x + 12, y + 6, 5, 4, LensGlint);
+            Rect(px, w, h, x + 20, y + 8, 3, 2, LensGlint);
+            // Side straps
+            Rect(px, w, h, x + 2, y + 8, 4, 8, MaskMid);
+        }
         // Helmet
         RectO(px, w, h, x, y + 12, 36, 24, HelmetMid, Outline);
         Rect(px, w, h, x + 2, y + 16, 20, 16, Helmet);

@@ -12,7 +12,7 @@ public class MainMenuController : MonoBehaviour
     public const string Level2Scene = "Level2_House";
     public const string Level3Scene = "Level3_Factory";
     public const string Level4Scene = "Level4_SecretCity";
-    public const string Level4DisplayName = Level4CityBuilder.DisplayName; // La balada de Beatriz
+    public const string Level4DisplayName = Level4CityBuilder.DisplayName; // Balada
     const string SecretUnlockPref = "RFR57_SecretCityUnlocked";
     const int SecretTitleClicksNeeded = 10;
 

@@ -11,6 +11,7 @@ public class FirefighterVisualController : MonoBehaviour
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] float walkFps = 9f;
     [SerializeField] float visualScale = FirefighterPixelArt.RecommendedVisualScale;
+    [SerializeField] bool beatrizNoMask;
 
     SpriteRenderer sr;
     float walkTimer;
@@ -22,10 +23,19 @@ public class FirefighterVisualController : MonoBehaviour
         combat = combatCtrl;
     }
 
+    /// <summary>Balada Beatriz: open face, no gas mask.</summary>
+    public void SetBeatrizNoMask(bool on)
+    {
+        beatrizNoMask = on;
+        if (sr == null) sr = GetComponent<SpriteRenderer>();
+        if (sr != null)
+            sr.sprite = on ? FirefighterPixelArt.HoseForwardOpen : FirefighterPixelArt.HoseForward;
+    }
+
     void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
-        sr.sprite = FirefighterPixelArt.HoseForward;
+        sr.sprite = beatrizNoMask ? FirefighterPixelArt.HoseForwardOpen : FirefighterPixelArt.HoseForward;
         transform.localScale = new Vector3(visualScale, visualScale, 1f);
     }
 
@@ -46,7 +56,7 @@ public class FirefighterVisualController : MonoBehaviour
 
         if (lost)
         {
-            sr.sprite = FirefighterPixelArt.Collapse;
+            sr.sprite = beatrizNoMask ? FirefighterPixelArt.CollapseOpen : FirefighterPixelArt.Collapse;
             return;
         }
 
@@ -57,10 +67,11 @@ public class FirefighterVisualController : MonoBehaviour
         bool spraying = combat != null && (combat.IsSpraying || (eq != null && eq.IsUsing && !axe));
         float aim = combat != null ? combat.AimPitch : 0f;
         bool hose = eq == null || eq.ActiveTool == ToolKind.Hose;
+        bool open = beatrizNoMask;
 
         if (axe && combat != null && combat.IsSwingingAxe)
         {
-            sr.sprite = FirefighterPixelArt.AxeSwing;
+            sr.sprite = open ? FirefighterPixelArt.AxeSwingOpen : FirefighterPixelArt.AxeSwing;
             return;
         }
 
@@ -68,15 +79,15 @@ public class FirefighterVisualController : MonoBehaviour
         {
             if (hose)
             {
-                if (aim > 0.2f) sr.sprite = FirefighterPixelArt.HoseUp;
-                else if (aim < -0.2f) sr.sprite = FirefighterPixelArt.HoseDown;
-                else sr.sprite = FirefighterPixelArt.HoseForward;
+                if (aim > 0.2f) sr.sprite = open ? FirefighterPixelArt.HoseUpOpen : FirefighterPixelArt.HoseUp;
+                else if (aim < -0.2f) sr.sprite = open ? FirefighterPixelArt.HoseDownOpen : FirefighterPixelArt.HoseDown;
+                else sr.sprite = open ? FirefighterPixelArt.HoseForwardOpen : FirefighterPixelArt.HoseForward;
             }
             else
             {
-                if (aim > 0.2f) sr.sprite = FirefighterPixelArt.ExtUp;
-                else if (aim < -0.2f) sr.sprite = FirefighterPixelArt.ExtDown;
-                else sr.sprite = FirefighterPixelArt.ExtForward;
+                if (aim > 0.2f) sr.sprite = open ? FirefighterPixelArt.ExtUpOpen : FirefighterPixelArt.ExtUp;
+                else if (aim < -0.2f) sr.sprite = open ? FirefighterPixelArt.ExtDownOpen : FirefighterPixelArt.ExtDown;
+                else sr.sprite = open ? FirefighterPixelArt.ExtForwardOpen : FirefighterPixelArt.ExtForward;
             }
             return;
         }
@@ -93,16 +104,18 @@ public class FirefighterVisualController : MonoBehaviour
                 walkTimer -= 1f;
                 walkFrame = (walkFrame + 1) % 5;
             }
-            if (axe) sr.sprite = FirefighterPixelArt.AxeWalk(walkFrame);
-            else if (extinguisher) sr.sprite = FirefighterPixelArt.ExtWalk(walkFrame);
-            else sr.sprite = FirefighterPixelArt.Walk(walkFrame);
+            if (axe) sr.sprite = open ? FirefighterPixelArt.AxeWalkOpen(walkFrame) : FirefighterPixelArt.AxeWalk(walkFrame);
+            else if (extinguisher) sr.sprite = open ? FirefighterPixelArt.ExtWalkOpen(walkFrame) : FirefighterPixelArt.ExtWalk(walkFrame);
+            else sr.sprite = open ? FirefighterPixelArt.WalkOpen(walkFrame) : FirefighterPixelArt.Walk(walkFrame);
         }
         else
         {
             walkFrame = 0;
-            if (axe) sr.sprite = FirefighterPixelArt.AxeIdle;
-            else if (extinguisher) sr.sprite = FirefighterPixelArt.ExtForward;
-            else sr.sprite = hose ? FirefighterPixelArt.HoseForward : FirefighterPixelArt.ExtForward;
+            if (axe) sr.sprite = open ? FirefighterPixelArt.AxeIdleOpen : FirefighterPixelArt.AxeIdle;
+            else if (extinguisher) sr.sprite = open ? FirefighterPixelArt.ExtForwardOpen : FirefighterPixelArt.ExtForward;
+            else sr.sprite = hose
+                ? (open ? FirefighterPixelArt.HoseForwardOpen : FirefighterPixelArt.HoseForward)
+                : (open ? FirefighterPixelArt.ExtForwardOpen : FirefighterPixelArt.ExtForward);
         }
     }
 }
