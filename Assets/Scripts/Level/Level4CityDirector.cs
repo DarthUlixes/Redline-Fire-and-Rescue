@@ -3,7 +3,8 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// RFR-57 secret city: Dante flees, Beatriz briefs chaos, then combat unlocks.
-/// Win when all fires (incl. bosses) are out. Spanish UI.
+/// When Virgilio’s cafeteria fire is out (all fires clear), Dante appears with praise.
+/// Spanish UI.
 /// </summary>
 public class Level4CityDirector : MonoBehaviour
 {
@@ -12,17 +13,21 @@ public class Level4CityDirector : MonoBehaviour
         IntroFlee,
         IntroDialogue,
         Combat,
+        DantePraise,
         Success,
         Defeat
     }
 
     const string LineIntro =
         "¡La ciudad es un caos! Dante va por otro flanco — nos toca a nosotros apagar estos incendios antes de que se lleven más vidas.";
+    const string LineDantePraise = "¡Buen trabajo!";
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource[] allFires;
+    [SerializeField] FireSource virgilioBoss;
     [SerializeField] DanteFleeRunner danteFlee;
     [SerializeField] Texture2D beatrizPortrait;
+    [SerializeField] Texture2D dantePortrait;
     [SerializeField] Texture2D iconKeyEnter;
 
     Phase phase = Phase.IntroFlee;
@@ -32,14 +37,18 @@ public class Level4CityDirector : MonoBehaviour
     bool showDialogue;
     bool showContinuePrompt;
     bool endLogged;
+    GameObject dantePraiseGo;
 
-    public void Bind(FirefighterCombatController c, FireSource[] fires, DanteFleeRunner dante)
+    public void Bind(FirefighterCombatController c, FireSource[] fires, DanteFleeRunner dante, FireSource virgilio)
     {
         combat = c;
         allFires = fires;
+        virgilioBoss = virgilio;
         danteFlee = dante;
         if (beatrizPortrait == null)
             beatrizPortrait = Resources.Load<Texture2D>("UI/BeatrizPortrait");
+        if (dantePortrait == null)
+            dantePortrait = Resources.Load<Texture2D>("UI/DantePortrait");
         if (iconKeyEnter == null)
             iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
         Enter(Phase.IntroFlee);
@@ -49,7 +58,8 @@ public class Level4CityDirector : MonoBehaviour
     {
         if (combat == null) return;
 
-        if (phase == Phase.Combat || phase == Phase.IntroDialogue || phase == Phase.IntroFlee)
+        if (phase == Phase.Combat || phase == Phase.IntroDialogue || phase == Phase.IntroFlee ||
+            phase == Phase.DantePraise)
         {
             if (combat.Heat != null && combat.Heat.Failed ||
                 combat.Oxygen != null && combat.Oxygen.Failed)
@@ -62,7 +72,6 @@ public class Level4CityDirector : MonoBehaviour
         switch (phase)
         {
             case Phase.IntroFlee:
-                // Dante already fleeing; brief beat then dialogue.
                 if (Time.time - phaseEnter >= 1.1f)
                     Enter(Phase.IntroDialogue);
                 break;
@@ -73,7 +82,16 @@ public class Level4CityDirector : MonoBehaviour
                     Enter(Phase.Combat);
                 break;
             case Phase.Combat:
-                if (AllFiresOut())
+                // End beat: cafeteria (and all fires) out → Dante appears with praise.
+                if (VirgilioOut() && AllFiresOut())
+                    Enter(Phase.DantePraise);
+                break;
+            case Phase.DantePraise:
+                if (showContinuePrompt &&
+                    (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
+                     Input.GetKeyDown(KeyCode.Space)))
+                    Enter(Phase.Success);
+                else if (Time.time - phaseEnter >= 4.5f)
                     Enter(Phase.Success);
                 break;
             case Phase.Success:
@@ -81,6 +99,8 @@ public class Level4CityDirector : MonoBehaviour
                 break;
         }
     }
+
+    bool VirgilioOut() => virgilioBoss == null || virgilioBoss.IsExtinguished;
 
     bool AllFiresOut()
     {
@@ -111,7 +131,6 @@ public class Level4CityDirector : MonoBehaviour
                 break;
             case Phase.IntroDialogue:
                 FreezeCombat();
-                // Dante should already be gone / nearly off-screen — hide leftover.
                 if (danteFlee != null)
                 {
                     var go = danteFlee.gameObject;
@@ -128,11 +147,20 @@ public class Level4CityDirector : MonoBehaviour
                 UnlockCombat();
                 showDialogue = false;
                 break;
+            case Phase.DantePraise:
+                FreezeCombat();
+                SpawnDanteAtVirgilio();
+                title = "Dante";
+                body = LineDantePraise;
+                showDialogue = true;
+                showContinuePrompt = true;
+                GameplaySfx.NotifyBeatrizRadio(body);
+                break;
             case Phase.Success:
                 FreezeCombat();
                 LevelMedals.Evaluate(combat);
-                title = "Beatriz";
-                body = "¡Virgilio's a salvo y la ciudad bajo control! Gran trabajo.";
+                title = "Dante";
+                body = LineDantePraise;
                 showDialogue = true;
                 showContinuePrompt = false;
                 GameplaySfx.NotifyLevelClear();
@@ -148,6 +176,37 @@ public class Level4CityDirector : MonoBehaviour
                 break;
         }
     }
+
+    void SpawnDanteAtVirgilio()
+    {
+        if (dantePraiseGo != null) return;
+        Vector3 pos = virgilioBoss != null
+            ? virgilioBoss.transform.position + new Vector3(-3.2f, 0f, 0f)
+            : new Vector3(BossFallbackX(), 0.02f, 0f);
+        pos.y = 0.02f;
+
+        dantePraiseGo = new GameObject("DantePraise");
+        dantePraiseGo.transform.SetParent(transform, false);
+        dantePraiseGo.transform.position = pos;
+
+        float visScale = FirefighterPixelArt.RecommendedVisualScale;
+        var visual = new GameObject("Visual");
+        visual.transform.SetParent(dantePraiseGo.transform, false);
+        visual.transform.localScale = new Vector3(visScale, visScale, 1f);
+        var sr = visual.AddComponent<SpriteRenderer>();
+        sr.sprite = FirefighterPixelArt.Walk(0);
+        sr.sortingOrder = 12;
+        sr.flipX = false;
+
+        // Seat feet on ground using sprite bounds.
+        if (sr.sprite != null)
+        {
+            float bottom = sr.bounds.min.y;
+            dantePraiseGo.transform.position += new Vector3(0f, 0f - bottom, 0f);
+        }
+    }
+
+    static float BossFallbackX() => 310f;
 
     void FreezeCombat()
     {
@@ -201,7 +260,10 @@ public class Level4CityDirector : MonoBehaviour
     {
         float w = Mathf.Min(560f, Screen.width - 240f);
         float pad = 10f;
-        bool hasPortrait = beatrizPortrait != null && title == "Beatriz";
+        Texture2D portrait = null;
+        if (title == "Beatriz") portrait = beatrizPortrait;
+        else if (title == "Dante") portrait = dantePortrait;
+        bool hasPortrait = portrait != null;
         float textW = w - pad * 2f - (hasPortrait ? 66f : 0f);
         var bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
         bodyStyle.normal.textColor = RedlineUiCards.CreamText;
@@ -216,7 +278,7 @@ public class Level4CityDirector : MonoBehaviour
         if (hasPortrait)
         {
             GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(rect.x + 10f, rect.y + 12f, 56f, 56f), beatrizPortrait, ScaleMode.ScaleToFit, true);
+            GUI.DrawTexture(new Rect(rect.x + 10f, rect.y + 12f, 56f, 56f), portrait, ScaleMode.ScaleToFit, true);
             textLeft = rect.x + 76f;
         }
         float tw = rect.width - (textLeft - rect.x) - 12f;

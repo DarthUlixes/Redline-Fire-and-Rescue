@@ -110,7 +110,7 @@ public class Level4CityBuilder : MonoBehaviour
         bossB.ConfigureRegen(9f, 0.55f);
         var sparkB = new GameObject("SparkEmitter_B");
         sparkB.transform.SetParent(bossB.transform, false);
-        sparkB.transform.localPosition = new Vector3(0f, 1.8f, 0f);
+        sparkB.transform.localPosition = new Vector3(0f, VirgilioDinerPixelArt.WorldSize.y * 0.75f, 0f);
         sparkB.AddComponent<SparkEmitter>().Bind(bossB);
 
         FireSource[] allFires =
@@ -208,7 +208,7 @@ public class Level4CityBuilder : MonoBehaviour
 
         var directorGo = new GameObject("Level4CityDirector");
         directorGo.transform.SetParent(transform, false);
-        directorGo.AddComponent<Level4CityDirector>().Bind(combat, allFires, dante);
+        directorGo.AddComponent<Level4CityDirector>().Bind(combat, allFires, dante, bossB);
     }
 
     void BuildPedestrianBridges()
@@ -682,7 +682,8 @@ public class Level4CityBuilder : MonoBehaviour
     }
 
     /// <summary>
-    /// End boss: Virgilio’s chrome diner (credits look) engulfed in Class B fire.
+    /// End boss: Virgilio’s Diner matching concept art (chrome + neon + awning), burning.
+    /// Uses Resources concept texture when imported; otherwise procedural <see cref="VirgilioDinerPixelArt"/>.
     /// </summary>
     FireSource CreateVirgilioCafeteriaBoss(string name, float x, float deckY, FireClass cls, float hp, string label, Color color)
     {
@@ -690,109 +691,47 @@ public class Level4CityBuilder : MonoBehaviour
         fireGo.transform.SetParent(transform, false);
         fireGo.transform.position = new Vector3(x, deckY, 0f);
 
-        // Chrome diner body
-        var body = CreateSprite("DinerBody", new Vector3(0f, 0.15f, 0f), Vector3.one,
-            GreyboxSpriteUtil.White, DinerChrome);
+        Sprite dinerSprite = VirgilioDinerPixelArt.ResolveBossVisual();
+        float worldW = dinerSprite != null ? dinerSprite.bounds.size.x : VirgilioDinerPixelArt.WorldSize.x;
+        float worldH = dinerSprite != null ? dinerSprite.bounds.size.y : VirgilioDinerPixelArt.WorldSize.y;
+        // Target ~9u wide so it reads as a landmark end boss.
+        float targetW = 9.2f;
+        float s = targetW / Mathf.Max(0.1f, worldW);
+
+        var body = CreateSprite("DinerBurning", Vector3.zero, new Vector3(s, s, 1f), dinerSprite, Color.white);
         body.transform.SetParent(fireGo.transform, false);
+        body.transform.localPosition = Vector3.zero;
         var bodySr = body.GetComponent<SpriteRenderer>();
-        bodySr.drawMode = SpriteDrawMode.Tiled;
-        bodySr.size = new Vector2(5.4f, 2.4f);
         bodySr.sortingOrder = 6;
 
-        // Red roof band
-        var roof = CreateSprite("DinerRoof", new Vector3(0f, 1.55f, -0.01f), Vector3.one,
-            GreyboxSpriteUtil.White, DinerRed);
-        roof.transform.SetParent(fireGo.transform, false);
-        var roofSr = roof.GetComponent<SpriteRenderer>();
-        roofSr.drawMode = SpriteDrawMode.Tiled;
-        roofSr.size = new Vector2(5.6f, 0.45f);
-        roofSr.sortingOrder = 7;
-
-        // Red/white awning stripes
-        for (int i = 0; i < 8; i++)
-        {
-            float sx = -2.4f + i * 0.68f;
-            Color stripe = (i % 2 == 0) ? DinerRed : Color.white;
-            var aw = CreateSprite($"Awning_{i}", new Vector3(sx, 1.15f, -0.02f), Vector3.one,
-                GreyboxSpriteUtil.White, stripe);
-            aw.transform.SetParent(fireGo.transform, false);
-            var asr = aw.GetComponent<SpriteRenderer>();
-            asr.drawMode = SpriteDrawMode.Tiled;
-            asr.size = new Vector2(0.62f, 0.28f);
-            asr.sortingOrder = 8;
-        }
-
-        // Lit windows
-        for (int i = 0; i < 3; i++)
-        {
-            float wx = -1.6f + i * 1.6f;
-            var win = CreateSprite($"Win_{i}", new Vector3(wx, 0.35f, -0.02f), Vector3.one,
-                GreyboxSpriteUtil.White, new Color(1f, 0.78f, 0.35f, 0.9f));
-            win.transform.SetParent(fireGo.transform, false);
-            var wsr = win.GetComponent<SpriteRenderer>();
-            wsr.drawMode = SpriteDrawMode.Tiled;
-            wsr.size = new Vector2(1.2f, 1.0f);
-            wsr.sortingOrder = 8;
-        }
-
-        // Neon VIRGILIO'S sign bar + letter plates
-        var neonBar = CreateSprite("NeonBar", new Vector3(0.2f, 2.15f, -0.03f), Vector3.one,
-            GreyboxSpriteUtil.White, DinerNeon);
-        neonBar.transform.SetParent(fireGo.transform, false);
-        var nsr = neonBar.GetComponent<SpriteRenderer>();
-        nsr.drawMode = SpriteDrawMode.Tiled;
-        nsr.size = new Vector2(3.6f, 0.55f);
-        nsr.sortingOrder = 9;
-
-        var signGo = new GameObject("NeonText");
-        signGo.transform.SetParent(fireGo.transform, false);
-        signGo.transform.localPosition = new Vector3(0.2f, 2.15f, -0.04f);
-        var tm = signGo.AddComponent<TextMesh>();
-        tm.text = "VIRGILIO'S";
-        tm.anchor = TextAnchor.MiddleCenter;
-        tm.alignment = TextAlignment.Center;
-        tm.characterSize = 0.085f;
-        tm.fontSize = 48;
-        tm.fontStyle = FontStyle.Bold;
-        tm.color = Color.white;
-        var mr = signGo.GetComponent<MeshRenderer>();
-        if (mr != null) mr.sortingOrder = 10;
-
-        // Bushes at base
-        for (int i = 0; i < 3; i++)
-        {
-            float bx = -2.0f + i * 2.0f;
-            var bush = CreateSprite($"Bush_{i}", new Vector3(bx, -0.85f, -0.01f), Vector3.one,
-                GreyboxSpriteUtil.White, PalmGreen);
-            bush.transform.SetParent(fireGo.transform, false);
-            var bsr = bush.GetComponent<SpriteRenderer>();
-            bsr.drawMode = SpriteDrawMode.Tiled;
-            bsr.size = new Vector2(0.7f, 0.45f);
-            bsr.sortingOrder = 7;
-        }
-
-        float scale = 1.45f;
-        var flame = CreateSprite("Flame", new Vector3(0.1f, 1.35f, 0f),
-            new Vector3(1.5f * scale, 1.6f * scale, 1f), TutorialSpriteFactory.Fire, Color.white);
+        // Live flame VFX layered on windows / roof (scales with FireSource intensity).
+        float flameY = worldH * s * 0.42f;
+        var flame = CreateSprite("Flame", new Vector3(0.15f, flameY, -0.02f),
+            new Vector3(2.4f, 2.6f, 1f), TutorialSpriteFactory.Fire, Color.white);
         flame.transform.SetParent(fireGo.transform, false);
         var flameSr = flame.GetComponent<SpriteRenderer>();
         flameSr.sortingOrder = 11;
         flameSr.color = color;
 
-        // Extra roof flames
-        var flame2 = CreateSprite("Flame2", new Vector3(-1.4f, 1.7f, 0.01f),
-            new Vector3(0.9f * scale, 1.0f * scale, 1f), TutorialSpriteFactory.Fire, Color.white);
+        var flame2 = CreateSprite("Flame2", new Vector3(-2.2f, flameY + 0.35f, -0.01f),
+            new Vector3(1.6f, 1.9f, 1f), TutorialSpriteFactory.Fire, Color.white);
         flame2.transform.SetParent(fireGo.transform, false);
         var flame2Sr = flame2.GetComponent<SpriteRenderer>();
         flame2Sr.sortingOrder = 11;
-        flame2Sr.color = new Color(color.r, color.g * 0.85f, color.b * 0.7f, 0.9f);
+        flame2Sr.color = new Color(1f, 0.55f, 0.12f, 0.95f);
+
+        var flame3 = CreateSprite("Flame3", new Vector3(2.4f, flameY + 0.2f, -0.01f),
+            new Vector3(1.5f, 1.7f, 1f), TutorialSpriteFactory.Fire, Color.white);
+        flame3.transform.SetParent(fireGo.transform, false);
+        var flame3Sr = flame3.GetComponent<SpriteRenderer>();
+        flame3Sr.sortingOrder = 11;
+        flame3Sr.color = new Color(1f, 0.4f, 0.08f, 0.9f);
 
         var fCol = fireGo.AddComponent<BoxCollider2D>();
         fCol.isTrigger = true;
-        fCol.size = new Vector2(5.2f, 3.2f);
-        fCol.offset = new Vector2(0f, 0.5f);
+        fCol.size = new Vector2(worldW * s * 0.92f, worldH * s * 0.85f);
+        fCol.offset = new Vector2(0f, worldH * s * 0.42f);
 
-        // Diner / bush bottoms on ground — ignore Flame sprites.
         SeatOpaqueBottom(fireGo.transform, deckY, skipFlames: true);
         RememberSeat(fireGo.transform, deckY, skipFlames: true);
 
