@@ -14,6 +14,12 @@ public sealed class RedlineGamepadTicker : MonoBehaviour
         instance = go.AddComponent<RedlineGamepadTicker>();
     }
 
+    void Update()
+    {
+        // Before OnGUI / most gameplay: switch prompt icons to last keyboard vs pad input.
+        RedlineGamepad.TickPromptDevice();
+    }
+
     void LateUpdate()
     {
         // Store composite R2 (XInput + DI axes/button) after gameplay Update for edge detect.

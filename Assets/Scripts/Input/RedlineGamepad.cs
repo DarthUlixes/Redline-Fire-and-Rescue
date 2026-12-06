@@ -287,6 +287,72 @@ public static class RedlineGamepad
         return false;
     }
 
+    static bool promptPreferPad;
+
+    /// <summary>
+    /// Live prompt device: true after last meaningful input was pad; false after keyboard.
+    /// Defaults to keyboard; never sticks permanently to pad just because a joystick is plugged in.
+    /// </summary>
+    public static bool PromptPreferPad => promptPreferPad;
+
+    /// <summary>Call once per frame (ticker) so HUD/dialogue icons alternate with last input.</summary>
+    public static void TickPromptDevice()
+    {
+        bool kb = PromptKeyboardActive();
+        bool pad = HasJoystickConnected() && PromptPadActive();
+        if (kb) promptPreferPad = false;
+        if (pad) promptPreferPad = true;
+        // Same-frame both: pad wins only if keyboard was not also active this frame.
+        // Already applied above as kb then pad — if both, pad ends true. Prefer last-writer:
+        // re-apply keyboard last when both so typing/WASD wins over stick drift same frame.
+        if (kb && pad)
+            promptPreferPad = false;
+        // If pad face/shoulder edged this frame while WASD held, still show pad (user pressed a button).
+        if (pad && PromptPadButtonEdge())
+            promptPreferPad = true;
+    }
+
+    static bool PromptKeyboardActive()
+    {
+        // Movement / tools / interact / menus — not mouse look alone.
+        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D) ||
+            Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow) ||
+            Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.RightArrow))
+            return true;
+        if (Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.LeftControl) ||
+            Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.C))
+            return true;
+        if (Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.R) ||
+            Input.GetKey(KeyCode.Escape) || Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter))
+            return true;
+        for (int i = 0; i <= 9; i++)
+        {
+            if (Input.GetKey(KeyCode.Alpha0 + i) || Input.GetKey(KeyCode.Keypad0 + i))
+                return true;
+        }
+        return false;
+    }
+
+    static bool PromptPadActive()
+    {
+        if (Mathf.Abs(MoveX()) > 0.01f || Mathf.Abs(MoveY()) > 0.01f) return true;
+        if (ToolUseHeld() || ToolPrevDown() || ToolNextDown()) return true;
+        if (NozzleChorroDown() || NozzleNieblaDown()) return true;
+        if (TouchpadHeld() || CrossHeld() || CrossDown() || PauseDown() || EnterDown()) return true;
+        if (SampleR2() >= TriggerDown) return true;
+        // Any face / shoulder held
+        for (int b = 0; b <= 9; b++)
+        {
+            if (JoyHeld(b)) return true;
+        }
+        return DigitalDpadX() != 0f || DigitalDpadY() != 0f;
+    }
+
+    static bool PromptPadButtonEdge() =>
+        ToolPrevDown() || ToolNextDown() || NozzleChorroDown() || NozzleNieblaDown() ||
+        CrossDown() || PauseDown() || EnterDown() || ToolUseDown() || TouchpadDown() ||
+        JoyDown(4) || JoyDown(5);
+
     public static int MenuNavVerticalStep()
     {
         float y = MenuNavRawY();

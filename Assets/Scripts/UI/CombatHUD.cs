@@ -231,7 +231,7 @@ public class CombatHUD : MonoBehaviour
 
         RedlinePromptIcons.Ensure();
         Texture2D[] icons = { iconManguera, iconExtintor, iconHacha, iconClaseB };
-        // Pad: L1 on slot 1, R1 on slot 4 only (null = hide). Keyboard: 1–4 key PNGs.
+        // Pad (last pad input): L1 on slot 1, R1 on slot 4 always. Keyboard: 1–4 key PNGs.
         bool preferPad = RedlinePromptIcons.PreferPad;
         Texture2D[] keyIcons = preferPad
             ? new[]
@@ -250,14 +250,17 @@ public class CombatHUD : MonoBehaviour
             };
         string[] keys = { "1", "2", "3", "4" };
         int slots = Mathf.Min(4, eq.Tools.Length);
-        if (visibleToolSlotLimit > 0)
+        // Pad mode: always show 4 slots so R1 stays on slot 4 (even empty/locked Class B).
+        if (preferPad)
+            slots = Mathf.Min(4, eq.Tools.Length);
+        else if (visibleToolSlotLimit > 0)
             slots = Mathf.Min(slots, visibleToolSlotLimit);
-        // Hide key4 / Clase B until the room pickup gives ExtC charge (L2+).
+        // Hide key4 / Clase B until pickup — unless pad mode (keep empty slot 4 for R1).
         bool showClassB = eq.GetCharge(ToolKind.ExtC) > 0.01f;
         int visibleSlots = 0;
         for (int i = 0; i < slots; i++)
         {
-            if (eq.Tools[i].kind == ToolKind.ExtC && !showClassB) continue;
+            if (!preferPad && eq.Tools[i].kind == ToolKind.ExtC && !showClassB) continue;
             visibleSlots++;
         }
 
@@ -267,12 +270,15 @@ public class CombatHUD : MonoBehaviour
         for (int i = 0; i < slots; i++)
         {
             var tool = eq.Tools[i];
-            if (tool.kind == ToolKind.ExtC && !showClassB)
+            bool lockedClassB = tool.kind == ToolKind.ExtC && !showClassB;
+            if (!preferPad && lockedClassB)
                 continue;
 
-            bool active = i == eq.ActiveIndex;
+            bool active = !lockedClassB && i == eq.ActiveIndex;
             string charge;
-            if (tool.kind == ToolKind.ExtB)
+            if (lockedClassB)
+                charge = "—";
+            else if (tool.kind == ToolKind.ExtB)
                 charge = "—";
             else if (tool.infiniteWhileSupplied)
                 charge = combat.Truck != null ? $"{combat.Truck.Liters:0}L" : (spanish ? "mang." : "hose");
@@ -288,18 +294,21 @@ public class CombatHUD : MonoBehaviour
                     Texture2D.whiteTexture);
             }
             RedlineUiCards.DrawRoundedRect(slot, active ? ActiveToolBg : IdleToolBg);
-            GUI.color = active ? RedlineUiCards.Accent : RedlineUiCards.AccentSoft;
+            GUI.color = lockedClassB
+                ? new Color(0.45f, 0.45f, 0.48f, 0.55f)
+                : (active ? RedlineUiCards.Accent : RedlineUiCards.AccentSoft);
             GUI.DrawTexture(new Rect(slot.x + 2f, slot.y + 4f, 3f, slot.height - 8f), Texture2D.whiteTexture);
-            GUI.color = Color.white;
+            GUI.color = lockedClassB ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
 
-            if (icons[i] != null)
+            if (icons[i] != null && !lockedClassB)
             {
                 float ix = slot.x + (slot.width - ToolIconSize) * 0.5f;
                 GUI.DrawTexture(new Rect(ix, slot.y + 6f, ToolIconSize, ToolIconSize), icons[i], ScaleMode.ScaleToFit, true);
             }
 
-            // Keyboard: key PNG / digit. Pad: L1 on slot1, R1 on slot4; slots 2/3 blank.
+            // Keyboard: key PNG / digit. Pad: L1 on slot1, R1 on slot4 (always); slots 2/3 blank.
             Texture2D keyTex = i < keyIcons.Length ? keyIcons[i] : null;
+            GUI.color = Color.white;
             if (keyTex != null)
             {
                 const float keySz = 22f;
@@ -322,7 +331,10 @@ public class CombatHUD : MonoBehaviour
                 alignment = TextAnchor.LowerCenter,
                 wordWrap = true
             };
-            string name = !string.IsNullOrEmpty(tool.displayName) ? tool.displayName : keys[i];
+            string name = lockedClassB
+                ? (spanish ? "Bloq." : "Locked")
+                : (!string.IsNullOrEmpty(tool.displayName) ? tool.displayName : keys[i]);
+            GUI.color = lockedClassB ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
             GUI.Label(new Rect(slot.x + 2f, slot.yMax - 28f, slot.width - 4f, 26f), $"{name}\n{charge}", nameStyle);
             GUI.color = prev;
         }

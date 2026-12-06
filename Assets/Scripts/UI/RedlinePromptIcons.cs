@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Keyboard vs DualShock prompt icons for tutorials, dialogues, and level tips.
-/// Pad icons only when a joystick is connected — keyboard stays default / optional pad.
+/// Switches live from last input: keyboard keys → key icons; pad buttons → DualShock icons.
 /// </summary>
 public static class RedlinePromptIcons
 {
@@ -12,8 +12,8 @@ public static class RedlinePromptIcons
     static Texture2D btnL1, btnL2, btnR1, btnR2, btnL;
     static Texture2D touchpad, touchpadPill;
 
-    /// <summary>True when any gamepad/joystick name is present (DualShock or DS4Windows).</summary>
-    public static bool PreferPad => RedlineGamepad.HasJoystickConnected();
+    /// <summary>True when the last meaningful input was DualShock (not merely plugged in).</summary>
+    public static bool PreferPad => RedlineGamepad.PromptPreferPad;
 
     public static Texture2D Cross { get { Ensure(); return btnCross; } }
     public static Texture2D Circle { get { Ensure(); return btnCircle; } }
