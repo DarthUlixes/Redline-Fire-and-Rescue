@@ -78,6 +78,14 @@ public static class RedlineMenuFocus
 
     public static void ClearActivate() => activateLatched = false;
 
+    /// <summary>Close focus so it cannot affect gameplay after leaving a menu.</summary>
+    public static void Close()
+    {
+        groupOpen = false;
+        count = 0;
+        activateLatched = false;
+    }
+
     public static void DrawFocusFrame(Rect rect)
     {
         if (Event.current == null || Event.current.type != EventType.Repaint) return;

@@ -321,7 +321,8 @@ public class MainMenuController : MonoBehaviour
     {
         Time.timeScale = 1f;
         MainMenuBgm.StopNow();
-        RedlineMenuFocus.ClearActivate();
+        RedlineMenuFocus.Close();
+        RedlineGamepad.ResetMoveGates("loadLevel");
         if (Application.CanStreamedLevelBeLoaded(scene))
             SceneManager.LoadScene(scene);
         else

@@ -180,8 +180,8 @@ public class FirefighterController : MonoBehaviour
         }
         else
         {
-            // Keyboard WASD/arrows only — never GetAxisRaw("Horizontal"): that also merges
-            // joystick and bypasses Input Manager deadzone → phantom left drift at level start.
+            // Keyboard WASD/arrows only — never GetAxis/Horizontal (merges stick, no raw deadzone).
+            // Pad: RedlineGamepad gates D-pad axis-5 phantoms + requires quiet→press before move.
             float keyX = KeyboardAxisX();
             float keyY = KeyboardAxisY();
             float padX = RedlineGamepad.MoveX();

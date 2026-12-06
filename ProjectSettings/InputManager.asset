@@ -567,17 +567,17 @@ InputManager:
     joyNum: 0
   - serializedVersion: 3
     m_Name: GamepadR2Alt
-    descriptiveName: R2 fallback axis
+    descriptiveName: UNUSED (axis 2 was RS-X phantom — kept name for old refs)
     descriptiveNegativeName: 
     negativeButton: 
     positiveButton: 
     altNegativeButton: 
     altPositiveButton: 
     gravity: 0
-    dead: 0.05
+    dead: 1
     sensitivity: 1
     snap: 0
     invert: 0
-    type: 2
-    axis: 2
+    type: 0
+    axis: 0
     joyNum: 0
