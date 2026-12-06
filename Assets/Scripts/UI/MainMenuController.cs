@@ -28,13 +28,13 @@ public class MainMenuController : MonoBehaviour
     Texture2D titleLogo;
     int levelSelectTitleClicks;
     int secretClickFrame = -1;
+    bool loggedLevelSelectUnlock;
 
     void Awake()
     {
         Time.timeScale = 1f;
         titleLogo = RedlineMenuTitleArt.Logo;
-        // Do NOT touch PlayerPrefs / unlock state here — never wipe on boot.
-        // Unlock is read only in DrawLevelSelect via SecretCityUnlock.IsUnlocked().
+        // Do NOT clear / write unlock here — never wipe on boot.
         BootSplashSequence.Begin(OnBootSplashFinished);
     }
 
@@ -60,7 +60,10 @@ public class MainMenuController : MonoBehaviour
         else if (phase == Phase.MainMenu && Input.GetKeyDown(KeyCode.Escape))
             phase = Phase.BootTitle;
         else if (phase == Phase.LevelSelect && Input.GetKeyDown(KeyCode.Escape))
+        {
             phase = Phase.MainMenu;
+            loggedLevelSelectUnlock = false;
+        }
 
         SyncBackdropBlur();
     }
@@ -143,7 +146,12 @@ public class MainMenuController : MonoBehaviour
         DrawTitleLogo(left + 140f, cy - 200f, 320f);
 
         if (MenuButton(new Rect(left, cy - 10f, 280f, 48f), "Jugar"))
+        {
+            loggedLevelSelectUnlock = false;
+            levelSelectTitleClicks = 0;
+            secretClickFrame = -1;
             phase = Phase.LevelSelect;
+        }
 
         if (MenuButton(new Rect(left, cy + 50f, 280f, 44f), "Créditos"))
             OpenCreditsFromMenu();
@@ -174,29 +182,36 @@ public class MainMenuController : MonoBehaviour
 
     void DrawLevelSelect(float left, float cy)
     {
-        // Never wipe unlock here. Hidden until 10 header clicks; then prefs+files persist.
+        // Never wipe unlock here. Hidden until exactly 10 header MouseUps; then file+prefs persist.
         bool secretCityUnlocked = SecretCityUnlock.IsUnlocked();
+
+        if (!loggedLevelSelectUnlock)
+        {
+            loggedLevelSelectUnlock = true;
+            Debug.Log("[Redline] LevelSelect open — " + SecretCityUnlock.DebugSnapshot());
+        }
 
         const float levelBtnW = 320f;
         var titleRect = new Rect(left, cy - 140f, 420f, 36f);
         RedlineUiCards.DrawSectionHeader(titleRect, "Elegir nivel", 22);
 
-        // Invisible button — GUI.Button returns true once per click (no MouseDown double-count).
-        if (!secretCityUnlocked)
+        // Count only MouseUp on the header (not GUI.Button — avoids IMGUI false positives).
+        if (!secretCityUnlocked &&
+            Event.current.type == EventType.MouseUp &&
+            Event.current.button == 0 &&
+            titleRect.Contains(Event.current.mousePosition) &&
+            Time.frameCount != secretClickFrame)
         {
-            if (GUI.Button(titleRect, GUIContent.none, GUIStyle.none))
+            secretClickFrame = Time.frameCount;
+            levelSelectTitleClicks++;
+            Event.current.Use();
+            Debug.Log($"[Redline] RFR-57 Elegir nivel click {levelSelectTitleClicks}/{SecretTitleClicksNeeded}");
+            if (levelSelectTitleClicks >= SecretTitleClicksNeeded)
             {
-                if (Time.frameCount != secretClickFrame)
-                {
-                    secretClickFrame = Time.frameCount;
-                    levelSelectTitleClicks++;
-                    if (levelSelectTitleClicks >= SecretTitleClicksNeeded)
-                    {
-                        SecretCityUnlock.Unlock();
-                        secretCityUnlocked = true;
-                        levelSelectTitleClicks = 0;
-                    }
-                }
+                SecretCityUnlock.Unlock();
+                secretCityUnlocked = true;
+                levelSelectTitleClicks = 0;
+                Debug.Log("[Redline] LevelSelect after Unlock — " + SecretCityUnlock.DebugSnapshot());
             }
         }
 

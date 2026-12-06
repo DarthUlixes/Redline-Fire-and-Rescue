@@ -2,29 +2,61 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// RFR-57 secret unlock. Hidden until Unlock(); then survives full game restarts.
-/// Prefs + dual flag files. Never cleared on boot.
+/// RFR-57 secret unlock.
+/// Authority: flag file under Application.persistentDataPath (stable across companyName changes).
+/// PlayerPrefs mirrors the file. Never cleared on boot/Awake/Start.
 /// </summary>
 public static class SecretCityUnlock
 {
     public const string PrefKey = "RFR57_SecretCityUnlocked";
     const string FlagFileName = "rfr57_secret_city_unlocked.flag";
-    const string FlagFileNameAlt = "redline_rfr57_unlocked.txt";
+    /// <summary>Payload written only by Unlock() — rejects empty/corrupt leftovers.</summary>
+    const string FlagPayload = "RFR57_UNLOCKED_V1";
 
     static bool cached;
     static bool cacheValid;
 
-    /// <summary>True only after Unlock() (or prior persisted unlock).</summary>
+    /// <summary>
+    /// Clears static cache when Editor play-mode runs without domain reload
+    /// (otherwise a prior Unlock() sticks forever in-memory).
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStaticsOnPlay()
+    {
+        cached = false;
+        cacheValid = false;
+    }
+
+    public static string PersistentFlagPath
+    {
+        get
+        {
+            try { return Path.Combine(Application.persistentDataPath, FlagFileName); }
+            catch { return null; }
+        }
+    }
+
     public static bool IsUnlocked()
     {
         if (cacheValid) return cached;
 
-        bool on = PlayerPrefs.GetInt(PrefKey, 0) == 1
-                  || ReadFlag(FlagPath())
-                  || ReadFlag(FlagPathAlt());
+        bool fileOn = ReadFlagFile();
+        int prefs = PlayerPrefs.GetInt(PrefKey, 0);
+        bool prefsOn = prefs == 1;
+
+        // File is authoritative (survives companyName/PlayerPrefs remaps).
+        bool on = fileOn || prefsOn;
 
         if (on)
-            EnsureAllWritten();
+        {
+            // Keep both stores in sync when either side says unlocked.
+            if (!fileOn) WriteFlagFile();
+            if (!prefsOn)
+            {
+                PlayerPrefs.SetInt(PrefKey, 1);
+                PlayerPrefs.Save();
+            }
+        }
 
         cached = on;
         cacheValid = true;
@@ -33,28 +65,64 @@ public static class SecretCityUnlock
 
     public static void Unlock()
     {
-        EnsureAllWritten();
-        cached = true;
-        cacheValid = true;
-        Debug.Log("[Redline] RFR-57 unlocked + persisted. prefsKey=" + PrefKey
-                  + " path=" + Application.persistentDataPath);
-    }
-
-    static void EnsureAllWritten()
-    {
         PlayerPrefs.SetInt(PrefKey, 1);
         PlayerPrefs.Save();
-        WriteFlag(FlagPath());
-        WriteFlag(FlagPathAlt());
+        WriteFlagFile();
+        cached = true;
+        cacheValid = true;
+        Debug.Log("[Redline] RFR-57 Unlock() persisted. prefs=1 file=" + PersistentFlagPath);
     }
 
-    static bool ReadFlag(string path)
+    /// <summary>Diagnostic snapshot for LevelSelect logging / tests.</summary>
+    public static string DebugSnapshot()
+    {
+        string path = PersistentFlagPath ?? "(null)";
+        bool fileExists = false;
+        string fileBody = "";
+        try
+        {
+            fileExists = !string.IsNullOrEmpty(path) && File.Exists(path);
+            if (fileExists) fileBody = File.ReadAllText(path).Trim();
+        }
+        catch { /* ignore */ }
+
+        int prefs = PlayerPrefs.GetInt(PrefKey, 0);
+        bool unlocked = IsUnlocked();
+        return $"IsUnlocked={unlocked} prefs[{PrefKey}]={prefs} fileExists={fileExists} fileBody='{fileBody}' path={path} company={Application.companyName} product={Application.productName} persistentDataPath={Application.persistentDataPath}";
+    }
+
+    /// <summary>Editor/test helper — clears prefs + flag file (simulates fresh install).</summary>
+    public static void ClearForTesting()
+    {
+        PlayerPrefs.DeleteKey(PrefKey);
+        PlayerPrefs.Save();
+        try
+        {
+            string path = PersistentFlagPath;
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                File.Delete(path);
+            // Remove legacy alt flag from earlier builds.
+            string alt = Path.Combine(Application.persistentDataPath, "redline_rfr57_unlocked.txt");
+            if (File.Exists(alt)) File.Delete(alt);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("[Redline] RFR-57 ClearForTesting file delete: " + e.Message);
+        }
+        cached = false;
+        cacheValid = false;
+        Debug.Log("[Redline] RFR-57 ClearForTesting done. " + DebugSnapshot());
+    }
+
+    static bool ReadFlagFile()
     {
         try
         {
+            string path = PersistentFlagPath;
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return false;
             string body = File.ReadAllText(path).Trim();
-            return body.StartsWith("1") || body.Equals("true", System.StringComparison.OrdinalIgnoreCase);
+            // Accept V1 payload only (ignore empty / garbage files).
+            return body == FlagPayload || body.StartsWith(FlagPayload);
         }
         catch
         {
@@ -62,31 +130,20 @@ public static class SecretCityUnlock
         }
     }
 
-    static void WriteFlag(string path)
+    static void WriteFlagFile()
     {
         try
         {
+            string path = PersistentFlagPath;
             if (string.IsNullOrEmpty(path)) return;
             string dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
-            File.WriteAllText(path, "1\n");
+            File.WriteAllText(path, FlagPayload + "\n");
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning("[Redline] RFR-57 flag write failed (" + path + "): " + e.Message);
+            Debug.LogWarning("[Redline] RFR-57 flag write failed: " + e.Message);
         }
-    }
-
-    static string FlagPath()
-    {
-        try { return Path.Combine(Application.persistentDataPath, FlagFileName); }
-        catch { return null; }
-    }
-
-    static string FlagPathAlt()
-    {
-        try { return Path.Combine(Application.persistentDataPath, FlagFileNameAlt); }
-        catch { return null; }
     }
 }
