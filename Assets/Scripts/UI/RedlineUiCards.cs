@@ -11,6 +11,8 @@ public static class RedlineUiCards
     public static readonly Color Fill = new Color(0.145f, 0.145f, 0.145f, 0.94f);       // #252525
     public static readonly Color FillSolid = new Color(0.145f, 0.145f, 0.145f, 0.98f);
     public static readonly Color Accent = new Color(0.902f, 0.224f, 0.275f, 1f);         // #e63946
+    /// <summary>Hover/button red pushed hotter for nozzle HUD labels (CHORRO/NIEBLA).</summary>
+    public static readonly Color AccentHot = new Color(1f, 0.16f, 0.22f, 1f);
     public static readonly Color AccentSoft = new Color(0.902f, 0.224f, 0.275f, 0.55f);
     public static readonly Color IdleTool = new Color(0.145f, 0.145f, 0.145f, 0.92f);
     public static readonly Color ActiveTool = new Color(0.22f, 0.12f, 0.13f, 0.95f);
@@ -130,13 +132,14 @@ public static class RedlineUiCards
         GUI.color = prev;
     }
 
-    /// <summary>ROR-IT // SECTION header in accent red (uppercase).</summary>
+    /// <summary>ROR-IT section header in accent red (uppercase, no // prefix).</summary>
     public static string SectionLabel(string title)
     {
-        if (string.IsNullOrEmpty(title)) return "//";
+        if (string.IsNullOrEmpty(title)) return "";
         string t = title.Trim();
-        if (t.StartsWith("//")) return t.ToUpperInvariant();
-        return "// " + t.ToUpperInvariant();
+        while (t.StartsWith("//"))
+            t = t.Substring(2).TrimStart();
+        return t.ToUpperInvariant();
     }
 
     public static void DrawSectionHeader(Rect rect, string title, int fontSize = 14)

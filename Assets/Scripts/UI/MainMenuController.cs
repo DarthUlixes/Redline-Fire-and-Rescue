@@ -22,13 +22,11 @@ public class MainMenuController : MonoBehaviour
 
     Phase phase = Phase.BootSplash;
     float blink;
-    Texture2D whiteTex;
     Texture2D titleLogo;
 
     void Awake()
     {
         Time.timeScale = 1f;
-        whiteTex = Texture2D.whiteTexture;
         titleLogo = RedlineMenuTitleArt.Logo;
         // Backdrop, garden BGM, and menu UI wait until splash A+B finishes.
         BootSplashSequence.Begin(OnBootSplashFinished);
@@ -50,7 +48,12 @@ public class MainMenuController : MonoBehaviour
     void Update()
     {
         blink += Time.unscaledDeltaTime;
-        if (phase == Phase.BootTitle && Input.anyKeyDown)
+        // Esc returns from buttons to title gate — don't treat Esc as "any key" advance.
+        if (phase == Phase.BootTitle && Input.anyKeyDown && !Input.GetKeyDown(KeyCode.Escape))
+            phase = Phase.MainMenu;
+        else if (phase == Phase.MainMenu && Input.GetKeyDown(KeyCode.Escape))
+            phase = Phase.BootTitle;
+        else if (phase == Phase.LevelSelect && Input.GetKeyDown(KeyCode.Escape))
             phase = Phase.MainMenu;
     }
 
@@ -65,9 +68,7 @@ public class MainMenuController : MonoBehaviour
         if (phase == Phase.BootSplash)
             return;
 
-        // No dark card/overlay on boot title — full living backdrop.
-        if (phase != Phase.BootTitle)
-            DrawUiShade();
+        // No dark dim — station art stays clear behind buttons.
 
         float left = Mathf.Max(36f, Screen.width * 0.06f);
         float cy = Screen.height * 0.5f;
@@ -84,14 +85,6 @@ public class MainMenuController : MonoBehaviour
                 DrawLevelSelect(left, cy);
                 break;
         }
-    }
-
-    void DrawUiShade()
-    {
-        float w = Mathf.Min(Screen.width * 0.42f, 460f);
-        GUI.color = new Color(0.102f, 0.102f, 0.106f, 0.55f); // ROR-IT #1a1a1b wash
-        GUI.DrawTexture(new Rect(0, 0, w, Screen.height), whiteTex);
-        GUI.color = Color.white;
     }
 
     void DrawTitleLogo(float centerX, float top, float maxWidth)

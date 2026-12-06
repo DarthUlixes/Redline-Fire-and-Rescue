@@ -313,9 +313,15 @@ public class CombatHUD : MonoBehaviour
 
         if (eq.ActiveTool == ToolKind.Hose && nozzle != null)
         {
+            // Hotter than hover red so CHORRO/NIEBLA reads clearly on the HUD.
+            var nozzleStyle = new GUIStyle(labelStyle) { fontStyle = FontStyle.Bold };
+            nozzleStyle.normal.textColor = RedlineUiCards.AccentHot;
+            Color prevNozzle = GUI.color;
+            GUI.color = RedlineUiCards.AccentHot;
             GUILayout.Label(spanish
                 ? $"Boquilla: {nozzle.ModeLabel}  · Espacio  · Espacio+W/S"
-                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S", labelStyle);
+                : $"Nozzle: {nozzle.ModeLabel}  · Space  · Space+W/S", nozzleStyle);
+            GUI.color = prevNozzle;
         }
         else if (spanish)
         {
@@ -330,8 +336,8 @@ public class CombatHUD : MonoBehaviour
         int total = Mathf.Max(1, combat.CountFires());
         float pctOut = (1f - combat.TotalFireRemaining01()) * 100f;
         string text = spanish
-            ? $"// INCENDIOS  {outCount}/{total}  · {pctOut:0}%"
-            : $"// FIRES  {outCount}/{total}  · {pctOut:0}%";
+            ? $"INCENDIOS  {outCount}/{total}  · {pctOut:0}%"
+            : $"FIRES  {outCount}/{total}  · {pctOut:0}%";
 
         float w = 300f;
         // Keep tops inside the stone floor/wall band (not poking into sky).
@@ -368,8 +374,8 @@ public class CombatHUD : MonoBehaviour
         }
 
         string text = spanish
-            ? $"// RESCATES  {rescued}/{total}"
-            : $"// RESCUES  {rescued}/{total}";
+            ? $"RESCATES  {rescued}/{total}"
+            : $"RESCUES  {rescued}/{total}";
 
         float w = 300f;
         var area = new Rect(Screen.width - w - pad, Screen.height - 56f, w, 48f);
