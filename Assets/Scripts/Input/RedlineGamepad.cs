@@ -16,8 +16,10 @@ using UnityEngine;
 /// </summary>
 public static class RedlineGamepad
 {
-    const float StickDead = 0.35f;
-    const float DpadDead = 0.5f;
+    // Stick: Ignore phantom/noise. GetAxisRaw bypasses InputManager deadzone.
+    const float StickDead = 0.42f;
+    // D-pad axes often float mid-range on mis-mapped drivers — only accept near-full deflection.
+    const float DpadDead = 0.85f;
     const float TriggerDown = 0.35f;
 
     static float r2PrevFrame;
@@ -26,21 +28,19 @@ public static class RedlineGamepad
 
     public static void StoreR2Sample(float value) => r2PrevFrame = value;
 
-    /// <summary>D-pad and left stick → move.</summary>
+    /// <summary>D-pad and left stick → move. Idle returns exactly 0.</summary>
     public static float MoveX()
     {
-        float d = AxisRawSafe("DPadHorizontal");
-        if (Mathf.Abs(d) > DpadDead) return Mathf.Sign(d);
-        float x = Input.GetAxisRaw("Horizontal");
-        return Mathf.Abs(x) > StickDead ? x : 0f;
+        float d = DeadzoneDigital(AxisRawSafe("DPadHorizontal"), DpadDead);
+        if (d != 0f) return d;
+        return DeadzoneAnalog(StickAxisX(), StickDead);
     }
 
     public static float MoveY()
     {
-        float d = AxisRawSafe("DPadVertical");
-        if (Mathf.Abs(d) > DpadDead) return Mathf.Sign(d);
-        float y = Input.GetAxisRaw("Vertical");
-        return Mathf.Abs(y) > StickDead ? y : 0f;
+        float d = DeadzoneDigital(AxisRawSafe("DPadVertical"), DpadDead);
+        if (d != 0f) return d;
+        return DeadzoneAnalog(StickAxisY(), StickDead);
     }
 
     /// <summary>R2 — hold for tool use (Space).</summary>
@@ -52,10 +52,10 @@ public static class RedlineGamepad
     /// <summary>Aim while spraying: stick / D-pad Y.</summary>
     public static float AimVertical()
     {
-        float d = AxisRawSafe("DPadVertical");
-        if (Mathf.Abs(d) > DpadDead) return Mathf.Sign(d);
-        float y = Input.GetAxisRaw("Vertical");
-        return Mathf.Abs(y) > StickDead ? Mathf.Sign(y) : 0f;
+        float d = DeadzoneDigital(AxisRawSafe("DPadVertical"), DpadDead);
+        if (d != 0f) return d;
+        float y = DeadzoneAnalog(StickAxisY(), StickDead);
+        return y == 0f ? 0f : Mathf.Sign(y);
     }
 
     public static bool ToolPrevDown() => Input.GetKeyDown(KeyCode.JoystickButton4); // L1
@@ -81,8 +81,6 @@ public static class RedlineGamepad
     public static int MenuNavVerticalStep()
     {
         float y = MenuNavRawY();
-        // Stick/D-pad: up is positive on our Vertical (inverted axis) after invert — DPadVertical invert=1
-        // so up reads positive. For menus: up = previous item (−1), down = next (+1).
         int step = 0;
         if (y < -0.55f && menuNavYPrev >= -0.55f) step = 1;  // down
         else if (y > 0.55f && menuNavYPrev <= 0.55f) step = -1; // up
@@ -102,25 +100,43 @@ public static class RedlineGamepad
 
     static float MenuNavRawY()
     {
-        float d = AxisRawSafe("DPadVertical");
-        if (Mathf.Abs(d) > DpadDead) return d;
-        float y = Input.GetAxisRaw("Vertical");
-        return Mathf.Abs(y) > StickDead ? y : 0f;
+        float d = DeadzoneDigital(AxisRawSafe("DPadVertical"), DpadDead);
+        if (d != 0f) return d;
+        return DeadzoneAnalog(StickAxisY(), StickDead);
     }
 
     static float MenuNavRawX()
     {
-        float d = AxisRawSafe("DPadHorizontal");
-        if (Mathf.Abs(d) > DpadDead) return d;
-        float x = Input.GetAxisRaw("Horizontal");
-        return Mathf.Abs(x) > StickDead ? x : 0f;
+        float d = DeadzoneDigital(AxisRawSafe("DPadHorizontal"), DpadDead);
+        if (d != 0f) return d;
+        return DeadzoneAnalog(StickAxisX(), StickDead);
     }
+
+    /// <summary>Left stick — dedicated joystick axes (never merge keyboard Horizontal).</summary>
+    static float StickAxisX() => AxisRawSafe("GamepadStickX");
+
+    static float StickAxisY() => AxisRawSafe("GamepadStickY");
+
+    static float DeadzoneAnalog(float v, float dead)
+    {
+        if (Mathf.Abs(v) <= dead) return 0f;
+        // Rescale so leaving deadzone maps smoothly toward ±1.
+        float sign = Mathf.Sign(v);
+        float mag = (Mathf.Abs(v) - dead) / (1f - dead);
+        return sign * Mathf.Clamp01(mag);
+    }
+
+    static float DeadzoneDigital(float v, float dead) =>
+        Mathf.Abs(v) >= dead ? Mathf.Sign(v) : 0f;
 
     static float ReadR2()
     {
         float a = AxisSafe("GamepadR2");
+        // Only use Alt if primary is quiet — Alt (axis 2) can be RS X on some pads.
+        if (a >= TriggerDown * 0.5f) return a;
         float b = AxisSafe("GamepadR2Alt");
-        return Mathf.Max(a, b);
+        // Require harder press on alt to avoid phantom from wrong-mapped stick axis.
+        return b >= TriggerDown ? b : a;
     }
 
     static float AxisRawSafe(string name)

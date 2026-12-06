@@ -113,6 +113,23 @@ public class FirefighterController : MonoBehaviour
         demoJumpConsumed = false;
     }
 
+    /// <summary>WASD / arrows only — same bindings as Input Manager Horizontal/Vertical keys.</summary>
+    static float KeyboardAxisX()
+    {
+        float x = 0f;
+        if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1f;
+        if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1f;
+        return Mathf.Clamp(x, -1f, 1f);
+    }
+
+    static float KeyboardAxisY()
+    {
+        float y = 0f;
+        if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) y -= 1f;
+        if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) y += 1f;
+        return Mathf.Clamp(y, -1f, 1f);
+    }
+
     void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -163,14 +180,14 @@ public class FirefighterController : MonoBehaviour
         }
         else
         {
-            // Horizontal/Vertical already include left stick; RedlineGamepad merges D-pad.
+            // Keyboard WASD/arrows only — never GetAxisRaw("Horizontal"): that also merges
+            // joystick and bypasses Input Manager deadzone → phantom left drift at level start.
+            float keyX = KeyboardAxisX();
+            float keyY = KeyboardAxisY();
             float padX = RedlineGamepad.MoveX();
             float padY = RedlineGamepad.MoveY();
-            float keyX = Input.GetAxisRaw("Horizontal");
-            float keyY = Input.GetAxisRaw("Vertical");
-            // Prefer stronger signal so keyboard and pad can coexist; pad D-pad overrides deadzone stick.
-            moveX = Mathf.Abs(padX) >= Mathf.Abs(keyX) ? padX : keyX;
-            moveY = Mathf.Abs(padY) >= Mathf.Abs(keyY) ? padY : keyY;
+            moveX = Mathf.Clamp(keyX + padX, -1f, 1f);
+            moveY = Mathf.Clamp(keyY + padY, -1f, 1f);
             jumpPressed = JumpEnabled && (Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space));
             jumpHeld = JumpEnabled && (Input.GetKey(KeyCode.Space) || Input.GetButton("Jump"));
             crouchHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
