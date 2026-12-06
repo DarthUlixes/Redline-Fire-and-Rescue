@@ -20,7 +20,9 @@ public class Level4CityDirector : MonoBehaviour
 
     const string LineIntro =
         "¡La ciudad es un caos! Dante va por otro flanco — nos toca a nosotros apagar estos incendios antes de que se lleven más vidas.";
-    const string LineDantePraise = "¡Buen trabajo!";
+    // Dante speaks; includes his praise + Beatriz’s prior clear lines.
+    const string LineDantePraise =
+        "¡Buen trabajo! ¡Virgilio's a salvo y la ciudad bajo control! Gran trabajo.";
 
     [SerializeField] FirefighterCombatController combat;
     [SerializeField] FireSource[] allFires;
