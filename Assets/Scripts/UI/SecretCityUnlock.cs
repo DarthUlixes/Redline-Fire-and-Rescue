@@ -2,58 +2,59 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>
-/// RFR-57 secret city unlock. Survives full game restarts.
-/// File under persistentDataPath is authoritative (survives companyName/PlayerPrefs path changes).
-/// PlayerPrefs is a secondary mirror. Never wiped on boot — nothing in the game calls DeleteAll.
+/// RFR-57 secret unlock. Hidden until Unlock(); then survives full game restarts.
+/// Prefs + dual flag files. Never cleared on boot.
 /// </summary>
 public static class SecretCityUnlock
 {
     public const string PrefKey = "RFR57_SecretCityUnlocked";
     const string FlagFileName = "rfr57_secret_city_unlocked.flag";
+    const string FlagFileNameAlt = "redline_rfr57_unlocked.txt";
 
-    /// <summary>True only after a successful Unlock(); false for fresh installs.</summary>
+    static bool cached;
+    static bool cacheValid;
+
+    /// <summary>True only after Unlock() (or prior persisted unlock).</summary>
     public static bool IsUnlocked()
     {
-        if (ReadFlagFile())
-        {
-            MirrorToPrefs();
-            return true;
-        }
+        if (cacheValid) return cached;
 
-        if (PlayerPrefs.GetInt(PrefKey, 0) == 1)
-        {
-            // Prefs say unlocked but file missing (e.g. after company rename) — restore file.
-            WriteFlagFile();
-            return true;
-        }
+        bool on = PlayerPrefs.GetInt(PrefKey, 0) == 1
+                  || ReadFlag(FlagPath())
+                  || ReadFlag(FlagPathAlt());
 
-        return false;
+        if (on)
+            EnsureAllWritten();
+
+        cached = on;
+        cacheValid = true;
+        return cached;
     }
 
     public static void Unlock()
     {
-        PlayerPrefs.SetInt(PrefKey, 1);
-        PlayerPrefs.Save();
-        WriteFlagFile();
-        Debug.Log("[Redline] RFR-57 unlocked (persisted): " + Level4CityBuilder.DisplayName
-                  + " prefs=" + PrefKey + " file=" + FlagPath());
+        EnsureAllWritten();
+        cached = true;
+        cacheValid = true;
+        Debug.Log("[Redline] RFR-57 unlocked + persisted. prefsKey=" + PrefKey
+                  + " path=" + Application.persistentDataPath);
     }
 
-    static void MirrorToPrefs()
+    static void EnsureAllWritten()
     {
-        if (PlayerPrefs.GetInt(PrefKey, 0) == 1) return;
         PlayerPrefs.SetInt(PrefKey, 1);
         PlayerPrefs.Save();
+        WriteFlag(FlagPath());
+        WriteFlag(FlagPathAlt());
     }
 
-    static bool ReadFlagFile()
+    static bool ReadFlag(string path)
     {
         try
         {
-            string path = FlagPath();
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return false;
             string body = File.ReadAllText(path).Trim();
-            return body == "1" || body.Equals("true", System.StringComparison.OrdinalIgnoreCase);
+            return body.StartsWith("1") || body.Equals("true", System.StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
@@ -61,11 +62,10 @@ public static class SecretCityUnlock
         }
     }
 
-    static void WriteFlagFile()
+    static void WriteFlag(string path)
     {
         try
         {
-            string path = FlagPath();
             if (string.IsNullOrEmpty(path)) return;
             string dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -74,19 +74,19 @@ public static class SecretCityUnlock
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning("[Redline] RFR-57 flag file write failed: " + e.Message);
+            Debug.LogWarning("[Redline] RFR-57 flag write failed (" + path + "): " + e.Message);
         }
     }
 
     static string FlagPath()
     {
-        try
-        {
-            return Path.Combine(Application.persistentDataPath, FlagFileName);
-        }
-        catch
-        {
-            return null;
-        }
+        try { return Path.Combine(Application.persistentDataPath, FlagFileName); }
+        catch { return null; }
+    }
+
+    static string FlagPathAlt()
+    {
+        try { return Path.Combine(Application.persistentDataPath, FlagFileNameAlt); }
+        catch { return null; }
     }
 }

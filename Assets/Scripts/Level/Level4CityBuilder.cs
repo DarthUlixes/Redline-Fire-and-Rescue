@@ -784,9 +784,43 @@ public class Level4CityBuilder : MonoBehaviour
     void SpawnCiv(string name, float x, float deckY, FireSource threat, float seconds)
     {
         var civ = CreateCivilian(new Vector3(x, deckY, 0f), name);
-        SeatSpriteBottom(civ.transform, deckY);
+        SeatCivilianOnDeck(civ.transform, deckY);
         civ.BindTruckTarget(new Vector3(TruckPos.x + 1.6f, GroundTopY, 0f));
         civ.ConfigureThreatTimer(threat, seconds);
+        // Bounds settle after first layout — reseat next frame.
+        if (Application.isPlaying)
+            StartCoroutine(SeatCivilianNextFrame(civ.transform, deckY));
+    }
+
+    System.Collections.IEnumerator SeatCivilianNextFrame(Transform civ, float deckY)
+    {
+        yield return null;
+        if (civ != null)
+            SeatCivilianOnDeck(civ, deckY);
+    }
+
+    /// <summary>Feet on deck using Visual body parts only (ignore help-bubble sprites).</summary>
+    static void SeatCivilianOnDeck(Transform root, float deckY)
+    {
+        if (root == null) return;
+        var visual = root.Find("Visual");
+        float minY = float.MaxValue;
+        if (visual != null)
+        {
+            var srs = visual.GetComponentsInChildren<SpriteRenderer>();
+            for (int i = 0; i < srs.Length; i++)
+            {
+                if (srs[i] == null || srs[i].color.a < 0.05f) continue;
+                minY = Mathf.Min(minY, srs[i].bounds.min.y);
+            }
+        }
+        if (minY > float.MaxValue - 1f)
+        {
+            // Fallback: Visual local Y=0 is feet.
+            root.position = new Vector3(root.position.x, deckY, root.position.z);
+            return;
+        }
+        root.position += new Vector3(0f, deckY - minY, 0f);
     }
 
     void AttachTruckLightsOn(GameObject truck)
@@ -827,7 +861,8 @@ public class Level4CityBuilder : MonoBehaviour
 
         var visual = new GameObject("Visual");
         visual.transform.SetParent(root.transform, false);
-        float s = FirefighterPixelArt.RecommendedVisualScale * 1.05f;
+        // Match Beatriz readability; local Y=0 = soles on deck.
+        float s = BeatrizVisualScale;
         visual.transform.localScale = new Vector3(s, s, 1f);
 
         Transform Part(string partName, Vector3 local, Vector3 scale, Color color, int order)
@@ -843,9 +878,10 @@ public class Level4CityBuilder : MonoBehaviour
             return go.transform;
         }
 
-        // Shoe centers at half-height so bottoms sit on local Y=0 (deck seating).
-        var shoeL = Part("ShoeL", new Vector3(-0.18f, 0.08f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
-        var shoeR = Part("ShoeR", new Vector3(0.18f, 0.08f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
+        // Shoe height 0.16 → center at 0.08 so soles sit on Visual local Y=0.
+        const float shoeH = 0.16f;
+        var shoeL = Part("ShoeL", new Vector3(-0.18f, shoeH * 0.5f, 0f), new Vector3(0.34f, shoeH, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
+        var shoeR = Part("ShoeR", new Vector3(0.18f, shoeH * 0.5f, 0f), new Vector3(0.34f, shoeH, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
         var legL = Part("LegL", new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.2f, 0.22f, 0.28f), 21);
         var legR = Part("LegR", new Vector3(0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.18f, 0.2f, 0.26f), 21);
         Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), new Color(0.55f, 0.22f, 0.18f), 22);
@@ -854,11 +890,7 @@ public class Level4CityBuilder : MonoBehaviour
         Part("Head", new Vector3(0f, 2.25f, 0f), new Vector3(0.55f, 0.55f, 1f), new Color(0.94f, 0.78f, 0.62f), 26);
         Part("Hair", new Vector3(0f, 2.52f, 0f), new Vector3(0.6f, 0.28f, 1f), new Color(0.18f, 0.12f, 0.08f), 27);
 
-        var rootSr = root.AddComponent<SpriteRenderer>();
-        rootSr.sprite = GreyboxSpriteUtil.White;
-        rootSr.color = new Color(1f, 1f, 1f, 0f);
-        rootSr.sortingOrder = 19;
-
+        // No root sprite — avoids empty 1×1 bounds confusing seating.
         var civ = root.AddComponent<CivilianRescue>();
         civ.BindWalkLegs(legL, legR, shoeL, shoeR);
         return civ;

@@ -174,28 +174,29 @@ public class MainMenuController : MonoBehaviour
 
     void DrawLevelSelect(float left, float cy)
     {
-        // Hidden until Unlock(); then persists across full restarts (file + prefs). Never wipe here.
+        // Never wipe unlock here. Hidden until 10 header clicks; then prefs+files persist.
         bool secretCityUnlocked = SecretCityUnlock.IsUnlocked();
 
         const float levelBtnW = 320f;
         var titleRect = new Rect(left, cy - 140f, 420f, 36f);
         RedlineUiCards.DrawSectionHeader(titleRect, "Elegir nivel", 22);
 
-        // Secret unlock (RFR-57): exactly 10 MouseDown hits on "Elegir nivel" (one count per frame).
-        if (!secretCityUnlocked &&
-            Event.current.type == EventType.MouseDown &&
-            Event.current.button == 0 &&
-            titleRect.Contains(Event.current.mousePosition) &&
-            Time.frameCount != secretClickFrame)
+        // Invisible button — GUI.Button returns true once per click (no MouseDown double-count).
+        if (!secretCityUnlocked)
         {
-            secretClickFrame = Time.frameCount;
-            levelSelectTitleClicks++;
-            Event.current.Use();
-            if (levelSelectTitleClicks >= SecretTitleClicksNeeded)
+            if (GUI.Button(titleRect, GUIContent.none, GUIStyle.none))
             {
-                SecretCityUnlock.Unlock();
-                secretCityUnlocked = true;
-                levelSelectTitleClicks = 0;
+                if (Time.frameCount != secretClickFrame)
+                {
+                    secretClickFrame = Time.frameCount;
+                    levelSelectTitleClicks++;
+                    if (levelSelectTitleClicks >= SecretTitleClicksNeeded)
+                    {
+                        SecretCityUnlock.Unlock();
+                        secretCityUnlocked = true;
+                        levelSelectTitleClicks = 0;
+                    }
+                }
             }
         }
 

@@ -5,7 +5,7 @@ using UnityEngine;
 /// </summary>
 public class Level4BaladaBgm : MonoBehaviour
 {
-    const string ClipResource = "Audio/balada-sunset-synths";
+    const string ClipResource = "Audio/balada-hidden-reptile";
     const float Volume = 0.5f;
 
     AudioSource source;
