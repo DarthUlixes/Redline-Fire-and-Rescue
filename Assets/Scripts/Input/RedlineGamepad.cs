@@ -123,8 +123,16 @@ public static class RedlineGamepad
     // Face buttons: XInput (DS4Windows) vs DirectInput native DualShock differ.
     // XInput: 0=Cross/A 1=Circle/B 2=Square/X 3=Triangle/Y
     // DI DS4: 0=Square 1=Cross 2=Circle 3=Triangle
-    public static bool NozzleChorroDown() => JoyDown(UsesPsDirectInputLayout() ? 0 : 2); // Square
-    public static bool NozzleNieblaDown() => JoyDown(3); // Triangle (same both layouts)
+    public static bool NozzleChorroDown() => JoyDown(UsesPsDirectInputLayout() ? 0 : 2); // Square → CHORRO
+    public static bool NozzleNieblaDown() => JoyDown(3); // Triangle → NIEBLA/cono
+
+    /// <summary>
+    /// DualShock touchpad click (hold) — hydrant refill.
+    /// DI/SDL usually button 13; also accept 6 on some DS4Windows maps.
+    /// </summary>
+    public static bool TouchpadHeld() => JoyHeld(13) || JoyHeld(6);
+
+    public static bool TouchpadDown() => JoyDown(13) || JoyDown(6);
 
     /// <summary>Circle → Esc / menu back.</summary>
     public static bool PauseDown() => JoyDown(UsesPsDirectInputLayout() ? 2 : 1);

@@ -46,7 +46,7 @@ public class TutorialDirector : MonoBehaviour
     const string LineSuit =
         "La resistencia del traje baja cuando el calor sube. Las zonas van de Seguro a Peligro; sobre 260°C el traje sufre daño serio. Usa niebla para enfriar y retira si es necesario.";
     const string LineHydrant =
-        "Acércate al hidrante junto a la unidad y mantén [E] (o [R]) para cargar agua al tanque. Espera a que el abastecimiento suba el nivel de AGUA antes de volver al fuego.";
+        "Acércate al hidrante junto a la unidad y mantén [R] (o el touchpad del mando) para cargar agua al tanque. Espera a que el abastecimiento suba el nivel de AGUA antes de volver al fuego.";
     const string LineWin =
         "¡Excelente trabajo! Acaba de entrar un reporte urgente: incendio en casa habitación. Sube a la unidad — siguiente: Nivel 2.";
 

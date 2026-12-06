@@ -113,14 +113,10 @@ public class FirefighterCombatController : MonoBehaviour
         UpdateHoseAim(dt);
         UpdateHeldToolVisual();
 
-        // Hydrant supply
+        // Hydrant supply: keyboard [R] hold, DualShock touchpad hold. (E is nozzle NIEBLA only.)
         bool interact = useDemoInteract
             ? demoInteract
-            : Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.F);
-
-        // E is also nozzle fog — use Hold LeftShift/R for hydrant when not demo, OR allow E when in range
-        if (!useDemoInteract)
-            interact = Input.GetKey(KeyCode.R) || (Input.GetKey(KeyCode.E) && hydrant != null && hydrant.PlayerInRange);
+            : Input.GetKey(KeyCode.R) || RedlineGamepad.TouchpadHeld();
 
         bool supplying = false;
         if (hydrant != null && truck != null)

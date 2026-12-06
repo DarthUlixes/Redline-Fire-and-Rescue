@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Hydrant interaction: hold Interact (E / Hold) near hydrant to SUPPLY truck tank.
+/// Hydrant interaction: hold [R] or DualShock touchpad near hydrant to SUPPLY truck tank.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
 public class HydrantInteractable : MonoBehaviour
@@ -43,7 +43,7 @@ public class HydrantInteractable : MonoBehaviour
         label.characterSize = 0.11f;
         label.fontSize = 36;
         label.color = new Color(0.45f, 0.85f, 1f, 1f);
-        label.text = SpanishLabels ? "HIDRANTE\n[E] Mantén" : "HYDRANT\n[E] Hold";
+        label.text = SpanishLabels ? "HIDRANTE\n[R] Mantén" : "HYDRANT\n[R] Hold";
         var mr = go.GetComponent<MeshRenderer>();
         if (mr != null)
         {
@@ -69,7 +69,7 @@ public class HydrantInteractable : MonoBehaviour
                 ? $"ABASTECIENDO\n{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%"
                 : $"SUPPLYING\n{Mathf.RoundToInt(truck.SupplyProgress * 100f)}%";
         else if (playerInRange)
-            label.text = SpanishLabels ? "HIDRANTE\n[E] Mantén" : "HYDRANT\n[E] Hold";
+            label.text = SpanishLabels ? "HIDRANTE\n[R] Mantén" : "HYDRANT\n[R] Hold";
         else
             label.text = SpanishLabels ? "HIDRANTE" : "HYDRANT";
     }

@@ -439,7 +439,7 @@ public class Level2Director : MonoBehaviour
         switch (next)
         {
             case Phase.Intro:
-                body = "Nivel 2 — Casa habitación. Recarga agua en el hidrante junto al camión ([E]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
+                body = "Nivel 2 — Casa habitación. Recarga agua en el hidrante junto al camión ([R]), rompe obstáculos con el hacha y apaga el foco de la entrada.";
                 break;
             case Phase.TeachAxe:
                 body = LineAxe;
