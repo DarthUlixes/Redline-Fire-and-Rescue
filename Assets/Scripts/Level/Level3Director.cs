@@ -23,6 +23,8 @@ public class Level3Director : MonoBehaviour
     }
 
     const float BlackoutSeconds = 5f;
+    /// <summary>Start Fly Me this many seconds before credit slides during blackout.</summary>
+    const float MoonBgmLeadSeconds = 1f;
     const string LineWinCoffee = "Qué guardia tan pesada… ¿café para relajarnos?";
 
     [SerializeField] FirefighterCombatController combat;
@@ -51,6 +53,7 @@ public class Level3Director : MonoBehaviour
     bool endLogged;
     bool upstairsPerishAnnounced;
     bool creditsStarted;
+    bool moonBgmPrestarted;
     /// <summary>Locked at Success so Continuar→blackout→credits cannot flip Jazz over Fly Me.</summary>
     CreditsSequence.BgmTrack creditsBgm = CreditsSequence.BgmTrack.Jazz;
 
@@ -166,9 +169,20 @@ public class Level3Director : MonoBehaviour
                 if (combat != null && combat.Equipment != null) combat.Equipment.AllowUse = false;
                 break;
             case Phase.Blackout:
-                if (Time.time - phaseEnter >= BlackoutSeconds)
+            {
+                float elapsed = Time.time - phaseEnter;
+                // Fly Me starts 1s before credit slides (still on black).
+                if (!moonBgmPrestarted &&
+                    creditsBgm == CreditsSequence.BgmTrack.PerfectClearMoon &&
+                    elapsed >= BlackoutSeconds - MoonBgmLeadSeconds)
+                {
+                    moonBgmPrestarted = true;
+                    CreditsSequence.PrestartBgm(CreditsSequence.BgmTrack.PerfectClearMoon);
+                }
+                if (elapsed >= BlackoutSeconds)
                     Enter(Phase.Credits);
                 break;
+            }
             case Phase.Credits:
                 // CreditsSequence owns drawing / timing / return to menu.
                 break;

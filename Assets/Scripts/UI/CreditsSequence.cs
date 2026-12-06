@@ -27,6 +27,9 @@ public class CreditsSequence : MonoBehaviour
     const string MoonResource = "Audio/fly-me-to-the-moon";
 
     static CreditsSequence instance;
+    /// <summary>Optional early Fly Me AudioSource started during L3 blackout (1s before slides).</summary>
+    static AudioSource earlyBgmSource;
+    static BgmTrack earlyBgmTrack;
 
     Texture2D[] backgrounds;
     Texture2D logo;
@@ -40,6 +43,53 @@ public class CreditsSequence : MonoBehaviour
     BgmTrack bgmTrack;
 
     public static bool IsActive => instance != null && !instance.finishing;
+
+    /// <summary>
+    /// Start PerfectClearMoon BGM before credit slides (e.g. last second of L3 blackout).
+    /// Begin() adopts this source without restarting from 0.
+    /// </summary>
+    public static void PrestartBgm(BgmTrack bgm)
+    {
+        if (bgm != BgmTrack.PerfectClearMoon) return;
+        if (earlyBgmSource != null && earlyBgmSource.isPlaying && earlyBgmTrack == bgm)
+            return;
+        if (instance != null) return; // full sequence already owns playback
+
+        StopEarlyBgm();
+        EnsureCreditsAudioListener();
+
+        var clip = Resources.Load<AudioClip>(MoonResource);
+        if (clip == null)
+        {
+            Debug.LogWarning("[Redline] PrestartBgm missing " + MoonResource);
+            return;
+        }
+
+        var go = new GameObject("CreditsBgmEarly");
+        Object.DontDestroyOnLoad(go);
+        earlyBgmSource = go.AddComponent<AudioSource>();
+        earlyBgmTrack = bgm;
+        earlyBgmSource.playOnAwake = false;
+        earlyBgmSource.loop = true;
+        earlyBgmSource.mute = false;
+        earlyBgmSource.spatialBlend = 0f;
+        earlyBgmSource.ignoreListenerPause = true;
+        earlyBgmSource.priority = 0;
+        earlyBgmSource.volume = 1f;
+        earlyBgmSource.clip = clip;
+        earlyBgmSource.Play();
+        Debug.Log("[Redline] Credits BGM early start → PerfectClearMoon");
+    }
+
+    static void StopEarlyBgm()
+    {
+        if (earlyBgmSource == null) return;
+        var go = earlyBgmSource.gameObject;
+        earlyBgmSource.Stop();
+        earlyBgmSource = null;
+        if (go != null)
+            Object.Destroy(go);
+    }
 
     /// <param name="bgm">Jazz for menu / partial clear; PerfectClearMoon only for L3 all-3 rescue.</param>
     /// <param name="returnToMainMenu">Load MainMenu when done (Level 3 path).</param>
@@ -174,26 +224,38 @@ public class CreditsSequence : MonoBehaviour
         GameplaySfx.SilenceForCredits();
         AudioListener.pause = false;
         AudioListener.volume = 1f;
-        if (FindObjectOfType<AudioListener>() == null)
-        {
-            var cam = Camera.main;
-            if (cam != null)
-                cam.gameObject.AddComponent<AudioListener>();
-            else
-            {
-                var go = new GameObject("CreditsAudioListener");
-                go.AddComponent<AudioListener>();
-            }
-        }
+        EnsureCreditsAudioListener();
 
-        string path = bgmTrack == BgmTrack.PerfectClearMoon ? MoonResource : JazzResource;
+        bool moon = bgmTrack == BgmTrack.PerfectClearMoon;
+        slideDuration = moon ? MoonTotalSeconds / SlideCount : SlideSeconds;
+
+        // Adopt early Fly Me start (1s before slides) without restarting from 0.
+        if (moon && earlyBgmSource != null && earlyBgmTrack == BgmTrack.PerfectClearMoon)
+        {
+            bgmSource = earlyBgmSource;
+            earlyBgmSource = null;
+            bgmSource.transform.SetParent(transform, false);
+            bgmSource.gameObject.name = "CreditsBgm";
+            Debug.Log(
+                "[Redline] Credits BGM → PerfectClearMoon (adopted early) " +
+                "time=" + bgmSource.time.ToString("0.00") + "s" +
+                " slide=" + slideDuration.ToString("0.00") + "s×" + SlideCount);
+            return;
+        }
+        StopEarlyBgm();
+
+        string path = moon ? MoonResource : JazzResource;
         var clip = Resources.Load<AudioClip>(path);
-        if (clip == null && bgmTrack == BgmTrack.PerfectClearMoon)
+        if (clip == null && moon)
         {
             Debug.LogWarning("[Redline] Missing " + MoonResource + " — falling back to jazz.");
             clip = Resources.Load<AudioClip>(JazzResource);
             if (clip != null)
+            {
                 bgmTrack = BgmTrack.Jazz;
+                moon = false;
+                slideDuration = SlideSeconds;
+            }
         }
         if (clip == null)
         {
@@ -204,7 +266,6 @@ public class CreditsSequence : MonoBehaviour
         bgmSource = gameObject.AddComponent<AudioSource>();
         bgmSource.playOnAwake = false;
         // Fly Me: fixed 25s trio — loop if clip is shorter, StopBgm truncates if longer.
-        bool moon = bgmTrack == BgmTrack.PerfectClearMoon;
         bgmSource.loop = true;
         bgmSource.mute = false;
         bgmSource.spatialBlend = 0f;
@@ -213,7 +274,6 @@ public class CreditsSequence : MonoBehaviour
         // Perfect clear (Fly Me Rei) needs to cut through; jazz slightly quieter.
         bgmSource.volume = moon ? 1f : 0.72f;
         bgmSource.clip = clip;
-        slideDuration = moon ? MoonTotalSeconds / SlideCount : SlideSeconds;
         bgmSource.Play();
         Debug.Log(
             "[Redline] Credits BGM → " + bgmTrack +
@@ -224,8 +284,22 @@ public class CreditsSequence : MonoBehaviour
             " playing=" + bgmSource.isPlaying);
     }
 
+    static void EnsureCreditsAudioListener()
+    {
+        if (Object.FindObjectOfType<AudioListener>() != null) return;
+        var cam = Camera.main;
+        if (cam != null)
+            cam.gameObject.AddComponent<AudioListener>();
+        else
+        {
+            var go = new GameObject("CreditsAudioListener");
+            go.AddComponent<AudioListener>();
+        }
+    }
+
     void StopBgm()
     {
+        StopEarlyBgm();
         if (bgmSource != null)
             bgmSource.Stop();
     }
