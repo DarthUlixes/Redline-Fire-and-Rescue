@@ -19,7 +19,7 @@ public static class RedlineGamepad
     const float StickHardDead = 0.55f;
     const float StickArmPulse = 0.85f;
     const float StickQuiet = 0.12f;
-    const float TriggerDown = 0.35f;
+    const float TriggerDown = 0.25f;
     const float FaceWindow = 0.45f;
 
     // SDL / XInput extended digital D-pad button indices
@@ -103,10 +103,14 @@ public static class RedlineGamepad
         return ArmedStickY();
     }
 
-    public static bool ToolUseHeld() => ReadR2() >= TriggerDown;
+    /// <summary>R2 held = Space tool use (XInput RT axis + DI R2 axis/button).</summary>
+    public static bool ToolUseHeld() => SampleR2() >= TriggerDown;
 
     public static bool ToolUseDown() =>
-        ReadR2() >= TriggerDown && r2PrevFrame < TriggerDown;
+        SampleR2() >= TriggerDown && r2PrevFrame < TriggerDown;
+
+    /// <summary>Composite 0..1 R2 for ticker edge detect.</summary>
+    public static float SampleR2() => ReadR2();
 
     public static float AimVertical()
     {
@@ -134,11 +138,14 @@ public static class RedlineGamepad
 
     public static bool TouchpadDown() => JoyDown(13) || JoyDown(6);
 
-    /// <summary>Circle → Esc / menu back.</summary>
+    /// <summary>Circle → Esc / menu back (not Options — Options is level pause).</summary>
     public static bool PauseDown() => JoyDown(UsesPsDirectInputLayout() ? 2 : 1);
 
-    /// <summary>Options / Start → Enter.</summary>
-    public static bool EnterDown() => JoyDown(7) || JoyDown(9) || JoyDown(8);
+    /// <summary>Options / Start button.</summary>
+    public static bool EnterDown() => JoyDown(7) || JoyDown(9);
+
+    /// <summary>In-level pause toggle: Circle or Options (same as Esc).</summary>
+    public static bool LevelPauseDown() => PauseDown() || EnterDown();
 
     /// <summary>Cross / South → menu confirm.</summary>
     public static bool CrossDown() => JoyDown(UsesPsDirectInputLayout() ? 1 : 0);
@@ -370,9 +377,38 @@ public static class RedlineGamepad
             " | MoveXSource=" + lastMoveSourceX);
     }
 
+    /// <summary>
+    /// R2 as 0..1: XInput RT (axis 9); DI R2 axes 4/5 (−1..1) + DI button 7.
+    /// DI axes are not read on XInput (axis 5 is often D-pad there).
+    /// </summary>
     static float ReadR2()
     {
-        try { return Input.GetAxis("GamepadR2"); }
+        float best = TriggerTo01(PeekAxis("GamepadR2")); // XInput RT axis 9
+
+        if (UsesPsDirectInputLayout())
+        {
+            best = Mathf.Max(best, TriggerTo01(PeekAxis("GamepadR2Di")));    // DI axis 5
+            best = Mathf.Max(best, TriggerTo01(PeekAxis("GamepadR2DiAlt"))); // DI axis 4
+            // DI R2 digital button (Options is 9 on DI — safe).
+            if (JoyHeld(7)) best = 1f;
+        }
+
+        return best;
+    }
+
+    /// <summary>Map raw trigger axis to 0..1 (handles DI idle-at-−1 and XInput 0..1).</summary>
+    static float TriggerTo01(float raw)
+    {
+        if (float.IsNaN(raw) || float.IsInfinity(raw)) return 0f;
+        // DirectInput L2/R2 frequently rest at −1 and press toward +1.
+        if (raw < -0.02f)
+            return Mathf.Clamp01((raw + 1f) * 0.5f);
+        return Mathf.Clamp01(raw);
+    }
+
+    static float PeekAxis(string name)
+    {
+        try { return Input.GetAxis(name); }
         catch { return 0f; }
     }
 

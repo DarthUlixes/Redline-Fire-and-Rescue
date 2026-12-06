@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Esc / Circle pause overlay: Continuar / Salir al menú. Spanish. Freezes Time.timeScale.
+/// Esc / Circle / Options pause overlay: Continuar / Salir al menú. Spanish. Freezes Time.timeScale.
 /// Gamepad: stick/D-pad moves focus; Cross confirms in Update; mouse still works.
 /// </summary>
 public class GamePauseMenu : MonoBehaviour
@@ -18,7 +18,8 @@ public class GamePauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) || RedlineGamepad.PauseDown())
+        // Esc, Circle, or DualShock Options → pause/unpause (same as Esc).
+        if (Input.GetKeyDown(KeyCode.Escape) || RedlineGamepad.LevelPauseDown())
         {
             if (paused) Resume();
             else Pause();

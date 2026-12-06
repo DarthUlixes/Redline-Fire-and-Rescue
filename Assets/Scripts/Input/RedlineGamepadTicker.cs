@@ -16,9 +16,7 @@ public sealed class RedlineGamepadTicker : MonoBehaviour
 
     void LateUpdate()
     {
-        float r2 = 0f;
-        try { r2 = Input.GetAxis("GamepadR2"); }
-        catch { /* missing */ }
-        RedlineGamepad.StoreR2Sample(r2);
+        // Store composite R2 (XInput + DI axes/button) after gameplay Update for edge detect.
+        RedlineGamepad.StoreR2Sample(RedlineGamepad.SampleR2());
     }
 }
