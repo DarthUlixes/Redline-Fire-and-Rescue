@@ -146,8 +146,7 @@ public static class LevelMedals
         if (!OverlayActive) return false;
         if (Time.unscaledTime - overlayShownAt < OverlayInputDelay)
             return false;
-        if (!Input.GetKeyDown(KeyCode.Return) && !Input.GetKeyDown(KeyCode.KeypadEnter) &&
-            !RedlineGamepad.ConfirmDown())
+        if (!RedlineGamepad.DialogueConfirmDown())
             return false;
         overlayDismissed = true;
         return true;

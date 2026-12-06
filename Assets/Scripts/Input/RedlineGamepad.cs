@@ -180,7 +180,17 @@ public static class RedlineGamepad
 
     public static bool CrossHeld() => JoyHeld(UsesPsDirectInputLayout() ? 1 : 0);
 
+    /// <summary>Pad confirm: Cross or Options (not Circle, not R2).</summary>
     public static bool ConfirmDown() => EnterDown() || CrossDown();
+
+    /// <summary>
+    /// Dialogue / medals advance: same as keyboard Enter or Space — plus Cross / Options.
+    /// </summary>
+    public static bool DialogueConfirmDown() =>
+        Input.GetKeyDown(KeyCode.Return) ||
+        Input.GetKeyDown(KeyCode.KeypadEnter) ||
+        Input.GetKeyDown(KeyCode.Space) ||
+        ConfirmDown();
 
     /// <summary>
     /// Main/level-select confirm: Options or Cross (layout-aware).

@@ -223,9 +223,7 @@ public class Level2Director : MonoBehaviour
         Enter(Phase.Intro);
     }
 
-    bool PressContinue() =>
-        Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-        RedlineGamepad.ConfirmDown();
+    bool PressContinue() => RedlineGamepad.DialogueConfirmDown();
 
     void Update()
     {

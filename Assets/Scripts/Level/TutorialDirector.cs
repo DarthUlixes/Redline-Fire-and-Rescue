@@ -334,8 +334,7 @@ public class TutorialDirector : MonoBehaviour
         if (peakAimAbs >= 0.2f)
             aimDemoDone = true;
 
-        bool confirm = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-                       RedlineGamepad.ConfirmDown();
+        bool confirm = RedlineGamepad.DialogueConfirmDown();
         bool longWait = Time.time - stepEnterTime >= minStepSeconds + 5f;
         if (CanAdvance && ((aimDemoDone && (confirm || Time.time - stepEnterTime >= minStepSeconds + 1.2f)) || longWait))
             EnterStep(Step.ExplainPsi);
@@ -344,8 +343,7 @@ public class TutorialDirector : MonoBehaviour
     void TickExplainAdvance(Step next)
     {
         if (!CanAdvance) return;
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-            Input.GetKeyDown(KeyCode.Space) || RedlineGamepad.ConfirmDown())
+        if (RedlineGamepad.DialogueConfirmDown())
             EnterStep(next);
     }
 

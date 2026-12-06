@@ -53,7 +53,8 @@ public class OxygenPickup : MonoBehaviour
         if (label != null)
             label.text = near ? $"{labelName}\n[E] Tomar" : labelName;
 
-        bool take = near && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.R));
+        bool take = near && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.R) ||
+                             RedlineGamepad.TouchpadDown());
         if (!take) return;
 
         float gained = combat.Oxygen.AddOxygen(refillAmount);

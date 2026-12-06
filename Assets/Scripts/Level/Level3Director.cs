@@ -90,8 +90,7 @@ public class Level3Director : MonoBehaviour
     }
 
     bool PressContinue() =>
-        Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
-        RedlineGamepad.ConfirmDown();
+        RedlineGamepad.DialogueConfirmDown();
 
     bool GroundFiresOut() =>
         IsOut(fireA1) && IsOut(fireB1) && IsOut(fireA2) && IsOut(fireB2);

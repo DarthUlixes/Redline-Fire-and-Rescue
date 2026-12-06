@@ -205,7 +205,7 @@ public class CivilianRescue : MonoBehaviour
         var player = FindObjectOfType<FirefighterController>();
         bool near = player != null &&
                     Vector2.Distance(player.transform.position, transform.position) <= interactRadius;
-        bool hold = Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.R);
+        bool hold = Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.R) || RedlineGamepad.TouchpadHeld();
 
         if (near && hold)
         {
