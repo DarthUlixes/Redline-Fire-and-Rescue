@@ -324,12 +324,12 @@ public class CombatHUD : MonoBehaviour
             var nozzleStyle = new GUIStyle(labelStyle) { richText = true };
             string mode = nozzle.ModeLabel;
             string hex = ColorUtility.ToHtmlStringRGB(RedlineUiCards.AccentHot);
-            bool pad = RedlinePromptIcons.PreferPad;
+            bool preferPad = RedlinePromptIcons.PreferPad;
             string line = spanish
-                ? (pad
+                ? (preferPad
                     ? $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · R2/Cross  · stick apunta"
                     : $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · Espacio  · Espacio+W/S")
-                : (pad
+                : (preferPad
                     ? $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · R2/Cross  · stick aim"
                     : $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · Space  · Space+W/S");
             Color prevNozzle = GUI.color;
