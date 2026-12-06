@@ -71,8 +71,17 @@ public static class RedlineGamepad
     public static bool EnterDown() =>
         Input.GetKeyDown(KeyCode.JoystickButton7) || Input.GetKeyDown(KeyCode.JoystickButton9);
 
-    /// <summary>Cross → menu click / confirm focused control.</summary>
-    public static bool CrossDown() => Input.GetKeyDown(KeyCode.JoystickButton0);
+    /// <summary>Cross / South face → menu click / confirm focused control.</summary>
+    public static bool CrossDown()
+    {
+        // JoystickButton0 = any pad South (XInput A / DS4 Cross via DS4Windows).
+        // Do NOT use Input "Submit" — that also binds keyboard Space/Return.
+        return Input.GetKeyDown(KeyCode.JoystickButton0)
+            || Input.GetKeyDown(KeyCode.Joystick1Button0)
+            || Input.GetKeyDown(KeyCode.Joystick2Button0)
+            || Input.GetKeyDown(KeyCode.Joystick3Button0)
+            || Input.GetKeyDown(KeyCode.Joystick4Button0);
+    }
 
     /// <summary>Dialogue: Options (Enter) or Cross.</summary>
     public static bool ConfirmDown() => EnterDown() || CrossDown();

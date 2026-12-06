@@ -124,7 +124,23 @@ public class Level4CityDirector : MonoBehaviour
                     Enter(Phase.Success);
                 break;
             case Phase.Success:
+                RedlineMenuFocus.TickHorizontal(2, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out int sIdx))
+                {
+                    MenuUiSfx.PlaySelect();
+                    Time.timeScale = 1f;
+                    if (sIdx == 0) MainMenuController.GoToMainMenu();
+                    else SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                }
+                break;
             case Phase.Defeat:
+                RedlineMenuFocus.Tick(1, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out _))
+                {
+                    MenuUiSfx.PlaySelect();
+                    Time.timeScale = 1f;
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                }
                 break;
         }
     }
@@ -409,38 +425,30 @@ public class Level4CityDirector : MonoBehaviour
         float y = Screen.height - 90f;
         if (success)
         {
-            // Horizontal: use vertical nav as left/right via focus 0/1.
-            RedlineMenuFocus.BeginGroup(2, ref endButtonFocus);
             var r0 = new Rect(Screen.width * 0.5f - bw - 12f, y, bw, bh);
             var r1 = new Rect(Screen.width * 0.5f + 12f, y, bw, bh);
-            // Map horizontal stick to focus when present.
-            int hx = RedlineGamepad.MenuNavHorizontalStep();
-            if (hx != 0) endButtonFocus = hx > 0 ? 1 : 0;
             if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(r0);
             if (RedlineMenuFocus.IsFocused(1)) RedlineMenuFocus.DrawFocusFrame(r1);
-            if (RedlineUiCards.Button(r0, "Menú principal", btnStyle) || RedlineMenuFocus.Activated(0))
+            if (RedlineUiCards.Button(r0, "Menú principal", btnStyle))
             {
                 Time.timeScale = 1f;
                 MainMenuController.GoToMainMenu();
             }
-            if (RedlineUiCards.Button(r1, "Reiniciar", btnStyle) || RedlineMenuFocus.Activated(1))
+            if (RedlineUiCards.Button(r1, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             }
-            RedlineMenuFocus.EndGroup();
         }
         else
         {
-            RedlineMenuFocus.BeginGroup(1, ref endButtonFocus);
             var r = new Rect(Screen.width * 0.5f - bw * 0.5f, y, bw, bh);
             if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(r);
-            if (RedlineUiCards.Button(r, "Reiniciar", btnStyle) || RedlineMenuFocus.Activated(0))
+            if (RedlineUiCards.Button(r, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             }
-            RedlineMenuFocus.EndGroup();
         }
     }
 }

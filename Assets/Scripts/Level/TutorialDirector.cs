@@ -78,6 +78,7 @@ public class TutorialDirector : MonoBehaviour
     bool aimDemoDone;
     float peakAimAbs;
     bool endLogged;
+    int endButtonFocus;
     float hydrantLitersAtEnter;
     bool hydrantRefillDone;
     bool dialogueVisible = true;
@@ -180,11 +181,23 @@ public class TutorialDirector : MonoBehaviour
                         GameplaySfx.NotifyBeatrizRadio(dialogueBody);
                     break;
                 }
-                // After medals (or none): Beatriz + buttons — player chooses next.
+                RedlineMenuFocus.TickHorizontal(2, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out int sIdx))
+                {
+                    MenuUiSfx.PlaySelect();
+                    if (sIdx == 0) TryLoadLevel2();
+                    else RestartLevel();
+                }
                 break;
             case Step.Defeat:
                 if (combat.Equipment != null)
                     combat.Equipment.AllowUse = false;
+                RedlineMenuFocus.Tick(1, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out _))
+                {
+                    MenuUiSfx.PlaySelect();
+                    RestartLevel();
+                }
                 break;
         }
     }
@@ -686,6 +699,8 @@ public class TutorialDirector : MonoBehaviour
         {
             var next = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
             var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(next);
+            if (RedlineMenuFocus.IsFocused(1)) RedlineMenuFocus.DrawFocusFrame(restart);
             if (RedlineUiCards.Button(next, "Siguiente nivel", btnStyle))
                 TryLoadLevel2();
             if (RedlineUiCards.Button(restart, "Reiniciar", btnStyle))
@@ -694,6 +709,7 @@ public class TutorialDirector : MonoBehaviour
         else
         {
             var btnOnly = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(btnOnly);
             if (RedlineUiCards.Button(btnOnly, "Reiniciar", btnStyle))
                 RestartLevel();
         }

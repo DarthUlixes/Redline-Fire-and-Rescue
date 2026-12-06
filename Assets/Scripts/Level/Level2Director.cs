@@ -58,6 +58,7 @@ public class Level2Director : MonoBehaviour
     string body = "";
     bool showDialogue = true;
     float phaseEnter;
+    int endButtonFocus;
     bool endLogged;
     bool axeEquipped;
     bool axeSwung;
@@ -309,9 +310,33 @@ public class Level2Director : MonoBehaviour
                         GameplaySfx.NotifyBeatrizRadio(body);
                     break;
                 }
+                RedlineMenuFocus.TickHorizontal(2, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out int sIdx))
+                {
+                    MenuUiSfx.PlaySelect();
+                    Time.timeScale = 1f;
+                    if (sIdx == 0)
+                    {
+                        if (Application.CanStreamedLevelBeLoaded(MainMenuController.Level3Scene))
+                            SceneManager.LoadScene(MainMenuController.Level3Scene);
+                        else if (Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName))
+                            SceneManager.LoadScene(MainMenuController.SceneName);
+                        else
+                            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                    }
+                    else
+                        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                }
                 break;
             case Phase.Defeat:
                 if (combat.Equipment != null) combat.Equipment.AllowUse = false;
+                RedlineMenuFocus.Tick(1, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out _))
+                {
+                    MenuUiSfx.PlaySelect();
+                    Time.timeScale = 1f;
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                }
                 break;
         }
     }
@@ -669,6 +694,8 @@ public class Level2Director : MonoBehaviour
         {
             var next = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
             var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(next);
+            if (RedlineMenuFocus.IsFocused(1)) RedlineMenuFocus.DrawFocusFrame(restart);
             if (RedlineUiCards.Button(next, "Siguiente nivel", btnStyle))
             {
                 Time.timeScale = 1f;
@@ -688,6 +715,7 @@ public class Level2Director : MonoBehaviour
         else
         {
             var btn = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(btn);
             if (RedlineUiCards.Button(btn, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;

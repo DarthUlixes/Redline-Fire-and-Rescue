@@ -1,9 +1,8 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Esc / Circle pause overlay: Continuar / Salir al menú. Spanish. Freezes Time.timeScale.
-/// Gamepad: stick/D-pad moves focus; Cross confirms; mouse still works.
+/// Gamepad: stick/D-pad moves focus; Cross confirms in Update; mouse still works.
 /// </summary>
 public class GamePauseMenu : MonoBehaviour
 {
@@ -19,12 +18,26 @@ public class GamePauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (!Input.GetKeyDown(KeyCode.Escape) && !RedlineGamepad.PauseDown()) return;
+        if (Input.GetKeyDown(KeyCode.Escape) || RedlineGamepad.PauseDown())
+        {
+            if (paused) Resume();
+            else Pause();
+            return;
+        }
 
-        if (paused)
-            Resume();
-        else
-            Pause();
+        if (!paused) return;
+
+        RedlineMenuFocus.Tick(2, ref focus);
+        if (RedlineMenuFocus.TakeAnyActivate(out int idx))
+        {
+            MenuUiSfx.PlaySelect();
+            if (idx == 0) Resume();
+            else
+            {
+                Resume();
+                MainMenuController.GoToMainMenu();
+            }
+        }
     }
 
     void Pause()
@@ -34,6 +47,7 @@ public class GamePauseMenu : MonoBehaviour
         focus = 0;
         savedTimeScale = Time.timeScale <= 0.01f ? 1f : Time.timeScale;
         Time.timeScale = 0f;
+        RedlineMenuFocus.ClearActivate();
     }
 
     void Resume()
@@ -41,6 +55,7 @@ public class GamePauseMenu : MonoBehaviour
         if (!paused) return;
         paused = false;
         Time.timeScale = savedTimeScale > 0.01f ? savedTimeScale : 1f;
+        RedlineMenuFocus.ClearActivate();
     }
 
     void OnGUI()
@@ -67,25 +82,16 @@ public class GamePauseMenu : MonoBehaviour
             alignment = TextAnchor.MiddleCenter
         };
 
-        RedlineMenuFocus.BeginGroup(2, ref focus);
         var r0 = new Rect(panel.x + 40f, panel.y + 90f, panel.width - 80f, 44f);
         var r1 = new Rect(panel.x + 40f, panel.y + 148f, panel.width - 80f, 44f);
         if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(r0);
         if (RedlineMenuFocus.IsFocused(1)) RedlineMenuFocus.DrawFocusFrame(r1);
 
-        bool cont = RedlineUiCards.Button(r0, "Continuar", btn) || RedlineMenuFocus.Activated(0);
-        bool quit = RedlineUiCards.Button(r1, "Salir al menú", btn) || RedlineMenuFocus.Activated(1);
-        RedlineMenuFocus.EndGroup();
-
-        if (cont)
-        {
-            if (RedlineMenuFocus.Activated(0)) MenuUiSfx.PlaySelect();
+        if (RedlineUiCards.Button(r0, "Continuar", btn))
             Resume();
-        }
 
-        if (quit)
+        if (RedlineUiCards.Button(r1, "Salir al menú", btn))
         {
-            if (RedlineMenuFocus.Activated(1)) MenuUiSfx.PlaySelect();
             Resume();
             MainMenuController.GoToMainMenu();
         }

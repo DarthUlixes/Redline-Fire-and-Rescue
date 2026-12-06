@@ -50,6 +50,7 @@ public class Level3Director : MonoBehaviour
     bool showContinuePrompt;
     bool enterFinishesLine;
     float phaseEnter;
+    int endButtonFocus;
     bool endLogged;
     bool upstairsPerishAnnounced;
     bool creditsStarted;
@@ -165,9 +166,31 @@ public class Level3Director : MonoBehaviour
                         GameplaySfx.NotifyBeatrizRadio(body);
                     break;
                 }
+                RedlineMenuFocus.TickHorizontal(2, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out int sIdx))
+                {
+                    MenuUiSfx.PlaySelect();
+                    Time.timeScale = 1f;
+                    if (sIdx == 0)
+                    {
+                        AudioListener.pause = false;
+                        GameplaySfx.StopLevelClearRadio();
+                        GameplaySfx.SilenceForCredits();
+                        Enter(Phase.Blackout);
+                    }
+                    else
+                        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                }
                 break;
             case Phase.Defeat:
                 if (combat != null && combat.Equipment != null) combat.Equipment.AllowUse = false;
+                RedlineMenuFocus.Tick(1, ref endButtonFocus);
+                if (RedlineMenuFocus.TakeAnyActivate(out _))
+                {
+                    MenuUiSfx.PlaySelect();
+                    Time.timeScale = 1f;
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                }
                 break;
             case Phase.Blackout:
             {
@@ -500,6 +523,8 @@ public class Level3Director : MonoBehaviour
         {
             var cont = new Rect(Screen.width * 0.5f - bw - gap * 0.5f, cy - 20f, bw, 44f);
             var restart = new Rect(Screen.width * 0.5f + gap * 0.5f, cy - 20f, bw, 44f);
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(cont);
+            if (RedlineMenuFocus.IsFocused(1)) RedlineMenuFocus.DrawFocusFrame(restart);
             if (RedlineUiCards.Button(cont, "Continuar", btnStyle))
             {
                 Time.timeScale = 1f;
@@ -517,6 +542,7 @@ public class Level3Director : MonoBehaviour
         else
         {
             var btn = new Rect(Screen.width * 0.5f - bw * 0.5f, cy - 20f, bw, 44f);
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(btn);
             if (RedlineUiCards.Button(btn, "Reiniciar", btnStyle))
             {
                 Time.timeScale = 1f;
