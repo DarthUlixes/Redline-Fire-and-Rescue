@@ -38,6 +38,9 @@ public class Level4CityDirector : MonoBehaviour
     bool showContinuePrompt;
     bool endLogged;
     GameObject dantePraiseGo;
+    DanteWalkIn danteWalk;
+    bool danteLineShown;
+    float danteArrivedAt = -1f;
 
     public void Bind(FirefighterCombatController c, FireSource[] fires, DanteFleeRunner dante, FireSource virgilio)
     {
@@ -87,11 +90,22 @@ public class Level4CityDirector : MonoBehaviour
                     Enter(Phase.DantePraise);
                 break;
             case Phase.DantePraise:
-                if (showContinuePrompt &&
+                // Wait until Dante walks in, then show line; continue / timeout → Success.
+                if (danteWalk != null && danteWalk.Arrived && !danteLineShown)
+                {
+                    danteLineShown = true;
+                    danteArrivedAt = Time.time;
+                    title = "Dante";
+                    body = LineDantePraise;
+                    showDialogue = true;
+                    showContinuePrompt = true;
+                    GameplaySfx.NotifyBeatrizRadio(body);
+                }
+                if (danteLineShown && showContinuePrompt &&
                     (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) ||
                      Input.GetKeyDown(KeyCode.Space)))
                     Enter(Phase.Success);
-                else if (Time.time - phaseEnter >= 4.5f)
+                else if (danteLineShown && danteArrivedAt > 0f && Time.time - danteArrivedAt >= 4.5f)
                     Enter(Phase.Success);
                 break;
             case Phase.Success:
@@ -149,12 +163,11 @@ public class Level4CityDirector : MonoBehaviour
                 break;
             case Phase.DantePraise:
                 FreezeCombat();
-                SpawnDanteAtVirgilio();
-                title = "Dante";
-                body = LineDantePraise;
-                showDialogue = true;
-                showContinuePrompt = true;
-                GameplaySfx.NotifyBeatrizRadio(body);
+                danteLineShown = false;
+                danteArrivedAt = -1f;
+                showDialogue = false;
+                showContinuePrompt = false;
+                SpawnDanteWalkingIn();
                 break;
             case Phase.Success:
                 FreezeCombat();
@@ -177,17 +190,25 @@ public class Level4CityDirector : MonoBehaviour
         }
     }
 
-    void SpawnDanteAtVirgilio()
+    void SpawnDanteWalkingIn()
     {
         if (dantePraiseGo != null) return;
-        Vector3 pos = virgilioBoss != null
-            ? virgilioBoss.transform.position + new Vector3(-3.2f, 0f, 0f)
-            : new Vector3(BossFallbackX(), 0.02f, 0f);
-        pos.y = 0.02f;
+
+        // Player approaches diner from the left; Dante enters from the opposite (right) side.
+        float dinerX = virgilioBoss != null ? virgilioBoss.transform.position.x : BossFallbackX();
+        float dinerHalf = 4.6f * 3f * 0.5f; // ~half of 3× landmark width
+        if (virgilioBoss != null)
+        {
+            var col = virgilioBoss.GetComponent<BoxCollider2D>();
+            if (col != null) dinerHalf = col.size.x * 0.5f;
+        }
+
+        Vector3 stop = new Vector3(dinerX - dinerHalf - 1.6f, 0.02f, 0f); // front/left of diner
+        Vector3 start = new Vector3(dinerX + dinerHalf + 10f, 0.02f, 0f); // off-screen right
 
         dantePraiseGo = new GameObject("DantePraise");
         dantePraiseGo.transform.SetParent(transform, false);
-        dantePraiseGo.transform.position = pos;
+        dantePraiseGo.transform.position = start;
 
         float visScale = FirefighterPixelArt.RecommendedVisualScale;
         var visual = new GameObject("Visual");
@@ -196,14 +217,19 @@ public class Level4CityDirector : MonoBehaviour
         var sr = visual.AddComponent<SpriteRenderer>();
         sr.sprite = FirefighterPixelArt.Walk(0);
         sr.sortingOrder = 12;
-        sr.flipX = false;
 
-        // Seat feet on ground using sprite bounds.
+        // Seat feet on ground.
         if (sr.sprite != null)
         {
             float bottom = sr.bounds.min.y;
-            dantePraiseGo.transform.position += new Vector3(0f, 0f - bottom, 0f);
+            float dy = 0f - bottom;
+            start.y += dy;
+            stop.y += dy;
+            dantePraiseGo.transform.position = start;
         }
+
+        danteWalk = dantePraiseGo.AddComponent<DanteWalkIn>();
+        danteWalk.Begin(start, stop, walkLeft: true);
     }
 
     static float BossFallbackX() => 310f;

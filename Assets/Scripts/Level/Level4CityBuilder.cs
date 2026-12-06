@@ -694,8 +694,8 @@ public class Level4CityBuilder : MonoBehaviour
         Sprite dinerSprite = VirgilioDinerPixelArt.ResolveBossVisual();
         float worldW = dinerSprite != null ? dinerSprite.bounds.size.x : VirgilioDinerPixelArt.WorldSize.x;
         float worldH = dinerSprite != null ? dinerSprite.bounds.size.y : VirgilioDinerPixelArt.WorldSize.y;
-        // Target ~9u wide so it reads as a landmark end boss.
-        float targetW = 9.2f;
+        // Landmark end boss — 3× prior ~9.2u width.
+        float targetW = 9.2f * 3f;
         float s = targetW / Mathf.Max(0.1f, worldW);
 
         var body = CreateSprite("DinerBurning", Vector3.zero, new Vector3(s, s, 1f), dinerSprite, Color.white);
@@ -704,24 +704,25 @@ public class Level4CityBuilder : MonoBehaviour
         var bodySr = body.GetComponent<SpriteRenderer>();
         bodySr.sortingOrder = 6;
 
-        // Live flame VFX layered on windows / roof (scales with FireSource intensity).
+        // Live flame VFX on windows / roof (hide all when extinguished).
         float flameY = worldH * s * 0.42f;
-        var flame = CreateSprite("Flame", new Vector3(0.15f, flameY, -0.02f),
-            new Vector3(2.4f, 2.6f, 1f), TutorialSpriteFactory.Fire, Color.white);
+        float fs = 3f; // match 3× diner
+        var flame = CreateSprite("Flame", new Vector3(0.15f * fs, flameY, -0.02f),
+            new Vector3(2.4f * fs, 2.6f * fs, 1f), TutorialSpriteFactory.Fire, Color.white);
         flame.transform.SetParent(fireGo.transform, false);
         var flameSr = flame.GetComponent<SpriteRenderer>();
         flameSr.sortingOrder = 11;
         flameSr.color = color;
 
-        var flame2 = CreateSprite("Flame2", new Vector3(-2.2f, flameY + 0.35f, -0.01f),
-            new Vector3(1.6f, 1.9f, 1f), TutorialSpriteFactory.Fire, Color.white);
+        var flame2 = CreateSprite("Flame2", new Vector3(-2.2f * fs, flameY + 0.35f * fs, -0.01f),
+            new Vector3(1.6f * fs, 1.9f * fs, 1f), TutorialSpriteFactory.Fire, Color.white);
         flame2.transform.SetParent(fireGo.transform, false);
         var flame2Sr = flame2.GetComponent<SpriteRenderer>();
         flame2Sr.sortingOrder = 11;
         flame2Sr.color = new Color(1f, 0.55f, 0.12f, 0.95f);
 
-        var flame3 = CreateSprite("Flame3", new Vector3(2.4f, flameY + 0.2f, -0.01f),
-            new Vector3(1.5f, 1.7f, 1f), TutorialSpriteFactory.Fire, Color.white);
+        var flame3 = CreateSprite("Flame3", new Vector3(2.4f * fs, flameY + 0.2f * fs, -0.01f),
+            new Vector3(1.5f * fs, 1.7f * fs, 1f), TutorialSpriteFactory.Fire, Color.white);
         flame3.transform.SetParent(fireGo.transform, false);
         var flame3Sr = flame3.GetComponent<SpriteRenderer>();
         flame3Sr.sortingOrder = 11;
@@ -739,6 +740,10 @@ public class Level4CityBuilder : MonoBehaviour
         fire.BindFlameVisual(flame.transform, flameSr);
         fire.Configure(cls, hp, label, color);
         fire.SetIntensity(hp);
+
+        // Interior/window flames + baked burn art clear when this fire is out.
+        var fx = fireGo.AddComponent<VirgilioDinerExtinguishVisual>();
+        fx.Bind(fire, bodySr, VirgilioDinerPixelArt.Intact, flame, flame2, flame3);
         return fire;
     }
 
