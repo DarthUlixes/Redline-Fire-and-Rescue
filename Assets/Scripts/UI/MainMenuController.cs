@@ -29,6 +29,8 @@ public class MainMenuController : MonoBehaviour
     int levelSelectTitleClicks;
     int secretClickFrame = -1;
     bool loggedLevelSelectUnlock;
+    int mainMenuFocus;
+    int levelSelectFocus;
 
     void Awake()
     {
@@ -54,12 +56,18 @@ public class MainMenuController : MonoBehaviour
     void Update()
     {
         blink += Time.unscaledDeltaTime;
-        // Esc returns from buttons to title gate — don't treat Esc as "any key" advance.
-        if (phase == Phase.BootTitle && Input.anyKeyDown && !Input.GetKeyDown(KeyCode.Escape))
+        // Esc / Circle returns; Options = Enter; Cross confirms menus (in OnGUI focus).
+        bool padBack = RedlineGamepad.PauseDown();
+
+        // Esc / Circle returns from buttons to title gate — don't treat those as advance.
+        if (phase == Phase.BootTitle &&
+            ((Input.anyKeyDown && !Input.GetKeyDown(KeyCode.Escape)) ||
+             RedlineGamepad.EnterDown() || RedlineGamepad.CrossDown()) &&
+            !padBack)
             phase = Phase.MainMenu;
-        else if (phase == Phase.MainMenu && Input.GetKeyDown(KeyCode.Escape))
+        else if (phase == Phase.MainMenu && (Input.GetKeyDown(KeyCode.Escape) || padBack))
             phase = Phase.BootTitle;
-        else if (phase == Phase.LevelSelect && Input.GetKeyDown(KeyCode.Escape))
+        else if (phase == Phase.LevelSelect && (Input.GetKeyDown(KeyCode.Escape) || padBack))
         {
             phase = Phase.MainMenu;
             loggedLevelSelectUnlock = false;
@@ -145,18 +153,20 @@ public class MainMenuController : MonoBehaviour
     {
         DrawTitleLogo(left + 140f, cy - 200f, 320f);
 
-        if (MenuButton(new Rect(left, cy - 10f, 280f, 48f), "Jugar"))
+        RedlineMenuFocus.BeginGroup(3, ref mainMenuFocus);
+        if (MenuButton(new Rect(left, cy - 10f, 280f, 48f), "Jugar", 0))
         {
             loggedLevelSelectUnlock = false;
             levelSelectTitleClicks = 0;
             secretClickFrame = -1;
+            levelSelectFocus = 0;
             phase = Phase.LevelSelect;
         }
 
-        if (MenuButton(new Rect(left, cy + 50f, 280f, 44f), "Créditos"))
+        if (MenuButton(new Rect(left, cy + 50f, 280f, 44f), "Créditos", 1))
             OpenCreditsFromMenu();
 
-        if (MenuButton(new Rect(left, cy + 106f, 280f, 44f), "Salir"))
+        if (MenuButton(new Rect(left, cy + 106f, 280f, 44f), "Salir", 2))
         {
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
@@ -164,6 +174,7 @@ public class MainMenuController : MonoBehaviour
             Application.Quit();
 #endif
         }
+        RedlineMenuFocus.EndGroup();
         GUI.color = Color.white;
     }
 
@@ -215,28 +226,33 @@ public class MainMenuController : MonoBehaviour
             }
         }
 
+        int levelCount = secretCityUnlocked ? 5 : 4; // 3 levels + optional Balada + Atrás
+        RedlineMenuFocus.BeginGroup(levelCount, ref levelSelectFocus);
+
         float y = cy - 80f;
-        if (MenuButton(new Rect(left, y, levelBtnW, 44f), "Nivel 1 — Tutorial"))
+        int idx = 0;
+        if (MenuButton(new Rect(left, y, levelBtnW, 44f), "Nivel 1 — Tutorial", idx++))
             LoadLevel(Level1Scene);
         y += 54f;
 
-        if (MenuButton(new Rect(left, y, levelBtnW, 44f), "Nivel 2 — Casa habitación"))
+        if (MenuButton(new Rect(left, y, levelBtnW, 44f), "Nivel 2 — Casa habitación", idx++))
             LoadLevel(Level2Scene);
         y += 54f;
 
-        if (MenuButton(new Rect(left, y, levelBtnW, 44f), "Nivel 3 — Fábrica"))
+        if (MenuButton(new Rect(left, y, levelBtnW, 44f), "Nivel 3 — Fábrica", idx++))
             LoadLevel(Level3Scene);
         y += 54f;
 
         if (secretCityUnlocked)
         {
-            if (MenuButton(new Rect(left, y, levelBtnW, 44f), Level4DisplayName))
+            if (MenuButton(new Rect(left, y, levelBtnW, 44f), Level4DisplayName, idx++))
                 LoadLevel(Level4Scene);
             y += 54f;
         }
 
-        if (MenuButton(new Rect(left, y, levelBtnW, 40f), "Atrás"))
+        if (MenuButton(new Rect(left, y, levelBtnW, 40f), "Atrás", idx))
             phase = Phase.MainMenu;
+        RedlineMenuFocus.EndGroup();
         GUI.color = Color.white;
     }
 
@@ -250,7 +266,7 @@ public class MainMenuController : MonoBehaviour
             Debug.LogError($"[Redline] Scene not in Build Settings: {scene}");
     }
 
-    bool MenuButton(Rect r, string label)
+    bool MenuButton(Rect r, string label, int focusIndex = -1)
     {
         var style = new GUIStyle(GUI.skin.button)
         {
@@ -258,7 +274,12 @@ public class MainMenuController : MonoBehaviour
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleCenter
         };
-        return RedlineUiCards.Button(r, label, style, accentLeft: true);
+        if (focusIndex >= 0 && RedlineMenuFocus.IsFocused(focusIndex))
+            RedlineMenuFocus.DrawFocusFrame(r);
+        bool mouse = RedlineUiCards.Button(r, label, style, accentLeft: true);
+        bool pad = focusIndex >= 0 && RedlineMenuFocus.Activated(focusIndex);
+        if (pad) MenuUiSfx.PlaySelect();
+        return mouse || pad;
     }
 
     static GUIStyle TitleStyle(int size) => new GUIStyle(GUI.skin.label)

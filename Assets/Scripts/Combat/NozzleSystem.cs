@@ -76,11 +76,10 @@ public class NozzleSystem : MonoBehaviour
         if (!AllowModeToggle) return;
 
         float scroll = Input.mouseScrollDelta.y;
-        if (scroll > 0.01f || Input.GetKeyDown(KeyCode.Q))
+        // Keyboard Q = CHORRO, E = NIEBLA (unchanged). Pad: Square = CHORRO, Triangle = NIEBLA.
+        if (scroll > 0.01f || Input.GetKeyDown(KeyCode.Q) || RedlineGamepad.NozzleChorroDown())
             mode = NozzleMode.Straight;
-        else if (scroll < -0.01f || Input.GetKeyDown(KeyCode.E))
+        else if (scroll < -0.01f || Input.GetKeyDown(KeyCode.E) || RedlineGamepad.NozzleNieblaDown())
             mode = NozzleMode.Fog;
-        else if (Input.GetKeyDown(KeyCode.JoystickButton6)) // Share / Back — toggle nozzle
-            Toggle();
     }
 }

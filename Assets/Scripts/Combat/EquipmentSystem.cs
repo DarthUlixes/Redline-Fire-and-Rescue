@@ -135,17 +135,16 @@ public class EquipmentSystem : MonoBehaviour
             return;
         }
 
-        if ((Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1) || RedlineGamepad.Tool1Down())
-            && CanHotkeySelect(0)) Select(0);
-        if ((Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2) || RedlineGamepad.Tool2Down())
-            && CanHotkeySelect(1)) Select(1);
+        // Keyboard 1/2/3/4 unchanged.
+        if ((Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) && CanHotkeySelect(0)) Select(0);
+        if ((Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) && CanHotkeySelect(1)) Select(1);
         if ((Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) && CanHotkeySelect(2)) Select(2);
         // Hide/lock [4] until Class B (ExtC) has charge from the room pickup.
         if ((Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) && CanHotkeySelect(3)
             && GetCharge(ToolKind.ExtC) > 0.01f)
             Select(3);
 
-        // Shoulders cycle tools (reaches axe / slot 3+ without eating Cross/A).
+        // DualShock: L1 / R1 cycle tools only (Square/Triangle are nozzle).
         if (AllowHotkeys && RedlineGamepad.ToolPrevDown())
             CycleTool(-1);
         if (AllowHotkeys && RedlineGamepad.ToolNextDown())

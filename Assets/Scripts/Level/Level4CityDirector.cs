@@ -43,6 +43,7 @@ public class Level4CityDirector : MonoBehaviour
     DanteWalkIn danteWalk;
     bool danteLineShown;
     float danteArrivedAt = -1f;
+    int endButtonFocus;
 
     public void Bind(FirefighterCombatController c, FireSource[] fires, DanteFleeRunner dante, FireSource virgilio)
     {
@@ -408,24 +409,38 @@ public class Level4CityDirector : MonoBehaviour
         float y = Screen.height - 90f;
         if (success)
         {
-            if (RedlineUiCards.Button(new Rect(Screen.width * 0.5f - bw - 12f, y, bw, bh), "Menú principal", btnStyle))
+            // Horizontal: use vertical nav as left/right via focus 0/1.
+            RedlineMenuFocus.BeginGroup(2, ref endButtonFocus);
+            var r0 = new Rect(Screen.width * 0.5f - bw - 12f, y, bw, bh);
+            var r1 = new Rect(Screen.width * 0.5f + 12f, y, bw, bh);
+            // Map horizontal stick to focus when present.
+            int hx = RedlineGamepad.MenuNavHorizontalStep();
+            if (hx != 0) endButtonFocus = hx > 0 ? 1 : 0;
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(r0);
+            if (RedlineMenuFocus.IsFocused(1)) RedlineMenuFocus.DrawFocusFrame(r1);
+            if (RedlineUiCards.Button(r0, "Menú principal", btnStyle) || RedlineMenuFocus.Activated(0))
             {
                 Time.timeScale = 1f;
                 MainMenuController.GoToMainMenu();
             }
-            if (RedlineUiCards.Button(new Rect(Screen.width * 0.5f + 12f, y, bw, bh), "Reiniciar", btnStyle))
+            if (RedlineUiCards.Button(r1, "Reiniciar", btnStyle) || RedlineMenuFocus.Activated(1))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             }
+            RedlineMenuFocus.EndGroup();
         }
         else
         {
-            if (RedlineUiCards.Button(new Rect(Screen.width * 0.5f - bw * 0.5f, y, bw, bh), "Reiniciar", btnStyle))
+            RedlineMenuFocus.BeginGroup(1, ref endButtonFocus);
+            var r = new Rect(Screen.width * 0.5f - bw * 0.5f, y, bw, bh);
+            if (RedlineMenuFocus.IsFocused(0)) RedlineMenuFocus.DrawFocusFrame(r);
+            if (RedlineUiCards.Button(r, "Reiniciar", btnStyle) || RedlineMenuFocus.Activated(0))
             {
                 Time.timeScale = 1f;
                 SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             }
+            RedlineMenuFocus.EndGroup();
         }
     }
 }
