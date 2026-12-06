@@ -2,9 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// RFR-57 secret city — La Balada de Beatriz.
-/// Scale matches L1–L3 (cam 5.6, MidFloor 5.2, truck 2.2, firefighter 1.22).
-/// Distant purple skyline; nearer steel mesh + palms; trees (A) / cars (B);
-/// bus bosses (mid bridge + end); 8 timed civs; Beatriz no gas mask.
+/// Wide runway spacing; menu traffic cars; mid bus + Virgilio’s cafeteria end boss;
+/// Beatriz open face matching Level 1 repair NPC.
 /// </summary>
 public class Level4CityBuilder : MonoBehaviour
 {
@@ -17,15 +16,17 @@ public class Level4CityBuilder : MonoBehaviour
     const float ArtPadBeyondBound = 16f;
     const float BridgeLow = 5.2f;   // same as L3 MidFloorY
     const float BridgeHigh = 7.0f;  // second mezzanine (kept within L3 cam framing)
-    const float BossMidX = 78f;
-    const float BossEndX = 138f;
+    const float BossMidX = 130f;
+    const float BossEndX = 228f;
     const float PropTopY = 0.72f;   // same as L3 DresserTopY
     const float TruckScale = 2.2f;
+    /// <summary>Same uniform scale as MainMenuStationBackdrop traffic cars.</summary>
+    const float TrafficCarScale = 3.45f;
 
     static readonly Vector3 PlayerSpawn = new Vector3(2.2f, 0.02f, 0f);
     static readonly Vector3 TruckPos = new Vector3(0.6f, GroundTopY, 0f);
     static readonly Vector3 HydrantStart = new Vector3(13.2f, GroundTopY, 0f);
-    static readonly Vector3 HydrantMid = new Vector3(88f, GroundTopY, 0f);
+    static readonly Vector3 HydrantMid = new Vector3(145f, GroundTopY, 0f);
 
     static readonly Color SkyPurple = new Color(0.18f, 0.08f, 0.28f, 1f);
     static readonly Color FarBuilding = new Color(0.28f, 0.14f, 0.38f, 0.85f);
@@ -36,7 +37,20 @@ public class Level4CityBuilder : MonoBehaviour
     static readonly Color FlameA = new Color(1f, 0.48f, 0.14f);
     static readonly Color FlameB = new Color(0.85f, 0.28f, 0.95f);
     static readonly Color BusBody = new Color(0.55f, 0.22f, 0.55f, 1f);
-    static readonly Color CarBody = new Color(0.35f, 0.38f, 0.45f, 1f);
+    static readonly Color DinerChrome = new Color(0.72f, 0.74f, 0.78f, 1f);
+    static readonly Color DinerRed = new Color(0.82f, 0.14f, 0.16f, 1f);
+    static readonly Color DinerNeon = new Color(1f, 0.35f, 0.55f, 1f);
+    static readonly Color[] TrafficTints =
+    {
+        new Color(0.85f, 0.18f, 0.16f),
+        new Color(0.20f, 0.42f, 0.82f),
+        new Color(0.95f, 0.78f, 0.18f),
+        new Color(0.22f, 0.62f, 0.32f),
+        new Color(0.92f, 0.92f, 0.94f),
+        new Color(0.95f, 0.48f, 0.12f),
+        new Color(0.45f, 0.22f, 0.62f),
+        new Color(0.35f, 0.38f, 0.42f),
+    };
 
     const float EarlyCivSeconds = 75f;
     const float LateCivSeconds = 130f;
@@ -63,19 +77,20 @@ public class Level4CityBuilder : MonoBehaviour
         BuildGround();
         BuildPedestrianBridges();
 
-        // Class A = trees, Class B = cars (10 street/bridge fires)
-        var f0 = CreateTreeFire("Fire_Tree1", 18f, 55f);
-        var f1 = CreateCarFire("Fire_Car1", 26f, 58f);
-        var f2 = CreateTreeFire("Fire_Tree2", 34f, 60f);
-        var f3 = CreateCarFire("Fire_Car2", 46f, 62f);
-        var f4 = CreateTreeFire("Fire_Tree3", 58f, 64f);
-        var f5 = CreateCarFire("Fire_Car3", 70f, 66f);
-        var f6 = CreateTreeFireAt("Fire_TreeBridge", 52f, BridgeLow + PropTopY, 62f);
-        var f7 = CreateCarFireAt("Fire_CarBridge", 98f, BridgeLow + PropTopY, 68f);
-        var f8 = CreateTreeFire("Fire_Tree4", 110f, 70f);
-        var f9 = CreateCarFire("Fire_Car4", 124f, 72f);
+        // Wide gaps between sections (~18–22u). Class A = trees, Class B = menu traffic cars.
+        var f0 = CreateTreeFire("Fire_Tree1", 24f, 55f);
+        var f1 = CreateCarFire("Fire_Car1", 44f, 58f);
+        var f2 = CreateTreeFire("Fire_Tree2", 66f, 60f);
+        var f3 = CreateCarFire("Fire_Car2", 88f, 62f);
+        var f4 = CreateTreeFire("Fire_Tree3", 110f, 64f);
+        var f5 = CreateCarFire("Fire_Car3", 152f, 66f);
+        var f6 = CreateTreeFireAt("Fire_TreeBridge", 78f, BridgeLow + PropTopY, 62f);
+        float carH = (22f / 32f) * TrafficCarScale;
+        var f7 = CreateCarFireAt("Fire_CarBridge", 168f, BridgeLow + carH * 0.55f, 68f);
+        var f8 = CreateTreeFire("Fire_Tree4", 188f, 70f);
+        var f9 = CreateCarFire("Fire_Car4", 208f, 72f);
 
-        // Mid-level boss bus (A) on bridge; end boss bus (B) on ground
+        // Mid boss = bus (A) on bridge; end boss = Virgilio’s cafeteria (B)
         var bossA = CreateBusBoss("Fire_BossBusA", new Vector3(BossMidX, BridgeLow + 1.35f, 0f),
             FireClass.A, 210f, "CLASE A · AUTOBÚS", FlameA);
         bossA.ConfigureHazard(7.0f, 5.2f, 46f);
@@ -85,13 +100,13 @@ public class Level4CityBuilder : MonoBehaviour
         sparkA.transform.localPosition = new Vector3(0f, 1.4f, 0f);
         sparkA.AddComponent<SparkEmitter>().Bind(bossA);
 
-        var bossB = CreateBusBoss("Fire_BossBusB", new Vector3(BossEndX, 1.55f, 0f),
-            FireClass.B, 240f, "CLASE B · AUTOBÚS", FlameB);
-        bossB.ConfigureHazard(7.5f, 5.8f, 50f);
+        var bossB = CreateVirgilioCafeteriaBoss("Fire_BossVirgilio", new Vector3(BossEndX, 1.7f, 0f),
+            FireClass.B, 250f, "CLASE B · VIRGILIO'S", FlameB);
+        bossB.ConfigureHazard(8.0f, 6.2f, 52f);
         bossB.ConfigureRegen(9f, 0.55f);
         var sparkB = new GameObject("SparkEmitter_B");
         sparkB.transform.SetParent(bossB.transform, false);
-        sparkB.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+        sparkB.transform.localPosition = new Vector3(0f, 1.8f, 0f);
         sparkB.AddComponent<SparkEmitter>().Bind(bossB);
 
         FireSource[] allFires =
@@ -99,19 +114,19 @@ public class Level4CityBuilder : MonoBehaviour
             f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, bossA, bossB
         };
 
-        // 8 civilians — 4 early / 4 late timers
-        SpawnCiv("Civ_E1", 22f, GroundTopY + 0.05f, f1, EarlyCivSeconds);
-        SpawnCiv("Civ_E2", 40f, GroundTopY + 0.05f, f3, EarlyCivSeconds);
-        SpawnCiv("Civ_E3", 50f, BridgeLow + 0.05f, f6, EarlyCivSeconds);
-        SpawnCiv("Civ_E4", 66f, GroundTopY + 0.05f, f5, EarlyCivSeconds);
-        SpawnCiv("Civ_L1", 92f, BridgeLow + 0.05f, f7, LateCivSeconds);
-        SpawnCiv("Civ_L2", 105f, GroundTopY + 0.05f, f8, LateCivSeconds);
-        SpawnCiv("Civ_L3", 118f, BridgeHigh + 0.05f, f9, LateCivSeconds);
-        SpawnCiv("Civ_L4", 128f, GroundTopY + 0.05f, bossB, LateCivSeconds);
+        // 8 civilians — 4 early / 4 late timers (spread with the wider runway)
+        SpawnCiv("Civ_E1", 38f, GroundTopY + 0.05f, f1, EarlyCivSeconds);
+        SpawnCiv("Civ_E2", 72f, GroundTopY + 0.05f, f3, EarlyCivSeconds);
+        SpawnCiv("Civ_E3", 82f, BridgeLow + 0.05f, f6, EarlyCivSeconds);
+        SpawnCiv("Civ_E4", 118f, GroundTopY + 0.05f, f5, EarlyCivSeconds);
+        SpawnCiv("Civ_L1", 160f, BridgeLow + 0.05f, f7, LateCivSeconds);
+        SpawnCiv("Civ_L2", 182f, GroundTopY + 0.05f, f8, LateCivSeconds);
+        SpawnCiv("Civ_L3", 200f, BridgeHigh + 0.05f, f9, LateCivSeconds);
+        SpawnCiv("Civ_L4", 216f, GroundTopY + 0.05f, bossB, LateCivSeconds);
 
-        CreateOxygenTank(new Vector3(22f, GroundTopY + 0.35f, 0f), 50f);
-        CreateOxygenTank(new Vector3(74f, GroundTopY + 0.35f, 0f), 50f);
-        CreateOxygenTank(new Vector3(128f, GroundTopY + 0.35f, 0f), 50f);
+        CreateOxygenTank(new Vector3(32f, GroundTopY + 0.35f, 0f), 50f);
+        CreateOxygenTank(new Vector3(120f, GroundTopY + 0.35f, 0f), 50f);
+        CreateOxygenTank(new Vector3(200f, GroundTopY + 0.35f, 0f), 50f);
 
         var player = CreateBeatrizFirefighter(PlayerSpawn);
         var oxygen = player.GetComponent<OxygenSystem>();
@@ -187,22 +202,21 @@ public class Level4CityBuilder : MonoBehaviour
 
     void BuildPedestrianBridges()
     {
-        // Low mezzanine bridges
-        CreateOneWayBridge("Bridge_L1", 32f, 56f, BridgeLow);
-        CreateOneWayBridge("Bridge_L2", 68f, 92f, BridgeLow);
-        CreateOneWayBridge("Bridge_L3", 100f, 122f, BridgeLow);
+        // Low mezzanines — short decks with long gaps between sections
+        CreateOneWayBridge("Bridge_L1", 55f, 90f, BridgeLow);
+        CreateOneWayBridge("Bridge_L2", 115f, 150f, BridgeLow);
+        CreateOneWayBridge("Bridge_L3", 170f, 205f, BridgeLow);
         // High mezzanine over late route
-        CreateOneWayBridge("Bridge_H1", 108f, 134f, BridgeHigh);
+        CreateOneWayBridge("Bridge_H1", 185f, 218f, BridgeHigh);
 
-        BuildTreadStaircase("Stairs_L1_Up", 34f, true, BridgeLow);
-        BuildTreadStaircase("Stairs_L1_Down", 54f, false, BridgeLow);
-        BuildTreadStaircase("Stairs_L2_Up", 70f, true, BridgeLow);
-        BuildTreadStaircase("Stairs_L2_Down", 90f, false, BridgeLow);
-        BuildTreadStaircase("Stairs_L3_Up", 102f, true, BridgeLow);
-        BuildTreadStaircase("Stairs_L3_Down", 120f, false, BridgeLow);
-        // From low bridge up to high deck
-        BuildTreadStaircaseBetween("Stairs_H_Up", 112f, true, BridgeLow, BridgeHigh);
-        BuildTreadStaircase("Stairs_H_Down", 132f, false, BridgeHigh);
+        BuildTreadStaircase("Stairs_L1_Up", 57f, true, BridgeLow);
+        BuildTreadStaircase("Stairs_L1_Down", 88f, false, BridgeLow);
+        BuildTreadStaircase("Stairs_L2_Up", 117f, true, BridgeLow);
+        BuildTreadStaircase("Stairs_L2_Down", 148f, false, BridgeLow);
+        BuildTreadStaircase("Stairs_L3_Up", 172f, true, BridgeLow);
+        BuildTreadStaircase("Stairs_L3_Down", 203f, false, BridgeLow);
+        BuildTreadStaircaseBetween("Stairs_H_Up", 188f, true, BridgeLow, BridgeHigh);
+        BuildTreadStaircase("Stairs_H_Down", 216f, false, BridgeHigh);
     }
 
     void CreateOneWayBridge(string name, float x0, float x1, float deckY)
@@ -501,39 +515,37 @@ public class Level4CityBuilder : MonoBehaviour
         return AttachPropFire(name, x, fireY, FireClass.A, hp, "CLASE A · ÁRBOL", FlameA, 0.82f);
     }
 
-    FireSource CreateCarFire(string name, float x, float hp) =>
-        CreateCarFireAt(name, x, GroundTopY + PropTopY, hp);
+    FireSource CreateCarFire(string name, float x, float hp)
+    {
+        float carH = (22f / 32f) * TrafficCarScale; // menu traffic body height
+        return CreateCarFireAt(name, x, GroundTopY + carH * 0.55f, hp);
+    }
 
     FireSource CreateCarFireAt(string name, float x, float fireY, float hp)
     {
-        float floorY = fireY - PropTopY;
-        // Class B prop = car (dresser-scale footprint like L2/L3 props)
-        var body = CreateSprite(name + "_Car", new Vector3(x, floorY + 0.38f, 0f), Vector3.one,
-            GreyboxSpriteUtil.White, CarBody);
-        var bsr = body.GetComponent<SpriteRenderer>();
-        bsr.drawMode = SpriteDrawMode.Tiled;
-        bsr.size = new Vector2(1.9f, 0.7f);
-        bsr.sortingOrder = 6;
+        // Same sprites + uniform scale + wheel locals as MainMenuStationBackdrop traffic.
+        float carH = (22f / 32f) * TrafficCarScale;
+        float floorY = fireY - carH * 0.55f;
+        Color tint = TrafficTints[Mathf.Abs(name.GetHashCode()) % TrafficTints.Length];
 
-        var cabin = CreateSprite(name + "_Cabin", new Vector3(x + 0.12f, floorY + 0.82f, -0.01f), Vector3.one,
-            GreyboxSpriteUtil.White, new Color(0.28f, 0.3f, 0.38f, 1f));
-        var csr = cabin.GetComponent<SpriteRenderer>();
-        csr.drawMode = SpriteDrawMode.Tiled;
-        csr.size = new Vector2(0.95f, 0.45f);
-        csr.sortingOrder = 6;
+        var body = CreateSprite(name + "_Car", new Vector3(x, floorY, 0f),
+            new Vector3(TrafficCarScale, TrafficCarScale, 1f),
+            FireStationMenuArt.TrafficCarBody, tint);
+        body.GetComponent<SpriteRenderer>().sortingOrder = 6;
 
-        var wheelL = CreateSprite(name + "_WL", new Vector3(x - 0.6f, floorY + 0.16f, -0.02f), Vector3.one,
-            GreyboxSpriteUtil.White, new Color(0.12f, 0.1f, 0.12f, 1f));
-        wheelL.GetComponent<SpriteRenderer>().drawMode = SpriteDrawMode.Tiled;
-        wheelL.GetComponent<SpriteRenderer>().size = new Vector2(0.28f, 0.28f);
-        wheelL.GetComponent<SpriteRenderer>().sortingOrder = 7;
-        var wheelR = CreateSprite(name + "_WR", new Vector3(x + 0.6f, floorY + 0.16f, -0.02f), Vector3.one,
-            GreyboxSpriteUtil.White, new Color(0.12f, 0.1f, 0.12f, 1f));
-        wheelR.GetComponent<SpriteRenderer>().drawMode = SpriteDrawMode.Tiled;
-        wheelR.GetComponent<SpriteRenderer>().size = new Vector2(0.28f, 0.28f);
-        wheelR.GetComponent<SpriteRenderer>().sortingOrder = 7;
+        var wL = CreateSprite(name + "_WL", Vector3.zero, Vector3.one,
+            FireStationMenuArt.TrafficWheel, Color.white);
+        wL.transform.SetParent(body.transform, false);
+        wL.transform.localPosition = new Vector3(-12f / 32f, 4f / 32f, 0f);
+        wL.GetComponent<SpriteRenderer>().sortingOrder = 7;
 
-        return AttachPropFire(name, x, fireY, FireClass.B, hp, "CLASE B · AUTO", FlameB, 0.85f);
+        var wR = CreateSprite(name + "_WR", Vector3.zero, Vector3.one,
+            FireStationMenuArt.TrafficWheel, Color.white);
+        wR.transform.SetParent(body.transform, false);
+        wR.transform.localPosition = new Vector3(12f / 32f, 4f / 32f, 0f);
+        wR.GetComponent<SpriteRenderer>().sortingOrder = 7;
+
+        return AttachPropFire(name, x, fireY, FireClass.B, hp, "CLASE B · AUTO", FlameB, 1.0f);
     }
 
     FireSource AttachPropFire(string name, float x, float fireY, FireClass cls, float hp,
@@ -624,6 +636,124 @@ public class Level4CityBuilder : MonoBehaviour
         fCol.isTrigger = true;
         fCol.size = new Vector2(3.0f, 2.4f);
         fCol.offset = new Vector2(0f, 0.35f);
+
+        var fire = fireGo.AddComponent<FireSource>();
+        fire.BindFlameVisual(flame.transform, flameSr);
+        fire.Configure(cls, hp, label, color);
+        fire.SetIntensity(hp);
+        return fire;
+    }
+
+    /// <summary>
+    /// End boss: Virgilio’s chrome diner (credits look) engulfed in Class B fire.
+    /// </summary>
+    FireSource CreateVirgilioCafeteriaBoss(string name, Vector3 pos, FireClass cls, float hp, string label, Color color)
+    {
+        var fireGo = new GameObject(name);
+        fireGo.transform.SetParent(transform, false);
+        fireGo.transform.position = pos;
+
+        // Chrome diner body
+        var body = CreateSprite("DinerBody", new Vector3(0f, 0.15f, 0f), Vector3.one,
+            GreyboxSpriteUtil.White, DinerChrome);
+        body.transform.SetParent(fireGo.transform, false);
+        var bodySr = body.GetComponent<SpriteRenderer>();
+        bodySr.drawMode = SpriteDrawMode.Tiled;
+        bodySr.size = new Vector2(5.4f, 2.4f);
+        bodySr.sortingOrder = 6;
+
+        // Red roof band
+        var roof = CreateSprite("DinerRoof", new Vector3(0f, 1.55f, -0.01f), Vector3.one,
+            GreyboxSpriteUtil.White, DinerRed);
+        roof.transform.SetParent(fireGo.transform, false);
+        var roofSr = roof.GetComponent<SpriteRenderer>();
+        roofSr.drawMode = SpriteDrawMode.Tiled;
+        roofSr.size = new Vector2(5.6f, 0.45f);
+        roofSr.sortingOrder = 7;
+
+        // Red/white awning stripes
+        for (int i = 0; i < 8; i++)
+        {
+            float sx = -2.4f + i * 0.68f;
+            Color stripe = (i % 2 == 0) ? DinerRed : Color.white;
+            var aw = CreateSprite($"Awning_{i}", new Vector3(sx, 1.15f, -0.02f), Vector3.one,
+                GreyboxSpriteUtil.White, stripe);
+            aw.transform.SetParent(fireGo.transform, false);
+            var asr = aw.GetComponent<SpriteRenderer>();
+            asr.drawMode = SpriteDrawMode.Tiled;
+            asr.size = new Vector2(0.62f, 0.28f);
+            asr.sortingOrder = 8;
+        }
+
+        // Lit windows
+        for (int i = 0; i < 3; i++)
+        {
+            float wx = -1.6f + i * 1.6f;
+            var win = CreateSprite($"Win_{i}", new Vector3(wx, 0.35f, -0.02f), Vector3.one,
+                GreyboxSpriteUtil.White, new Color(1f, 0.78f, 0.35f, 0.9f));
+            win.transform.SetParent(fireGo.transform, false);
+            var wsr = win.GetComponent<SpriteRenderer>();
+            wsr.drawMode = SpriteDrawMode.Tiled;
+            wsr.size = new Vector2(1.2f, 1.0f);
+            wsr.sortingOrder = 8;
+        }
+
+        // Neon VIRGILIO'S sign bar + letter plates
+        var neonBar = CreateSprite("NeonBar", new Vector3(0.2f, 2.15f, -0.03f), Vector3.one,
+            GreyboxSpriteUtil.White, DinerNeon);
+        neonBar.transform.SetParent(fireGo.transform, false);
+        var nsr = neonBar.GetComponent<SpriteRenderer>();
+        nsr.drawMode = SpriteDrawMode.Tiled;
+        nsr.size = new Vector2(3.6f, 0.55f);
+        nsr.sortingOrder = 9;
+
+        var signGo = new GameObject("NeonText");
+        signGo.transform.SetParent(fireGo.transform, false);
+        signGo.transform.localPosition = new Vector3(0.2f, 2.15f, -0.04f);
+        var tm = signGo.AddComponent<TextMesh>();
+        tm.text = "VIRGILIO'S";
+        tm.anchor = TextAnchor.MiddleCenter;
+        tm.alignment = TextAlignment.Center;
+        tm.characterSize = 0.085f;
+        tm.fontSize = 48;
+        tm.fontStyle = FontStyle.Bold;
+        tm.color = Color.white;
+        var mr = signGo.GetComponent<MeshRenderer>();
+        if (mr != null) mr.sortingOrder = 10;
+
+        // Bushes at base
+        for (int i = 0; i < 3; i++)
+        {
+            float bx = -2.0f + i * 2.0f;
+            var bush = CreateSprite($"Bush_{i}", new Vector3(bx, -0.85f, -0.01f), Vector3.one,
+                GreyboxSpriteUtil.White, PalmGreen);
+            bush.transform.SetParent(fireGo.transform, false);
+            var bsr = bush.GetComponent<SpriteRenderer>();
+            bsr.drawMode = SpriteDrawMode.Tiled;
+            bsr.size = new Vector2(0.7f, 0.45f);
+            bsr.sortingOrder = 7;
+        }
+
+        float scale = 1.45f;
+        var flame = CreateSprite("Flame", new Vector3(0.1f, 1.35f, 0f),
+            new Vector3(1.5f * scale, 1.6f * scale, 1f), TutorialSpriteFactory.Fire, Color.white);
+        flame.transform.SetParent(fireGo.transform, false);
+        var flameSr = flame.GetComponent<SpriteRenderer>();
+        flameSr.sortingOrder = 11;
+        flameSr.color = color;
+
+        // Extra roof flames
+        var flame2 = CreateSprite("Flame2", new Vector3(-1.4f, 1.7f, 0.01f),
+            new Vector3(0.9f * scale, 1.0f * scale, 1f), TutorialSpriteFactory.Fire, Color.white);
+        flame2.transform.SetParent(fireGo.transform, false);
+        var flame2Sr = flame2.GetComponent<SpriteRenderer>();
+        flame2Sr.sortingOrder = 11;
+        flame2Sr.color = new Color(color.r, color.g * 0.85f, color.b * 0.7f, 0.9f);
+
+        var fCol = fireGo.AddComponent<BoxCollider2D>();
+        fCol.isTrigger = true;
+        fCol.size = new Vector2(5.2f, 3.2f);
+        fCol.offset = new Vector2(0f, 0.5f);
 
         var fire = fireGo.AddComponent<FireSource>();
         fire.BindFlameVisual(flame.transform, flameSr);

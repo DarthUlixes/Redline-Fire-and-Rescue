@@ -132,7 +132,7 @@ public class Level4CityDirector : MonoBehaviour
                 FreezeCombat();
                 LevelMedals.Evaluate(combat);
                 title = "Beatriz";
-                body = "¡Incendios de la ciudad bajo control! Gran trabajo.";
+                body = "¡Virgilio's a salvo y la ciudad bajo control! Gran trabajo.";
                 showDialogue = true;
                 showContinuePrompt = false;
                 GameplaySfx.NotifyLevelClear();
