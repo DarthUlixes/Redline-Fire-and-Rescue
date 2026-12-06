@@ -105,9 +105,9 @@ public class Level4CityDirector : MonoBehaviour
                     Debug.LogWarning("[Redline] Level4: DanteWalk missing — respawning.");
                     SpawnDanteWalkingIn();
                 }
-                if (danteWalk != null && !danteWalk.Arrived && Time.unscaledTime - phaseEnter > 10f)
+                if (danteWalk != null && !danteWalk.Arrived && Time.unscaledTime - phaseEnter > 6f)
                 {
-                    Debug.LogWarning("[Redline] Level4: DanteWalk timeout — ForceArrive.");
+                    Debug.LogWarning("[Redline] Level4: DanteWalk timeout — ForceArrive beside Beatriz.");
                     danteWalk.ForceArrive();
                 }
 
@@ -242,52 +242,36 @@ public class Level4CityDirector : MonoBehaviour
             danteWalk = null;
         }
 
-        float screenW = 11.2f;
-        float camX = 0f;
+        // Stand immediately to Beatriz’s right on the same walkway (green-box spot) — not a screen away.
+        const float StandGap = 1.85f;
+        float beatrizX = combat != null ? combat.transform.position.x : BossFallbackX();
+        float beatrizY = combat != null ? combat.transform.position.y : 0.02f;
+        float stopX = beatrizX + StandGap;
+
+        float halfW = 5.6f;
+        float camX = beatrizX;
         var cam = Camera.main;
         if (cam != null && cam.orthographic)
         {
-            // Clamp aspect so Free Aspect / ultra-wide cannot push Dante miles away.
-            float aspect = Mathf.Clamp(cam.aspect, 1.2f, 2.0f);
-            screenW = cam.orthographicSize * 2f * aspect;
+            halfW = cam.orthographicSize * Mathf.Clamp(cam.aspect, 1.2f, 2.0f);
             camX = cam.transform.position.x;
         }
-        screenW = Mathf.Clamp(screenW, 12f, 22f);
 
-        float beatrizX = combat != null ? combat.transform.position.x : BossFallbackX();
-        float dinerRight = BossFallbackX() + 14f;
+        // Enter from just off the right edge of the current view (or past the diner).
+        float startX = camX + halfW + 2.5f;
         if (virgilioBoss != null)
         {
-            float half = 14f;
             var col = virgilioBoss.GetComponent<BoxCollider2D>();
-            if (col != null) half = col.size.x * 0.5f;
-            dinerRight = virgilioBoss.transform.position.x + half;
+            float dinerRight = virgilioBoss.transform.position.x + (col != null ? col.size.x * 0.5f : 14f);
+            startX = Mathf.Max(startX, dinerRight + 2f);
         }
-
-        // Stop ~one screen-sweep to Beatriz’s right (not on top of her).
-        float minSep = beatrizX + screenW * 0.45f;
-        float ideal = beatrizX + screenW;
-        float maxByDiner = dinerRight - 1.5f;
-        float stopX = ideal;
-        if (maxByDiner > minSep)
-            stopX = Mathf.Clamp(ideal, minSep, maxByDiner);
-        else
-            stopX = minSep; // keep clear of Beatriz even if diner is tight
-
-        // Start just off the right edge of the current camera (walks into view).
-        float startX = Mathf.Max(camX + screenW * 0.5f + 2.5f, stopX + 6f);
-        startX = Mathf.Max(startX, dinerRight + 3f);
-
-        // Ensure we always walk left toward Beatriz.
-        if (startX <= stopX + 1f)
+        if (startX < stopX + 4f)
             startX = stopX + 8f;
 
-        float groundY = 0.02f;
-        Vector3 stop = new Vector3(stopX, groundY, 0f);
-        Vector3 start = new Vector3(startX, groundY, 0f);
+        Vector3 stop = new Vector3(stopX, beatrizY, 0f);
+        Vector3 start = new Vector3(startX, beatrizY, 0f);
 
         dantePraiseGo = new GameObject("DantePraise");
-        // World-space parenting so builder offsets cannot skew walk math.
         dantePraiseGo.transform.SetParent(null, true);
         dantePraiseGo.transform.position = start;
 
@@ -297,12 +281,14 @@ public class Level4CityDirector : MonoBehaviour
         visual.transform.localScale = new Vector3(visScale, visScale, 1f);
         var sr = visual.AddComponent<SpriteRenderer>();
         sr.sprite = FirefighterPixelArt.Walk(0);
-        sr.sortingOrder = 12;
+        sr.sortingOrder = 14; // above Beatriz / diner props
 
+        // Match Beatriz’s foot line on the walkway.
+        var beatrizSr = combat != null ? combat.GetComponentInChildren<SpriteRenderer>() : null;
+        float targetFootY = beatrizSr != null ? beatrizSr.bounds.min.y : 0f;
         if (sr.sprite != null)
         {
-            float bottom = sr.bounds.min.y;
-            float dy = groundY - bottom;
+            float dy = targetFootY - sr.bounds.min.y;
             start.y += dy;
             stop.y += dy;
             dantePraiseGo.transform.position = start;
@@ -310,7 +296,7 @@ public class Level4CityDirector : MonoBehaviour
 
         danteWalk = dantePraiseGo.AddComponent<DanteWalkIn>();
         danteWalk.Begin(start, stop, walkLeft: true);
-        Debug.Log($"[Redline] Level4: Dante walk-in startX={start.x:0.0} stopX={stop.x:0.0} beatrizX={beatrizX:0.0} screenW={screenW:0.0}");
+        Debug.Log($"[Redline] Level4: Dante walk-in startX={start.x:0.0} stopX={stop.x:0.0} beatrizX={beatrizX:0.0} gap={StandGap}");
     }
 
     static float BossFallbackX() => 310f;
