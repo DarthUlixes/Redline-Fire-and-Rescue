@@ -73,8 +73,8 @@ public static class BeatrizRepairPixelArt
         int cx = chest[frame % IdleFrameCount];
         int hx = hairX[frame % IdleFrameCount];
 
-        int baseY = 4;
-        // Boots (feet planted — no bob)
+        // Boots flush with sprite bottom (pivot y=0) so feet sit raz del piso.
+        const int baseY = 0;
         DrawBoot(px, w, h, 28, baseY, true);
         DrawBoot(px, w, h, 50, baseY, false);
         // Legs — olive-dark pants with Dante stripes
@@ -91,7 +91,7 @@ public static class BeatrizRepairPixelArt
         int hy = ty + 38;
         DrawHead(px, w, h, 36, hy, hx);
 
-        return ToSprite(px, w, h, "PixelBeatriz_Idle_" + frame, Ppu, new Vector2(0.5f, 0.02f));
+        return ToSprite(px, w, h, "PixelBeatriz_Idle_" + frame, Ppu, new Vector2(0.5f, 0f));
     }
 
     static void DrawBoot(Color[] px, int w, int h, int x, int y, bool rear)

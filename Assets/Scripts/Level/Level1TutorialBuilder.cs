@@ -26,13 +26,9 @@ public class Level1TutorialBuilder : MonoBehaviour
     static readonly Vector2 CamBoundsMin = new Vector2(2.8f, 2.0f);
     static readonly Vector2 CamBoundsMax = new Vector2(44f, 4.5f);
 
-    // --- Hydrant (code-spawned): edit these if placing by hand in Play/Inspector ---
-    // GameObject name: "Hydrant". Bottom of sprite seats on HydrantY (not X for height tweaks).
-    // BoxCollider2D Size ≈ (6.5, 5.5), Offset ≈ (0, 2.4) in local units at hydrantScale.
-    public const float HydrantX = 9.25f;
-    /// <summary>World Y for hydrant feet / floor edge. Lower (negative) to sink onto the sidewalk.</summary>
-    public const float HydrantY = -1f; // Jorge: lower onto floor edge
-    public const float HydrantScale = 0.3375f; // Jorge: restore pre-0.70 size
+    // --- Hydrant: same TutorialSpriteFactory prop + scale as L2/L3; farther from Beatriz/truck ---
+    public const float HydrantX = 15.5f;
+    public const float HydrantScale = 1.15f;
     public const int HydrantSortingOrder = 13; // above player Visual (10) / held tool (11)
     public const int PlayerSortingOrder = 10;
 
@@ -88,27 +84,21 @@ public class Level1TutorialBuilder : MonoBehaviour
         // Beatriz beside the real Truck (procedural, Dante palette, idle anim) — Level 1 only.
         SpawnBeatrizTruckRepair(truckGo);
 
-        // Hydrant on sidewalk (X fixed; Y = HydrantY). Never throw — blank Game view was Build abort here.
+        // Hydrant: same TutorialSpriteFactory.Hydrant + seating as L2/L3, farther from Beatriz.
         HydrantInteractable hydrant = null;
         try
         {
-            var hydrantSprite = LoadHydrantSpriteBottomPivot();
-            // Clamp seat Y so hydrant stays near floor edge; does not drive the camera.
-            float seatY = Mathf.Clamp(HydrantY, GroundTopY - 1.25f, GroundTopY + 0.25f);
-            var hydrantGo = CreateSprite("Hydrant", new Vector3(HydrantX, seatY, 0f),
-                new Vector3(HydrantScale, HydrantScale, 1f),
-                hydrantSprite != null ? hydrantSprite : TutorialSpriteFactory.Hydrant, Color.white);
+            var hydrantGo = CreateSprite("Hydrant", new Vector3(HydrantX, GroundTopY, 0f),
+                new Vector3(HydrantScale, HydrantScale, 1f), TutorialSpriteFactory.Hydrant, Color.white);
             var hydrantSr = hydrantGo.GetComponent<SpriteRenderer>();
             hydrantSr.sortingOrder = HydrantSortingOrder;
-            if (hydrantSr.sprite != null && hydrantSr.sprite.texture != null)
-                hydrantSr.sprite.texture.filterMode = FilterMode.Point;
             float bottom = hydrantSr.bounds.min.y;
-            hydrantGo.transform.position = new Vector3(HydrantX, seatY + (seatY - bottom), 0f);
+            hydrantGo.transform.position = new Vector3(HydrantX, GroundTopY + (GroundTopY - bottom), 0f);
             var hCol = hydrantGo.AddComponent<BoxCollider2D>();
             hCol.isTrigger = true;
-            // Local size — world interact radius scales with HydrantScale.
-            hCol.size = new Vector2(6.5f, 5.5f);
-            hCol.offset = new Vector2(0f, 2.4f);
+            // Match L2/L3 interact collider proportions.
+            hCol.size = new Vector2(2.4f, 2.8f);
+            hCol.offset = new Vector2(0f, 1.1f);
             hydrant = hydrantGo.AddComponent<HydrantInteractable>();
             hydrant.BindTruck(water);
             hydrant.SpanishLabels = true;
@@ -161,7 +151,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         {
             var hoseGo = new GameObject("HydrantSupplyHose");
             hoseGo.transform.SetParent(transform, false);
-            hoseGo.AddComponent<HydrantHoseFollow>().Bind(hydrant.transform, player.transform, maxLen: 9.5f);
+            hoseGo.AddComponent<HydrantHoseFollow>().Bind(hydrant.transform, player.transform, maxLen: 14f);
         }
 
         // O2: ~50% slower than prior Level1 baseline (0.35 / 4.5 / 1.25 → half drains).
@@ -251,51 +241,6 @@ public class Level1TutorialBuilder : MonoBehaviour
         var p = go.transform.position;
         go.transform.position = new Vector3(p.x, p.y + (GroundTopY - bottom), p.z);
         go.AddComponent<BeatrizIdleAnimator>();
-    }
-
-    static Sprite LoadHydrantSpriteBottomPivot()
-    {
-        var tex = Resources.Load<Texture2D>("Props/Hidrante");
-        if (tex == null)
-        {
-            var sp = Resources.Load<Sprite>("Props/Hidrante");
-            return sp;
-        }
-        tex.filterMode = FilterMode.Point;
-        // Bottom-center pivot. Crop pad only when readable — GetPixels32 on non-readable aborts Build.
-        var rect = new Rect(0, 0, tex.width, tex.height);
-        if (tex.isReadable)
-        {
-            try
-            {
-                int x0 = 0, y0 = 0, x1 = tex.width - 1, y1 = tex.height - 1;
-                var px = tex.GetPixels32();
-                int w = tex.width, h = tex.height;
-                bool RowEmpty(int y)
-                {
-                    int row = y * w;
-                    for (int x = 0; x < w; x++)
-                        if (px[row + x].a > 8) return false;
-                    return true;
-                }
-                bool ColEmpty(int x)
-                {
-                    for (int y = 0; y < h; y++)
-                        if (px[y * w + x].a > 8) return false;
-                    return true;
-                }
-                while (y0 < y1 && RowEmpty(y0)) y0++;
-                while (y1 > y0 && RowEmpty(y1)) y1--;
-                while (x0 < x1 && ColEmpty(x0)) x0++;
-                while (x1 > x0 && ColEmpty(x1)) x1--;
-                rect = new Rect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-            }
-            catch
-            {
-                rect = new Rect(0, 0, tex.width, tex.height);
-            }
-        }
-        return Sprite.Create(tex, rect, new Vector2(0.5f, 0f), 64f);
     }
 
     void GetPlayBoundXs(out float left, out float right)
