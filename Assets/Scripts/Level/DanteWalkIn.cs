@@ -5,7 +5,7 @@ using UnityEngine;
 /// </summary>
 public class DanteWalkIn : MonoBehaviour
 {
-    [SerializeField] float speed = 6.2f;
+    [SerializeField] float speed = 7.5f;
     [SerializeField] float walkFps = 11f;
     [SerializeField] Vector3 target;
     [SerializeField] bool faceLeft;
@@ -27,35 +27,50 @@ public class DanteWalkIn : MonoBehaviour
         if (sr == null) sr = GetComponent<SpriteRenderer>();
         if (sr != null)
         {
-            sr.flipX = walkLeft; // art faces +X by default; flip when walking left
+            sr.flipX = walkLeft;
             sr.sprite = FirefighterPixelArt.Walk(0);
         }
         running = true;
         arrived = false;
+
+        // Already at stop (or NaN) → arrive immediately so dialogue never hangs.
+        float dx = stop.x - start.x;
+        if (float.IsNaN(dx) || float.IsInfinity(dx) || Mathf.Abs(dx) < 0.2f)
+            ForceArrive();
+    }
+
+    public void ForceArrive()
+    {
+        var p = transform.position;
+        transform.position = new Vector3(target.x, target.y, p.z);
+        running = false;
+        arrived = true;
+        if (sr != null) sr.sprite = FirefighterPixelArt.Walk(0);
     }
 
     void Update()
     {
-        if (!running) return;
+        if (!running || arrived) return;
 
         Vector3 p = transform.position;
-        Vector3 to = target - p;
-        to.z = 0f;
+        float dx = target.x - p.x;
         float step = speed * Time.deltaTime;
-        if (to.magnitude <= step)
+        // Prefer unscaled time so DialogueFrozen / timescale quirks cannot stall the beat.
+        if (Time.timeScale <= 0.01f)
+            step = speed * Time.unscaledDeltaTime;
+
+        if (Mathf.Abs(dx) <= step)
         {
-            transform.position = new Vector3(target.x, target.y, p.z);
-            running = false;
-            arrived = true;
-            if (sr != null) sr.sprite = FirefighterPixelArt.Walk(0);
+            ForceArrive();
             return;
         }
 
-        transform.position = p + to.normalized * step;
+        float dir = Mathf.Sign(dx);
+        transform.position = new Vector3(p.x + dir * step, p.y, p.z);
 
         if (sr != null)
         {
-            walkTimer += Time.deltaTime * walkFps;
+            walkTimer += (Time.timeScale > 0.01f ? Time.deltaTime : Time.unscaledDeltaTime) * walkFps;
             if (walkTimer >= 1f)
             {
                 walkTimer -= 1f;
