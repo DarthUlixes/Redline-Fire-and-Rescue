@@ -11,8 +11,9 @@ public class MenuBackdropBlur : MonoBehaviour
 
     [SerializeField] bool blurActive;
     [SerializeField] int downsample = 1;
-    [SerializeField] int iterations = 3;
-    [SerializeField] float blurSize = 1.35f;
+    // Halved vs first ship (was iterations=3, blurSize=1.35).
+    [SerializeField] int iterations = 2;
+    [SerializeField] float blurSize = 0.675f;
 
     Material mat;
     Shader shader;

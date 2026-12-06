@@ -64,6 +64,14 @@ public class CivilianRescue : MonoBehaviour
     public void ConfigureOptionalThreat(FireSource fire, float secondsToPerish)
     {
         optional = true;
+        ConfigureThreatTimer(fire, secondsToPerish);
+    }
+
+    /// <summary>
+    /// Perish countdown while fire stays lit (required or optional). Early/late city civs use this.
+    /// </summary>
+    public void ConfigureThreatTimer(FireSource fire, float secondsToPerish)
+    {
         threatFire = fire;
         threatSeconds = Mathf.Max(5f, secondsToPerish);
         threatRemaining = threatSeconds;

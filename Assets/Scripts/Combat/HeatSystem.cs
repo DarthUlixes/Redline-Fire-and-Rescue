@@ -33,6 +33,7 @@ public class HeatSystem : MonoBehaviour
 
     bool celsiusMode;
     bool permanentFatal;
+    bool suitRegenEnabled = true;
     float ambientMin = DefaultAmbientMin;
     float ambientMax = DefaultAmbientMax;
     float ambientCenter = DefaultAmbientCenter;
@@ -96,6 +97,9 @@ public class HeatSystem : MonoBehaviour
         ambientCoolRate = Mathf.Max(0f, ambientCool);
         stunDuration = Mathf.Max(0.2f, stunSeconds);
     }
+
+    /// <summary>When false, Traje HP never regenerates in Seguro (secret city).</summary>
+    public void SetSuitRegenEnabled(bool enabled) => suitRegenEnabled = enabled;
 
     /// <summary>
     /// Level 1 distance ambient. Corridor ~20–30°C with drift.
@@ -227,7 +231,8 @@ public class HeatSystem : MonoBehaviour
         if (zone < Zone.Alto)
         {
             // Slow recovery when out of danger: +5 HP/min (~0.083/s) in Seguro.
-            if (zone == Zone.Seguro)
+            // Secret city (RFR-57): no Traje regen.
+            if (suitRegenEnabled && zone == Zone.Seguro)
                 suitHp = Mathf.Min(suitHpMax, suitHp + (5f / 60f) * dt);
             peligroHoldTimer = 0f;
             return;

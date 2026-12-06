@@ -11,6 +11,10 @@ public class MainMenuController : MonoBehaviour
     public const string Level1Scene = "Level1_Tutorial";
     public const string Level2Scene = "Level2_House";
     public const string Level3Scene = "Level3_Factory";
+    public const string Level4Scene = "Level4_SecretCity";
+    public const string Level4DisplayName = Level4CityBuilder.DisplayName; // La balada de Beatriz
+    const string SecretUnlockPref = "RFR57_SecretCityUnlocked";
+    const int SecretTitleClicksNeeded = 10;
 
     enum Phase
     {
@@ -23,11 +27,14 @@ public class MainMenuController : MonoBehaviour
     Phase phase = Phase.BootSplash;
     float blink;
     Texture2D titleLogo;
+    int levelSelectTitleClicks;
+    bool secretCityUnlocked;
 
     void Awake()
     {
         Time.timeScale = 1f;
         titleLogo = RedlineMenuTitleArt.Logo;
+        secretCityUnlocked = PlayerPrefs.GetInt(SecretUnlockPref, 0) == 1;
         // Backdrop, garden BGM, and menu UI wait until splash A+B finishes.
         BootSplashSequence.Begin(OnBootSplashFinished);
     }
@@ -168,18 +175,45 @@ public class MainMenuController : MonoBehaviour
 
     void DrawLevelSelect(float left, float cy)
     {
-        RedlineUiCards.DrawSectionHeader(new Rect(left, cy - 140f, 420f, 36f), "Elegir nivel", 22);
+        var titleRect = new Rect(left, cy - 140f, 420f, 36f);
+        RedlineUiCards.DrawSectionHeader(titleRect, "Elegir nivel", 22);
+        // Secret unlock (RFR-57): click "Elegir nivel" 10 times.
+        if (Event.current.type == EventType.MouseDown &&
+            Event.current.button == 0 &&
+            titleRect.Contains(Event.current.mousePosition))
+        {
+            levelSelectTitleClicks++;
+            Event.current.Use();
+            if (!secretCityUnlocked && levelSelectTitleClicks >= SecretTitleClicksNeeded)
+            {
+                secretCityUnlocked = true;
+                PlayerPrefs.SetInt(SecretUnlockPref, 1);
+                PlayerPrefs.Save();
+                Debug.Log("[Redline] RFR-57 unlocked: " + Level4DisplayName);
+            }
+        }
 
-        if (MenuButton(new Rect(left, cy - 80f, 320f, 44f), "Nivel 1 — Tutorial"))
+        float y = cy - 80f;
+        if (MenuButton(new Rect(left, y, 320f, 44f), "Nivel 1 — Tutorial"))
             LoadLevel(Level1Scene);
+        y += 54f;
 
-        if (MenuButton(new Rect(left, cy - 26f, 320f, 44f), "Nivel 2 — Casa habitación"))
+        if (MenuButton(new Rect(left, y, 320f, 44f), "Nivel 2 — Casa habitación"))
             LoadLevel(Level2Scene);
+        y += 54f;
 
-        if (MenuButton(new Rect(left, cy + 28f, 320f, 44f), "Nivel 3 — Fábrica"))
+        if (MenuButton(new Rect(left, y, 320f, 44f), "Nivel 3 — Fábrica"))
             LoadLevel(Level3Scene);
+        y += 54f;
 
-        if (MenuButton(new Rect(left, cy + 90f, 320f, 40f), "Atrás"))
+        if (secretCityUnlocked)
+        {
+            if (MenuButton(new Rect(left, y, 340f, 44f), Level4DisplayName))
+                LoadLevel(Level4Scene);
+            y += 54f;
+        }
+
+        if (MenuButton(new Rect(left, y, 320f, 40f), "Atrás"))
             phase = Phase.MainMenu;
         GUI.color = Color.white;
     }

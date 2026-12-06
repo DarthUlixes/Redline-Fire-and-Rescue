@@ -71,7 +71,7 @@ public static class MainMenuSetup
         ApplyBuildAndPlayDefault();
     }
 
-    /// <summary>MainMenu → Level1 → Level2 → Level3. Play starts on MainMenu.</summary>
+    /// <summary>MainMenu → Level1 → Level2 → Level3 → Level4 secret. Play starts on MainMenu.</summary>
     public static void ApplyBuildAndPlayDefault()
     {
         if (!File.Exists(ScenePath))
@@ -87,6 +87,8 @@ public static class MainMenuSetup
             scenes.Add(new EditorBuildSettingsScene(Level2HouseSetup.ScenePath, true));
         if (File.Exists(Level3FactorySetup.ScenePath))
             scenes.Add(new EditorBuildSettingsScene(Level3FactorySetup.ScenePath, true));
+        if (File.Exists(Level4CitySetup.ScenePath))
+            scenes.Add(new EditorBuildSettingsScene(Level4CitySetup.ScenePath, true));
         EditorBuildSettings.scenes = scenes.ToArray();
 
         var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
