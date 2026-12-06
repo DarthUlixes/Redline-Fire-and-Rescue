@@ -76,7 +76,8 @@ public class MainMenuController : MonoBehaviour
             loggedLevelSelectUnlock = false;
         }
 
-        // Pad focus + Cross confirm in Update (GetKeyDown is unreliable inside OnGUI).
+        // Pad: stick/D-pad focus; Options + Cross confirm. Esc/Circle = back (above).
+        // Mouse right-click confirm is handled in OnGUI MenuButton.
         if (!BootSplashSequence.IsActive && !CreditsSequence.IsActive)
         {
             if (phase == Phase.MainMenu)
@@ -338,8 +339,9 @@ public class MainMenuController : MonoBehaviour
         };
         if (focusIndex >= 0 && RedlineMenuFocus.IsFocused(focusIndex))
             RedlineMenuFocus.DrawFocusFrame(r);
-        // Mouse only here — pad confirm runs in Update.
-        return RedlineUiCards.Button(r, label, style, accentLeft: true);
+        // Main menu: mouse RIGHT-click confirms hovered button (left-click ignored).
+        // Pad Options/Cross confirm in Update; Esc/Circle = back.
+        return RedlineUiCards.ButtonRightClick(r, label, style, accentLeft: true);
     }
 
     static GUIStyle TitleStyle(int size) => new GUIStyle(GUI.skin.label)

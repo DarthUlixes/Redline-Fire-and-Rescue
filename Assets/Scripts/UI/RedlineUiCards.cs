@@ -155,7 +155,7 @@ public static class RedlineUiCards
         GUI.Label(rect, SectionLabel(title), style);
     }
 
-    /// <summary>Dark card + white label button (menu / pause / end-of-level).</summary>
+    /// <summary>Dark card + white label button (menu / pause / end-of-level). Left-click.</summary>
     public static bool Button(Rect rect, string label, GUIStyle style, bool accentLeft = true)
     {
         DrawCard(rect, accentLeft);
@@ -176,6 +176,48 @@ public static class RedlineUiCards
         if (hit)
             MenuUiSfx.PlaySelect();
         return hit;
+    }
+
+    /// <summary>
+    /// Main-menu cards: confirm with mouse <b>right-click</b> on hover only.
+    /// Left-click does nothing. Pad confirm is handled separately in Update.
+    /// </summary>
+    public static bool ButtonRightClick(Rect rect, string label, GUIStyle style, bool accentLeft = true)
+    {
+        DrawCard(rect, accentLeft);
+        Color prev = GUI.color;
+        GUI.color = CreamText;
+        object hoverId = "rmb:" + label + "@" + rect.x.ToString("0") + "," + rect.y.ToString("0");
+        bool hovered = Event.current != null && rect.Contains(Event.current.mousePosition);
+        if (hovered)
+        {
+            GUI.color = AccentSoft;
+            GUI.DrawTexture(new Rect(rect.x + 4f, rect.y + 4f, rect.width - 8f, rect.height - 8f), Texture2D.whiteTexture);
+            GUI.color = CreamText;
+        }
+        MenuUiSfx.TickHover(hoverId, hovered);
+
+        // Label only — avoid GUI.Button left-click activation.
+        var labelStyle = new GUIStyle(style);
+        labelStyle.normal.textColor = CreamText;
+        labelStyle.normal.background = null;
+        labelStyle.hover.textColor = CreamText;
+        labelStyle.hover.background = null;
+        labelStyle.active.textColor = CreamText;
+        labelStyle.active.background = null;
+        GUI.Label(rect, label, labelStyle);
+        GUI.color = prev;
+
+        if (Event.current == null) return false;
+        if (Event.current.type == EventType.MouseUp &&
+            Event.current.button == 1 &&
+            hovered)
+        {
+            Event.current.Use();
+            MenuUiSfx.PlaySelect();
+            return true;
+        }
+        return false;
     }
 
     /// <summary>Solid red primary CTA (ROR-IT button).</summary>

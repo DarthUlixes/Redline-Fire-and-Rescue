@@ -32,7 +32,7 @@ public static class RedlineMenuFocus
 
         focus = persistentFocus;
 
-        // Cross = confirm; Options/Enter also confirms (Enter binding).
+        // Main menu / pause: Options AND Cross both confirm focused item.
         if (RedlineGamepad.CrossDown() || RedlineGamepad.EnterDown())
             activateLatched = true;
     }
