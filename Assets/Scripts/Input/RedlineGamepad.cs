@@ -103,11 +103,32 @@ public static class RedlineGamepad
         return ArmedStickY();
     }
 
-    /// <summary>R2 held = Space tool use (XInput RT axis + DI R2 axis/button).</summary>
-    public static bool ToolUseHeld() => SampleR2() >= TriggerDown;
+    static int lastR2ProbeFrame = -999;
+    static bool loggedToolUsePad;
 
-    public static bool ToolUseDown() =>
-        SampleR2() >= TriggerDown && r2PrevFrame < TriggerDown;
+    /// <summary>
+    /// Held = Space tool use. R2 (XInput+DI) primary; Cross held as temporary fallback while R2 is flaky.
+    /// Circle is never tool/attack.
+    /// </summary>
+    public static bool ToolUseHeld()
+    {
+        float r2 = SampleR2();
+        bool r2Held = r2 >= TriggerDown;
+        bool crossHeld = CrossHeld();
+        if (r2Held || crossHeld)
+            MaybeLogR2Probe(r2, crossHeld);
+        return r2Held || crossHeld;
+    }
+
+    public static bool ToolUseDown()
+    {
+        float r2 = SampleR2();
+        bool r2Edge = r2 >= TriggerDown && r2PrevFrame < TriggerDown;
+        bool crossEdge = CrossDown();
+        if (r2Edge || crossEdge)
+            MaybeLogR2Probe(r2, crossEdge);
+        return r2Edge || crossEdge;
+    }
 
     /// <summary>Composite 0..1 R2 for ticker edge detect.</summary>
     public static float SampleR2() => ReadR2();
@@ -138,17 +159,26 @@ public static class RedlineGamepad
 
     public static bool TouchpadDown() => JoyDown(13) || JoyDown(6);
 
-    /// <summary>Circle → Esc / menu back (not Options — Options is level pause).</summary>
+    /// <summary>Circle → menu back only (NOT level pause, NOT attack).</summary>
     public static bool PauseDown() => JoyDown(UsesPsDirectInputLayout() ? 2 : 1);
 
-    /// <summary>Options / Start button.</summary>
-    public static bool EnterDown() => JoyDown(7) || JoyDown(9);
+    /// <summary>
+    /// Options / Start. On DI, Options is btn9 only — btn7 is R2 and must not pause/confirm as Options.
+    /// </summary>
+    public static bool EnterDown()
+    {
+        if (UsesPsDirectInputLayout())
+            return JoyDown(9); // Options; never btn7 (R2)
+        return JoyDown(7) || JoyDown(9); // XInput Start / Options
+    }
 
-    /// <summary>In-level pause toggle: Circle or Options (same as Esc).</summary>
-    public static bool LevelPauseDown() => PauseDown() || EnterDown();
+    /// <summary>In-level pause toggle: Options only (same as Esc). Not Circle, not R2.</summary>
+    public static bool LevelPauseDown() => EnterDown();
 
-    /// <summary>Cross / South → menu confirm.</summary>
+    /// <summary>Cross / South → menu confirm / temp tool hold.</summary>
     public static bool CrossDown() => JoyDown(UsesPsDirectInputLayout() ? 1 : 0);
+
+    public static bool CrossHeld() => JoyHeld(UsesPsDirectInputLayout() ? 1 : 0);
 
     public static bool ConfirmDown() => EnterDown() || CrossDown();
 
@@ -379,21 +409,76 @@ public static class RedlineGamepad
 
     /// <summary>
     /// R2 as 0..1: XInput RT (axis 9); DI R2 axes 4/5 (−1..1) + DI button 7.
-    /// DI axes are not read on XInput (axis 5 is often D-pad there).
     /// </summary>
     static float ReadR2()
     {
         float best = TriggerTo01(PeekAxis("GamepadR2")); // XInput RT axis 9
+        best = Mathf.Max(best, DiTriggerContribution("GamepadR2Di"));
+        best = Mathf.Max(best, DiTriggerContribution("GamepadR2DiAlt"));
 
-        if (UsesPsDirectInputLayout())
-        {
-            best = Mathf.Max(best, TriggerTo01(PeekAxis("GamepadR2Di")));    // DI axis 5
-            best = Mathf.Max(best, TriggerTo01(PeekAxis("GamepadR2DiAlt"))); // DI axis 4
-            // DI R2 digital button (Options is 9 on DI — safe).
-            if (JoyHeld(7)) best = 1f;
-        }
+        // DI R2 digital button 7 (Options is 9 on DI — never treat 7 as Options).
+        if (UsesPsDirectInputLayout() && JoyHeld(7))
+            best = 1f;
 
         return best;
+    }
+
+    static float DiTriggerContribution(string axisName)
+    {
+        float raw = PeekAxis(axisName);
+        float t = TriggerTo01(raw);
+        if (t < TriggerDown) return 0f;
+        if (UsesPsDirectInputLayout()) return t;
+        // XInput layout: reject digital ±1 snaps (D-pad on axis 5/6); keep idle-at-−1 triggers.
+        if (raw < -0.05f) return t;
+        if (Mathf.Abs(raw) > 0.98f) return 0f;
+        return t;
+    }
+
+    /// <summary>Dump axes 0–9 + buttons when R2/tool pad activity is seen (throttled).</summary>
+    static void MaybeLogR2Probe(float r2, bool cross)
+    {
+        if (Time.frameCount - lastR2ProbeFrame < 45) return;
+        lastR2ProbeFrame = Time.frameCount;
+
+        var sb = new System.Text.StringBuilder(256);
+        sb.Append("[RedlineGamepad] R2 probe r2=").Append(r2.ToString("0.00"));
+        sb.Append(" cross=").Append(cross);
+        sb.Append(" diLayout=").Append(UsesPsDirectInputLayout());
+        sb.Append(" | axes:");
+        for (int i = 0; i < 10; i++)
+        {
+            float v = PeekJoyAxisIndex(i);
+            if (Mathf.Abs(v) < 0.05f) continue;
+            sb.Append(' ').Append(i).Append('=').Append(v.ToString("0.00"));
+        }
+        sb.Append(" | btns:");
+        for (int b = 0; b <= 15; b++)
+        {
+            if (!JoyHeld(b)) continue;
+            sb.Append(' ').Append(b);
+        }
+        Debug.Log(sb.ToString());
+
+        if (!loggedToolUsePad && (r2 >= TriggerDown || cross))
+        {
+            loggedToolUsePad = true;
+            Debug.Log("[RedlineGamepad] pad TOOL USE active (R2 and/or Cross→Space path)");
+        }
+    }
+
+    static float PeekJoyAxisIndex(int axisIndex)
+    {
+        // Named axes we know; fall back to raw GetAxis on numbered names if present.
+        switch (axisIndex)
+        {
+            case 0: return PeekAxisRaw("GamepadStickX");
+            case 1: return PeekAxisRaw("GamepadStickY");
+            case 4: return PeekAxis("GamepadR2DiAlt");
+            case 5: return PeekAxis("GamepadR2Di");
+            case 9: return PeekAxis("GamepadR2");
+            default: return 0f;
+        }
     }
 
     /// <summary>Map raw trigger axis to 0..1 (handles DI idle-at-−1 and XInput 0..1).</summary>
