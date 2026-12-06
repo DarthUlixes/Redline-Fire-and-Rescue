@@ -32,6 +32,12 @@ public class FirefighterVisualController : MonoBehaviour
             sr.sprite = on ? FirefighterPixelArt.HoseForwardOpen : FirefighterPixelArt.HoseForward;
     }
 
+    public void SetVisualScale(float scale)
+    {
+        visualScale = Mathf.Max(0.1f, scale);
+        transform.localScale = new Vector3(visualScale, visualScale, 1f);
+    }
+
     void Awake()
     {
         sr = GetComponent<SpriteRenderer>();
