@@ -99,9 +99,13 @@ public class BootSplashSequence : MonoBehaviour
     {
         if (finishing) return;
 
+        // Skip only: keyboard Enter, DualShock Cross, or Options. No other keys/axes.
+        // Auto timer below still advances for everyone.
         bool skip =
             Input.GetKeyDown(KeyCode.Return) ||
-            Input.GetKeyDown(KeyCode.KeypadEnter);
+            Input.GetKeyDown(KeyCode.KeypadEnter) ||
+            RedlineGamepad.CrossDown() ||
+            RedlineGamepad.EnterDown();
         if (skip && Time.unscaledTime - screenEnter > 0.15f)
         {
             AdvanceScreen();
