@@ -301,7 +301,7 @@ public class Level2Director : MonoBehaviour
                     Enter(Phase.Success);
                 break;
             case Phase.Success:
-                if (combat.Equipment != null) combat.Equipment.AllowUse = false;
+                FreezeCombatForDialogue(); // no keyboard/pad walk; pad only end-menu focus
                 if (LevelMedals.OverlayActive)
                 {
                     if (LevelMedals.TickOverlayInput())
@@ -327,7 +327,7 @@ public class Level2Director : MonoBehaviour
                 }
                 break;
             case Phase.Defeat:
-                if (combat.Equipment != null) combat.Equipment.AllowUse = false;
+                FreezeCombatForDialogue();
                 RedlineMenuFocus.Tick(1, ref endButtonFocus);
                 if (RedlineMenuFocus.TakeAnyActivate(out _))
                 {
@@ -499,6 +499,7 @@ public class Level2Director : MonoBehaviour
                 UnlockFullCombat();
                 break;
             case Phase.Success:
+                FreezeCombatForDialogue(); // lock move on win UI
                 body = "Misión cumplida — civil a salvo y focos controlados. Buen trabajo, Dante.";
                 LevelMedals.Evaluate(combat);
                 GameplaySfx.NotifyLevelClear();
@@ -512,6 +513,7 @@ public class Level2Director : MonoBehaviour
                 }
                 break;
             case Phase.Defeat:
+                FreezeCombatForDialogue();
                 title = "Derrota";
                 body = "Misión fallida. Reinicia el nivel para intentarlo de nuevo.";
                 GameplaySfx.NotifyGameOver();

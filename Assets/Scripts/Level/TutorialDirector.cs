@@ -173,14 +173,14 @@ public class TutorialDirector : MonoBehaviour
             case Step.HydrantRefill: TickHydrant(); break;
             case Step.AttackFire: TickAttack(); break;
             case Step.Success:
-                if (combat.Equipment != null)
-                    combat.Equipment.AllowUse = false;
+                LockPlayerForEndMenu();
                 if (LevelMedals.OverlayActive)
                 {
                     if (LevelMedals.TickOverlayInput())
                         GameplaySfx.NotifyBeatrizRadio(dialogueBody);
                     break;
                 }
+                // Pad only navigates end menu (no walk/tool).
                 RedlineMenuFocus.TickHorizontal(2, ref endButtonFocus);
                 if (RedlineMenuFocus.TakeAnyActivate(out int sIdx))
                 {
@@ -190,8 +190,7 @@ public class TutorialDirector : MonoBehaviour
                 }
                 break;
             case Step.Defeat:
-                if (combat.Equipment != null)
-                    combat.Equipment.AllowUse = false;
+                LockPlayerForEndMenu();
                 RedlineMenuFocus.Tick(1, ref endButtonFocus);
                 if (RedlineMenuFocus.TakeAnyActivate(out _))
                 {
@@ -288,8 +287,21 @@ public class TutorialDirector : MonoBehaviour
 
             case Step.Success:
             case Step.Defeat:
+                LockPlayerForEndMenu();
                 break;
         }
+    }
+
+    /// <summary>Win/defeat UI: freeze keyboard+pad movement; pad only drives end-menu focus.</summary>
+    void LockPlayerForEndMenu()
+    {
+        if (combat == null) return;
+        combat.DialogueFrozen = true;
+        if (combat.Equipment == null) return;
+        combat.Equipment.AllowUse = false;
+        combat.Equipment.AllowHotkeys = false;
+        combat.SetHoseAimEnabled(false);
+        if (combat.Nozzle != null) combat.Nozzle.AllowModeToggle = false;
     }
 
     void TickEquip()
@@ -451,6 +463,7 @@ public class TutorialDirector : MonoBehaviour
                 break;
 
             case Step.Success:
+                LockPlayerForEndMenu();
                 LevelMedals.Evaluate(combat);
                 // Prepare Beatriz line; delay radio until medals overlay is dismissed (or skipped).
                 speaker = DialogueSpeaker.Beatriz;
@@ -469,6 +482,7 @@ public class TutorialDirector : MonoBehaviour
                 break;
 
             case Step.Defeat:
+                LockPlayerForEndMenu();
                 string reason = "Misión fallida.";
                 if (combat?.Oxygen != null && combat.Oxygen.Failed)
                     reason = "O2 vacío — sin aire no puedes seguir.";
