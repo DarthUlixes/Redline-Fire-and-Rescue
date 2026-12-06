@@ -214,6 +214,7 @@ public class Level1TutorialBuilder : MonoBehaviour
         var combat = player.GetComponent<FirefighterCombatController>();
         combat.SetHoseAimEnabled(true);
         hud.Bind(combat, useSpanish: true);
+        hud.SetVisibleToolSlotLimit(2); // tutorial: only 1 manguera + 2 Ext A (hide 3/4)
 
         GameplaySfx.Ensure().Bind(combat);
 

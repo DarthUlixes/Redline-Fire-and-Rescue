@@ -6,7 +6,7 @@ using UnityEngine;
 [RequireComponent(typeof(SpriteRenderer))]
 public class BeatrizIdleAnimator : MonoBehaviour
 {
-    [SerializeField] float fps = 5f;
+    [SerializeField] float fps = 1.6f; // slow breathe / ponytail sway
 
     SpriteRenderer sr;
     float timer;

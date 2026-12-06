@@ -39,12 +39,18 @@ public class CombatHUD : MonoBehaviour
     const float ToolIconSize = 40f;
     const int Segments = 12;
 
+    /// <summary>Max tool slots to draw (1–4). -1 = all four. Level 1 uses 2 (hose + Ext A).</summary>
+    int visibleToolSlotLimit = -1;
+
     public void Bind(FirefighterCombatController c, bool useSpanish = false)
     {
         combat = c;
         spanish = useSpanish;
         EnsureIcons();
     }
+
+    /// <summary>Limit HUD tool strip to the first N slots (e.g. 2 on tutorial). -1 restores all.</summary>
+    public void SetVisibleToolSlotLimit(int limit) => visibleToolSlotLimit = limit;
 
     void Awake() => EnsureIcons();
 
@@ -227,7 +233,9 @@ public class CombatHUD : MonoBehaviour
         Texture2D[] keyIcons = { iconKey1, iconKey2, iconKey3, iconKey4 };
         string[] keys = { "1", "2", "3", "4" };
         int slots = Mathf.Min(4, eq.Tools.Length);
-        // Hide key4 / Clase B until the room pickup gives ExtC charge.
+        if (visibleToolSlotLimit > 0)
+            slots = Mathf.Min(slots, visibleToolSlotLimit);
+        // Hide key4 / Clase B until the room pickup gives ExtC charge (L2+).
         bool showClassB = eq.GetCharge(ToolKind.ExtC) > 0.01f;
         int visibleSlots = 0;
         for (int i = 0; i < slots; i++)

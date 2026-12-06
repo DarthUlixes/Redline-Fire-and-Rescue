@@ -83,9 +83,8 @@ public static class BeatrizRepairPixelArt
 
         int ty = baseY + 36 + bob;
         DrawCoat(px, w, h, 28 - cx / 2, ty, 40 + cx);
-        // Arms: back hand on hip / brace; front holds wrench toward truck (sprite faces +X;
-        // Level flips her to face the cab).
-        DrawArm(px, w, h, 20, ty + 10, false);
+        // Back hand tucked on hip (no floating empty glove). Front holds wrench.
+        DrawHipHand(px, w, h, 22, ty + 16);
         DrawArm(px, w, h, 62, ty + 12, true);
         DrawWrench(px, w, h, 78, ty + 14);
 
@@ -129,6 +128,16 @@ public static class BeatrizRepairPixelArt
         RectO(px, w, h, x + coatW / 2 - 9, y + 34, 18, 6, OliveDark, Outline);
         Rect(px, w, h, x + coatW / 2 - 1, y + 4, 3, 30, OliveDeep);
         Rect(px, w, h, x + 2, y + 36, coatW - 4, 2, OliveHi);
+    }
+
+    static void DrawHipHand(Color[] px, int w, int h, int x, int y)
+    {
+        // Short sleeve against the coat + glove on hip — reads as resting, not empty reach.
+        RectO(px, w, h, x, y, 14, 10, OliveMid, Outline);
+        Rect(px, w, h, x + 2, y + 2, 6, 6, OliveHi);
+        DualStripe(px, w, h, x + 2, y + 3, 10);
+        RectO(px, w, h, x + 2, y + 8, 12, 12, Glove, Outline);
+        Rect(px, w, h, x + 4, y + 10, 6, 6, GloveHi);
     }
 
     static void DrawArm(Color[] px, int w, int h, int x, int y, bool front)
