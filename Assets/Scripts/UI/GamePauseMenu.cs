@@ -53,15 +53,9 @@ public class GamePauseMenu : MonoBehaviour
         float h = 220f;
         var panel = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
         RedlineUiCards.DrawCard(panel, accentLeft: false);
-        GUI.color = Color.white;
 
-        var title = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 26,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
-        };
-        GUI.Label(new Rect(panel.x, panel.y + 24f, panel.width, 36f), "Pausa", title);
+        RedlineUiCards.DrawSectionHeader(
+            new Rect(panel.x + 20f, panel.y + 28f, panel.width - 40f, 28f), "Pausa", 20);
 
         var btn = new GUIStyle(GUI.skin.button)
         {

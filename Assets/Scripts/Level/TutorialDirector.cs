@@ -555,13 +555,6 @@ public class TutorialDirector : MonoBehaviour
         float pad = 10f;
         float textWidthGuess = w - pad * 2f - (portraitSize > 0f ? portraitSize + 10f : 0f);
 
-        var titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 15,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.UpperLeft,
-            wordWrap = true
-        };
         var bodyStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 13,
@@ -581,7 +574,6 @@ public class TutorialDirector : MonoBehaviour
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 10f, w, h);
 
         RedlineUiCards.DrawCard(rect, accentLeft: true);
-        GUI.color = Color.white;
 
         float textLeft = rect.x + pad;
         float textWidth = rect.width - pad * 2f;
@@ -589,12 +581,14 @@ public class TutorialDirector : MonoBehaviour
         if (portraitSize > 0f)
         {
             var pRect = new Rect(rect.x + pad, rect.y + pad, portraitSize, portraitSize);
+            GUI.color = Color.white;
             GUI.DrawTexture(pRect, portrait, ScaleMode.ScaleToFit, true);
             textLeft = pRect.xMax + 10f;
             textWidth = rect.xMax - pad - textLeft;
         }
 
-        GUI.Label(new Rect(textLeft, rect.y + pad, textWidth, titleH), dialogueTitle, titleStyle);
+        RedlineUiCards.DrawSectionHeader(new Rect(textLeft, rect.y + pad, textWidth, titleH), dialogueTitle, 14);
+        bodyStyle.normal.textColor = RedlineUiCards.CreamText;
         GUI.Label(new Rect(textLeft, rect.y + pad + titleH + 2f, textWidth, bodyH), dialogueBody, bodyStyle);
 
         // Inside the card: "Oprime: [key(s)] para continuar"

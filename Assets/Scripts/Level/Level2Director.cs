@@ -552,18 +552,19 @@ public class Level2Director : MonoBehaviour
         if (hasPortrait) h = Mathf.Max(h, 56f + pad * 2f + promptH);
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, 12f, w, h);
         RedlineUiCards.DrawCard(rect, accentLeft: true);
-        GUI.color = Color.white;
 
         float textLeft = rect.x + pad;
         if (hasPortrait)
         {
+            GUI.color = Color.white;
             GUI.DrawTexture(new Rect(rect.x + 10f, rect.y + 12f, 56f, 56f), portrait, ScaleMode.ScaleToFit, true);
             textLeft = rect.x + 76f;
         }
 
-        var titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold };
-        GUI.Label(new Rect(textLeft, rect.y + 8f, rect.width - (textLeft - rect.x) - 12f, 20f), title, titleStyle);
-        GUI.Label(new Rect(textLeft, rect.y + 30f, rect.width - (textLeft - rect.x) - 12f, bodyH), body, bodyStyle);
+        float textWTitle = rect.width - (textLeft - rect.x) - 12f;
+        RedlineUiCards.DrawSectionHeader(new Rect(textLeft, rect.y + 8f, textWTitle, 20f), title, 14);
+        bodyStyle.normal.textColor = RedlineUiCards.CreamText;
+        GUI.Label(new Rect(textLeft, rect.y + 30f, textWTitle, bodyH), body, bodyStyle);
 
         if (phase == Phase.TeachAxe && showAxeKeyPrompt)
             DrawAxeOprime(textLeft, rect.yMax - pad - 26f, rect.width - (textLeft - rect.x) - pad);

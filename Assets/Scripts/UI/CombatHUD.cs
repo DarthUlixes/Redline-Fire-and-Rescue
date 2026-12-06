@@ -25,12 +25,12 @@ public class CombatHUD : MonoBehaviour
     static readonly Color BlueUi = new Color(0.35f, 0.72f, 1f);
     static readonly Color GreenUi = new Color(0.35f, 0.9f, 0.4f);
     static readonly Color YellowUi = new Color(1f, 0.9f, 0.25f);
-    static readonly Color OrangeUi = new Color(1f, 0.55f, 0.15f);
-    static readonly Color RedUi = new Color(1f, 0.28f, 0.22f);
+    static readonly Color OrangeUi = new Color(1f, 0.55f, 0.15f); // heat zone status only
+    static readonly Color RedUi = RedlineUiCards.Accent;
     static readonly Color ActiveToolBg = RedlineUiCards.ActiveTool;
     static readonly Color IdleToolBg = RedlineUiCards.IdleTool;
-    static readonly Color BarTrack = new Color(0.18f, 0.08f, 0.04f, 0.78f);
-    static readonly Color BarBorder = new Color(1f, 0.70f, 0.32f, 0.85f);
+    static readonly Color BarTrack = new Color(0.10f, 0.10f, 0.11f, 0.92f);
+    static readonly Color BarBorder = new Color(0.35f, 0.35f, 0.38f, 0.9f);
 
     const float IconSize = 28f;
     const float RowH = 34f;
@@ -266,15 +266,13 @@ public class CombatHUD : MonoBehaviour
             Color prev = GUI.color;
             if (active)
             {
-                // Soft amber halo — not a harsh white/red blast.
                 GUI.color = RedlineUiCards.ActiveToolOutline;
                 GUI.DrawTexture(new Rect(slot.x - 2f, slot.y - 2f, slot.width + 4f, slot.height + 4f),
                     Texture2D.whiteTexture);
             }
-            GUI.color = active ? ActiveToolBg : IdleToolBg;
-            GUI.DrawTexture(slot, Texture2D.whiteTexture);
-            GUI.color = active ? RedlineUiCards.Accent : new Color(RedlineUiCards.Accent.r, RedlineUiCards.Accent.g, RedlineUiCards.Accent.b, 0.55f);
-            GUI.DrawTexture(new Rect(slot.x, slot.y, 3f, slot.height), Texture2D.whiteTexture);
+            RedlineUiCards.DrawRoundedRect(slot, active ? ActiveToolBg : IdleToolBg);
+            GUI.color = active ? RedlineUiCards.Accent : RedlineUiCards.AccentSoft;
+            GUI.DrawTexture(new Rect(slot.x + 2f, slot.y + 4f, 3f, slot.height - 8f), Texture2D.whiteTexture);
             GUI.color = Color.white;
 
             if (icons[i] != null)
@@ -332,8 +330,8 @@ public class CombatHUD : MonoBehaviour
         int total = Mathf.Max(1, combat.CountFires());
         float pctOut = (1f - combat.TotalFireRemaining01()) * 100f;
         string text = spanish
-            ? $"INCENDIOS  {outCount}/{total}  · {pctOut:0}%"
-            : $"FIRES  {outCount}/{total}  · {pctOut:0}%";
+            ? $"// INCENDIOS  {outCount}/{total}  · {pctOut:0}%"
+            : $"// FIRES  {outCount}/{total}  · {pctOut:0}%";
 
         float w = 300f;
         // Keep tops inside the stone floor/wall band (not poking into sky).
@@ -344,8 +342,13 @@ public class CombatHUD : MonoBehaviour
         GUI.color = Color.white;
         if (iconIncendios != null)
             GUI.DrawTexture(new Rect(10f, 4f, 40f, 40f), iconIncendios, ScaleMode.ScaleToFit, true);
-        var style = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
-        GUI.color = RedlineUiCards.CreamText;
+        var style = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 14,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleLeft
+        };
+        style.normal.textColor = RedlineUiCards.CreamText;
         GUI.Label(new Rect(58f, 4f, w - 70f, 40f), text, style);
         GUI.color = Color.white;
         GUI.EndGroup();
@@ -365,8 +368,8 @@ public class CombatHUD : MonoBehaviour
         }
 
         string text = spanish
-            ? $"RESCATES  {rescued}/{total}"
-            : $"RESCUES  {rescued}/{total}";
+            ? $"// RESCATES  {rescued}/{total}"
+            : $"// RESCUES  {rescued}/{total}";
 
         float w = 300f;
         var area = new Rect(Screen.width - w - pad, Screen.height - 56f, w, 48f);
@@ -374,11 +377,11 @@ public class CombatHUD : MonoBehaviour
         GUI.BeginGroup(area);
         var style = new GUIStyle(GUI.skin.label)
         {
-            fontSize = 15,
+            fontSize = 14,
             fontStyle = FontStyle.Bold,
             alignment = TextAnchor.MiddleLeft
         };
-        GUI.color = RedlineUiCards.CreamText;
+        style.normal.textColor = RedlineUiCards.CreamText;
         GUI.Label(new Rect(14f, 2f, w - 28f, 40f), text, style);
         GUI.color = Color.white;
         GUI.EndGroup();

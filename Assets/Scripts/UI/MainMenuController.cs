@@ -25,9 +25,6 @@ public class MainMenuController : MonoBehaviour
     Texture2D whiteTex;
     Texture2D titleLogo;
 
-    static readonly Color Ember = new Color(0.95f, 0.55f, 0.18f, 1f);
-    static readonly Color Cream = new Color(0.94f, 0.91f, 0.86f, 1f);
-
     void Awake()
     {
         Time.timeScale = 1f;
@@ -92,7 +89,7 @@ public class MainMenuController : MonoBehaviour
     void DrawUiShade()
     {
         float w = Mathf.Min(Screen.width * 0.42f, 460f);
-        GUI.color = new Color(0.04f, 0.05f, 0.08f, 0.36f);
+        GUI.color = new Color(0.102f, 0.102f, 0.106f, 0.55f); // ROR-IT #1a1a1b wash
         GUI.DrawTexture(new Rect(0, 0, w, Screen.height), whiteTex);
         GUI.color = Color.white;
     }
@@ -169,10 +166,7 @@ public class MainMenuController : MonoBehaviour
 
     void DrawLevelSelect(float left, float cy)
     {
-        var head = TitleStyle(28);
-        head.alignment = TextAnchor.MiddleLeft;
-        GUI.color = Cream;
-        GUI.Label(new Rect(left, cy - 140f, 420f, 36f), "Elegir nivel", head);
+        RedlineUiCards.DrawSectionHeader(new Rect(left, cy - 140f, 420f, 36f), "Elegir nivel", 22);
 
         if (MenuButton(new Rect(left, cy - 80f, 320f, 44f), "Nivel 1 — Tutorial"))
             LoadLevel(Level1Scene);

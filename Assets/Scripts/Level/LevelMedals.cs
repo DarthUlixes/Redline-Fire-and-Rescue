@@ -195,13 +195,6 @@ public static class LevelMedals
         if (iconKeyEnter == null)
             iconKeyEnter = Resources.Load<Texture2D>("HUD/icon-key-enter");
 
-        var titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 18,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter,
-            wordWrap = true
-        };
         var nameStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 14,
@@ -236,8 +229,9 @@ public static class LevelMedals
         var rect = new Rect(Screen.width * 0.5f - w * 0.5f, Screen.height * 0.5f - h * 0.5f, w, h);
 
         RedlineUiCards.DrawCard(rect, accentLeft: true);
+        RedlineUiCards.DrawSectionHeader(
+            new Rect(rect.x + pad, rect.y + pad, rect.width - pad * 2f, titleH), "Medallas", 16);
         GUI.color = RedlineUiCards.CreamText;
-        GUI.Label(new Rect(rect.x + pad, rect.y + pad, rect.width - pad * 2f, titleH), "Medallas", titleStyle);
 
         float y = rect.y + pad + titleH + 8f;
         float listBottom = rect.yMax - pad - enterH - gap;
