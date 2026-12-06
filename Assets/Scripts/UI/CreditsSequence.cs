@@ -5,7 +5,8 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Three credit screens (default 7s each), black split layout: text one side, image the other
 /// (sides alternate each slide). Used after Level 3 blackout and from main-menu Créditos.
-/// PerfectClearMoon (Fly Me) runs a fixed 25s total (~8.33s × 3); BGM loops or truncates to match.
+/// PerfectClearMoon (Fly Me) runs a fixed 25s total (~8.33s × 3). BGM seeks to
+/// MoonStartSeconds and StopBgm truncates when the end-sequence timer finishes.
 /// Esc or click skips the current slide.
 /// </summary>
 public class CreditsSequence : MonoBehaviour
@@ -21,6 +22,8 @@ public class CreditsSequence : MonoBehaviour
     public const float SlideSeconds = 7f;
     /// <summary>PerfectClearMoon total runtime across all slides.</summary>
     public const float MoonTotalSeconds = 25f;
+    /// <summary>Offset into the definitive Fly Me clip (Resources Audio/fly-me-to-the-moon).</summary>
+    public const float MoonStartSeconds = 24f;
     const int SlideCount = 3;
     const float FadeInSeconds = 0.55f;
     const string JazzResource = "Audio/cafe-jazz-diner";
@@ -70,7 +73,8 @@ public class CreditsSequence : MonoBehaviour
         earlyBgmSource = go.AddComponent<AudioSource>();
         earlyBgmTrack = bgm;
         earlyBgmSource.playOnAwake = false;
-        earlyBgmSource.loop = true;
+        // No loop: play from MoonStartSeconds until StopBgm (end-sequence timer / Finish).
+        earlyBgmSource.loop = false;
         earlyBgmSource.mute = false;
         earlyBgmSource.spatialBlend = 0f;
         earlyBgmSource.ignoreListenerPause = true;
@@ -78,7 +82,20 @@ public class CreditsSequence : MonoBehaviour
         earlyBgmSource.volume = 1f;
         earlyBgmSource.clip = clip;
         earlyBgmSource.Play();
-        Debug.Log("[Redline] Credits BGM early start → PerfectClearMoon");
+        SeekMoonStart(earlyBgmSource, clip);
+        Debug.Log(
+            "[Redline] Credits BGM early start → PerfectClearMoon @ " +
+            earlyBgmSource.time.ToString("0.00") + "s");
+    }
+
+    /// <summary>Seek after Play() so the Windows player keeps the offset (set-before-Play can reset).</summary>
+    static void SeekMoonStart(AudioSource source, AudioClip clip)
+    {
+        if (source == null || clip == null) return;
+        float t = MoonStartSeconds;
+        if (clip.length > 0.05f)
+            t = Mathf.Clamp(t, 0f, Mathf.Max(0f, clip.length - 0.05f));
+        source.time = t;
     }
 
     static void StopEarlyBgm()
@@ -265,20 +282,23 @@ public class CreditsSequence : MonoBehaviour
 
         bgmSource = gameObject.AddComponent<AudioSource>();
         bgmSource.playOnAwake = false;
-        // Fly Me: fixed 25s trio — loop if clip is shorter, StopBgm truncates if longer.
-        bgmSource.loop = true;
+        // Jazz loops for the 7s×3 trio. Fly Me: seek to 24s, no loop; StopBgm cuts on timer.
+        bgmSource.loop = !moon;
         bgmSource.mute = false;
         bgmSource.spatialBlend = 0f;
         bgmSource.ignoreListenerPause = true;
         bgmSource.priority = 0;
-        // Perfect clear (Fly Me Rei) needs to cut through; jazz slightly quieter.
+        // Perfect clear (Fly Me) needs to cut through; jazz slightly quieter.
         bgmSource.volume = moon ? 1f : 0.72f;
         bgmSource.clip = clip;
         bgmSource.Play();
+        if (moon)
+            SeekMoonStart(bgmSource, clip);
         Debug.Log(
             "[Redline] Credits BGM → " + bgmTrack +
             " clip=" + clip.name +
             " len=" + clip.length.ToString("0.00") + "s" +
+            (moon ? " start@" + bgmSource.time.ToString("0.00") + "s" : "") +
             " slide=" + slideDuration.ToString("0.00") + "s×" + SlideCount +
             " total=" + (slideDuration * SlideCount).ToString("0.00") + "s" +
             " playing=" + bgmSource.isPlaying);
