@@ -94,7 +94,7 @@ public class Level4CityBuilder : MonoBehaviour
         var f8 = CreateTreeFire("Fire_Tree4", 260f, 70f);
         var f9 = CreateCarFire("Fire_Car4", 285f, 72f);
 
-        // Mid boss = 3× Class B bus on Bridge_L2; end boss = Virgilio’s cafeteria (Class B)
+        // Mid boss = 3× Class B bus on Bridge_L2; end boss = Virgilio’s cafeteria (Class A)
         var bossA = CreateBusBoss("Fire_BossBusB", BossMidX, BridgeLow,
             FireClass.B, 240f, "CLASE B · AUTOBÚS", FlameB);
         bossA.ConfigureHazard(10f, 7.5f, 50f);
@@ -105,7 +105,7 @@ public class Level4CityBuilder : MonoBehaviour
         sparkA.AddComponent<SparkEmitter>().Bind(bossA);
 
         var bossB = CreateVirgilioCafeteriaBoss("Fire_BossVirgilio", BossEndX, GroundTopY,
-            FireClass.B, 250f, "CLASE B · VIRGILIO'S", FlameB);
+            FireClass.A, 250f, "CLASE A · VIRGILIO'S", FlameA);
         bossB.ConfigureHazard(8.0f, 6.2f, 52f);
         bossB.ConfigureRegen(9f, 0.55f);
         var sparkB = new GameObject("SparkEmitter_B");
