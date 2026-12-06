@@ -39,6 +39,7 @@ public static class RedlineGamepad
     static int lastPhantomLogFrame = -999;
     static int lastApplyLogFrame = -999;
     static string lastMoveSourceX = "none";
+    static bool? psDirectInputLayout; // null = not probed yet
 
     public static void StoreR2Sample(float value) => r2PrevFrame = value;
     public static string LastMoveSourceX => lastMoveSourceX;
@@ -60,6 +61,7 @@ public static class RedlineGamepad
         menuNavXPrev = 0f;
         menuNavYPrev = 0f;
         lastMoveSourceX = "none";
+        psDirectInputLayout = null; // re-probe pad names after load
         if (!string.IsNullOrEmpty(reason))
             Debug.Log("[RedlineGamepad] DIGITAL-ONLY move until stick armed (" + reason + ")");
     }
@@ -117,12 +119,39 @@ public static class RedlineGamepad
 
     public static bool ToolPrevDown() => JoyDown(4);
     public static bool ToolNextDown() => JoyDown(5);
-    public static bool NozzleChorroDown() => JoyDown(2);
-    public static bool NozzleNieblaDown() => JoyDown(3);
-    public static bool PauseDown() => JoyDown(1);
-    public static bool EnterDown() => JoyDown(7) || JoyDown(9);
-    public static bool CrossDown() => JoyDown(0);
+
+    // Face buttons: XInput (DS4Windows) vs DirectInput native DualShock differ.
+    // XInput: 0=Cross/A 1=Circle/B 2=Square/X 3=Triangle/Y
+    // DI DS4: 0=Square 1=Cross 2=Circle 3=Triangle
+    public static bool NozzleChorroDown() => JoyDown(UsesPsDirectInputLayout() ? 0 : 2); // Square
+    public static bool NozzleNieblaDown() => JoyDown(3); // Triangle (same both layouts)
+
+    /// <summary>Circle → Esc / menu back.</summary>
+    public static bool PauseDown() => JoyDown(UsesPsDirectInputLayout() ? 2 : 1);
+
+    /// <summary>Options / Start → Enter.</summary>
+    public static bool EnterDown() => JoyDown(7) || JoyDown(9) || JoyDown(8);
+
+    /// <summary>Cross / South → menu confirm.</summary>
+    public static bool CrossDown() => JoyDown(UsesPsDirectInputLayout() ? 1 : 0);
+
     public static bool ConfirmDown() => EnterDown() || CrossDown();
+
+    /// <summary>
+    /// Main/level-select confirm: Options or Cross (layout-aware).
+    /// Call only after MenuBackDown was false this frame.
+    /// </summary>
+    public static bool MenuConfirmDown()
+    {
+        if (EnterDown()) return true;
+        return CrossDown();
+    }
+
+    /// <summary>
+    /// Main/level-select back: Circle only (layout-aware).
+    /// Do not use Input "Cancel" on PS DirectInput — that binds joy btn1 which is Cross there.
+    /// </summary>
+    public static bool MenuBackDown() => PauseDown();
 
     /// <summary>
     /// Any joystick button 0–19 down (face, shoulders, Options, Share, D-pad btns, etc.).
@@ -136,6 +165,52 @@ public static class RedlineGamepad
         }
         return false;
     }
+
+    /// <summary>
+    /// True for native DualShock/DualSense DirectInput names (not Xbox/XInput spoof).
+    /// Wrong layout made Cross look like “back” and Circle do nothing on main menu.
+    /// </summary>
+    public static bool UsesPsDirectInputLayout()
+    {
+        if (psDirectInputLayout.HasValue) return psDirectInputLayout.Value;
+
+        bool di = false;
+        bool sawXbox = false;
+        try
+        {
+            string[] names = Input.GetJoystickNames();
+            for (int i = 0; i < names.Length; i++)
+            {
+                string n = names[i];
+                if (string.IsNullOrEmpty(n)) continue;
+                string lower = n.ToLowerInvariant();
+                if (lower.Contains("xbox") || lower.Contains("xinput") || lower.Contains("360") ||
+                    lower.Contains("gamepad") && lower.Contains("microsoft"))
+                {
+                    sawXbox = true;
+                    continue;
+                }
+                if (lower.Contains("wireless controller") || lower.Contains("dualshock") ||
+                    lower.Contains("dualsense") || lower.Contains("ps4") || lower.Contains("ps5") ||
+                    lower.Contains("sony interactive"))
+                {
+                    di = true;
+                    Debug.Log("[RedlineGamepad] PS DirectInput face layout via \"" + n + "\"");
+                }
+            }
+        }
+        catch { di = false; }
+
+        // DS4Windows often exposes both; prefer XInput if an Xbox pad is present.
+        if (sawXbox) di = false;
+
+        psDirectInputLayout = di;
+        if (!di)
+            Debug.Log("[RedlineGamepad] XInput face layout (Cross=btn0 Circle=btn1)");
+        return di;
+    }
+
+    public static void InvalidatePadLayoutCache() => psDirectInputLayout = null;
 
     public static int MenuNavVerticalStep()
     {

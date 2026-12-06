@@ -57,7 +57,6 @@ public class MainMenuController : MonoBehaviour
     void Update()
     {
         blink += Time.unscaledDeltaTime;
-        bool padBack = RedlineGamepad.PauseDown();
 
         // BootTitle: any keyboard key OR any pad button 0–19 (face/shoulder/Options/Share/D-pad).
         // Stick/trigger axes alone never advance (no drift auto-skip).
@@ -67,41 +66,66 @@ public class MainMenuController : MonoBehaviour
             phase = Phase.MainMenu;
             mainMenuFocus = 0;
             RedlineMenuFocus.ClearActivate();
-        }
-        else if (phase == Phase.MainMenu && (Input.GetKeyDown(KeyCode.Escape) || padBack))
-            phase = Phase.BootTitle;
-        else if (phase == Phase.LevelSelect && (Input.GetKeyDown(KeyCode.Escape) || padBack))
-        {
-            phase = Phase.MainMenu;
-            loggedLevelSelectUnlock = false;
+            // Probe pad layout once we reach the menu (names may be empty at cold boot).
+            RedlineGamepad.InvalidatePadLayoutCache();
+            RedlineGamepad.UsesPsDirectInputLayout();
+            SyncBackdropBlur();
+            return;
         }
 
-        // Pad: stick/D-pad focus; Options + Cross confirm. Esc/Circle = back (above).
-        // Mouse left-click confirm is handled in OnGUI MenuButton.
-        if (!BootSplashSequence.IsActive && !CreditsSequence.IsActive)
+        if (BootSplashSequence.IsActive || CreditsSequence.IsActive)
         {
-            if (phase == Phase.MainMenu)
-            {
-                RedlineMenuFocus.Tick(3, ref mainMenuFocus);
-                if (RedlineMenuFocus.TakeAnyActivate(out int idx))
-                {
-                    MenuUiSfx.PlaySelect();
-                    ActivateMainIndex(idx);
-                }
-            }
-            else if (phase == Phase.LevelSelect)
-            {
-                int levelCount = SecretCityUnlock.IsUnlocked() ? 5 : 4;
-                RedlineMenuFocus.Tick(levelCount, ref levelSelectFocus);
-                if (RedlineMenuFocus.TakeAnyActivate(out int idx))
-                {
-                    MenuUiSfx.PlaySelect();
-                    ActivateLevelIndex(idx);
-                }
-            }
-            else
-                RedlineMenuFocus.ClearActivate();
+            SyncBackdropBlur();
+            return;
         }
+
+        // Main menu + level select: Esc/Circle = back; Options/Cross = confirm focused.
+        // Handle back BEFORE confirm so Circle never double-fires as confirm on wrong layout.
+        bool escBack = Input.GetKeyDown(KeyCode.Escape);
+        bool padBack = RedlineGamepad.MenuBackDown();
+
+        if (phase == Phase.MainMenu && (escBack || padBack))
+        {
+            if (padBack) Debug.Log("[Redline] MainMenu pad BACK (Circle) → BootTitle");
+            phase = Phase.BootTitle;
+            RedlineMenuFocus.Close();
+            SyncBackdropBlur();
+            return;
+        }
+
+        if (phase == Phase.LevelSelect && (escBack || padBack))
+        {
+            if (padBack) Debug.Log("[Redline] LevelSelect pad BACK (Circle) → MainMenu");
+            phase = Phase.MainMenu;
+            loggedLevelSelectUnlock = false;
+            RedlineMenuFocus.Close();
+            SyncBackdropBlur();
+            return;
+        }
+
+        if (phase == Phase.MainMenu)
+        {
+            RedlineMenuFocus.Tick(3, ref mainMenuFocus);
+            if (RedlineMenuFocus.TakeAnyActivate(out int idx))
+            {
+                Debug.Log("[Redline] MainMenu pad CONFIRM focus=" + idx);
+                MenuUiSfx.PlaySelect();
+                ActivateMainIndex(idx);
+            }
+        }
+        else if (phase == Phase.LevelSelect)
+        {
+            int levelCount = SecretCityUnlock.IsUnlocked() ? 5 : 4;
+            RedlineMenuFocus.Tick(levelCount, ref levelSelectFocus);
+            if (RedlineMenuFocus.TakeAnyActivate(out int idx))
+            {
+                Debug.Log("[Redline] LevelSelect pad CONFIRM focus=" + idx);
+                MenuUiSfx.PlaySelect();
+                ActivateLevelIndex(idx);
+            }
+        }
+        else
+            RedlineMenuFocus.ClearActivate();
 
         SyncBackdropBlur();
     }

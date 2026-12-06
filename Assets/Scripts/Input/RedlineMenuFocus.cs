@@ -32,8 +32,8 @@ public static class RedlineMenuFocus
 
         focus = persistentFocus;
 
-        // Main menu / pause: Options AND Cross both confirm focused item.
-        if (RedlineGamepad.CrossDown() || RedlineGamepad.EnterDown())
+        // Main menu / pause: Options AND Cross both confirm focused item (layout-aware).
+        if (RedlineGamepad.MenuConfirmDown())
             activateLatched = true;
     }
 
