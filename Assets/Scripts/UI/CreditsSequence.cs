@@ -1,10 +1,9 @@
 using System.Collections;
-using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Four credit screens in ROR-IT style (charcoal, red accents, white text).
+/// Four credit screens: plain black background, white text (no panels/accents/art).
 /// Used after Level 3 blackout and from main-menu Créditos.
 /// PerfectClearMoon (Fly Me) seeks to MoonStartSeconds and StopBgm truncates
 /// when the end-sequence timer finishes. Skip: Enter / Cross / Options (Esc also).
@@ -44,8 +43,6 @@ public class CreditsSequence : MonoBehaviour
     static AudioSource earlyBgmSource;
     static BgmTrack earlyBgmTrack;
 
-    Texture2D[] backgrounds;
-    Texture2D logo;
     AudioSource bgmSource;
     int slideIndex;
     float slideEnter;
@@ -55,8 +52,6 @@ public class CreditsSequence : MonoBehaviour
     bool finishing;
     BgmTrack bgmTrack;
     string cachedVersion;
-    int cachedCampaignLevels;
-    int cachedSecretLevels;
 
     public static bool IsActive => instance != null && !instance.finishing;
 
@@ -151,34 +146,7 @@ public class CreditsSequence : MonoBehaviour
         slideDuration = SlideSeconds;
         finishing = false;
         cachedVersion = Application.version;
-        CountBuildLevels(out cachedCampaignLevels, out cachedSecretLevels);
-
-        backgrounds = new[]
-        {
-            Resources.Load<Texture2D>("UI/credits-firetruck-virgilios"),
-            Resources.Load<Texture2D>("UI/dante-beatriz-diner-final"),
-            Resources.Load<Texture2D>("UI/credits-virgilio-dante-cafeteria")
-        };
-        logo = Resources.Load<Texture2D>("UI/logo-bomberos-tlajomulco");
-
         StartBgm();
-    }
-
-    static void CountBuildLevels(out int campaign, out int secret)
-    {
-        campaign = 0;
-        secret = 0;
-        int total = SceneManager.sceneCountInBuildSettings;
-        for (int i = 0; i < total; i++)
-        {
-            string path = SceneUtility.GetScenePathByBuildIndex(i);
-            if (string.IsNullOrEmpty(path)) continue;
-            string name = Path.GetFileNameWithoutExtension(path);
-            if (name.StartsWith("Level4"))
-                secret++;
-            else if (name.StartsWith("Level"))
-                campaign++;
-        }
     }
 
     void OnDestroy()
@@ -351,133 +319,69 @@ public class CreditsSequence : MonoBehaviour
     {
         GUI.depth = -200;
 
-        // Charcoal full-bleed (ROR-IT) — also while finishing so the level never flashes.
-        Color panel = RedlineUiCards.PanelDark;
-        GUI.color = new Color(panel.r, panel.g, panel.b, 1f);
+        GUI.color = Color.black;
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
         if (finishing) return;
 
         float fade = Mathf.Clamp01((Time.unscaledTime - slideEnter) / FadeInSeconds);
-
-        float pad = Mathf.Max(14f, Screen.width * 0.02f);
-        float midGap = Mathf.Max(10f, Screen.width * 0.012f);
-        float usable = Screen.width - pad * 2f - midGap;
-        float panelH = Screen.height - pad * 2f - 28f;
-        float panelY = pad;
-
-        // Music slide is dense — full width. Others keep image column.
-        bool fullText = slideIndex == 1;
-        float textW = fullText ? usable + midGap : usable * 0.58f;
-        float imageW = fullText ? 0f : usable - textW;
-        bool textOnLeft = (slideIndex % 2) == 0 || fullText;
-        float textX = textOnLeft ? pad : pad + imageW + midGap;
-        float imageX = textOnLeft ? pad + textW + midGap : pad;
-        var textRect = new Rect(textX, panelY, textW, panelH);
-        var imageRect = new Rect(imageX, panelY, imageW, panelH);
-
-        // Red accent bar under top edge.
-        Color accent = RedlineUiCards.Accent;
-        GUI.color = new Color(accent.r, accent.g, accent.b, 0.95f * fade);
-        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, 3f), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-
-        if (!fullText)
-            DrawContainedImage(slideIndex, imageRect, fade);
+        float pad = Mathf.Max(24f, Screen.width * 0.06f);
+        var textRect = new Rect(pad, pad, Screen.width - pad * 2f, Screen.height - pad * 2f - 28f);
         DrawSlideText(slideIndex, textRect, fade);
 
         var tip = LabelStyle(13, FontStyle.Normal, TextAnchor.MiddleCenter);
-        tip.normal.textColor = WithAlpha(RedlineUiCards.MutedText, 0.85f * fade);
+        tip.normal.textColor = new Color(1f, 1f, 1f, 0.65f * fade);
         GUI.Label(
             new Rect(0f, Screen.height - 32f, Screen.width, 22f),
             "Enter / Cross / Options: siguiente",
             tip);
     }
 
-    void DrawContainedImage(int index, Rect panel, float fade)
-    {
-        if (panel.width < 8f) return;
-        Texture2D tex = null;
-        if (backgrounds != null && backgrounds.Length > 0)
-        {
-            // 3 art assets for 4 slides — cycle; slide 2 (thanks) prefers logo area via image 1.
-            int artIndex = index == 2 ? 1 : (index == 3 ? 2 : Mathf.Clamp(index, 0, backgrounds.Length - 1));
-            if (artIndex >= 0 && artIndex < backgrounds.Length)
-                tex = backgrounds[artIndex];
-        }
-        if (tex == null) return;
-
-        float aspect = tex.width / (float)Mathf.Max(1, tex.height);
-        float maxW = panel.width;
-        float maxH = panel.height * 0.92f;
-        float w = maxW;
-        float h = w / aspect;
-        if (h > maxH)
-        {
-            h = maxH;
-            w = h * aspect;
-        }
-        float x = panel.x + (panel.width - w) * 0.5f;
-        float y = panel.y + (panel.height - h) * 0.5f;
-
-        GUI.color = new Color(1f, 1f, 1f, fade);
-        GUI.DrawTexture(new Rect(x, y, w, h), tex, ScaleMode.ScaleToFit, true);
-        GUI.color = Color.white;
-    }
-
     void DrawSlideText(int index, Rect panel, float fade)
     {
-        Color white = WithAlpha(Color.white, fade);
-        Color accent = WithAlpha(RedlineUiCards.Accent, fade);
+        Color white = new Color(1f, 1f, 1f, fade);
 
-        var title = LabelStyle(28, FontStyle.Bold, TextAnchor.UpperLeft);
-        title.normal.textColor = accent;
+        var title = LabelStyle(26, FontStyle.Bold, TextAnchor.UpperLeft);
+        title.normal.textColor = white;
         var body = LabelStyle(15, FontStyle.Normal, TextAnchor.UpperLeft);
         body.normal.textColor = white;
         var bodyBold = LabelStyle(16, FontStyle.Bold, TextAnchor.UpperLeft);
         bodyBold.normal.textColor = white;
 
-        float inset = Mathf.Max(10f, panel.width * 0.03f);
-        float x = panel.x + inset;
-        float w = panel.width - inset * 2f;
-        float y = panel.y + Mathf.Max(10f, panel.height * 0.06f);
+        float x = panel.x;
+        float w = panel.width;
+        float y = panel.y + Mathf.Max(8f, panel.height * 0.04f);
 
         switch (index)
         {
             case 0: // Equipo y roles
             {
-                ShadowLabel(new Rect(x, y, w, 36f), "EQUIPO Y ROLES", title);
-                y += 42f;
-                DrawRule(x, y, w, accent);
-                y += 14f;
+                PlainLabel(new Rect(x, y, w, 34f), "EQUIPO Y ROLES", title);
+                y += 44f;
 
-                ShadowLabel(new Rect(x, y, w, 26f), "Líder de desarrollo", bodyBold);
+                PlainLabel(new Rect(x, y, w, 24f), "Líder de desarrollo", bodyBold);
                 y += 24f;
-                ShadowLabel(new Rect(x, y, w, 24f), "Jesus Antonio Uribe Maravel", body);
+                PlainLabel(new Rect(x, y, w, 24f), "Jesus Antonio Uribe Maravel", body);
                 y += 30f;
-                ShadowLabel(new Rect(x, y, w, 26f), "Programadores", bodyBold);
+                PlainLabel(new Rect(x, y, w, 24f), "Programadores", bodyBold);
                 y += 24f;
-                ShadowLabel(new Rect(x, y, w, 44f), "Luis Geronimo Fernandez Alonso", body);
+                PlainLabel(new Rect(x, y, w, 22f), "Luis Geronimo Fernandez Alonso", body);
                 y += 22f;
-                ShadowLabel(new Rect(x, y, w, 44f), "Jorge Alonso Romo De Vivar Rosas", body);
+                PlainLabel(new Rect(x, y, w, 22f), "Jorge Alonso Romo De Vivar Rosas", body);
                 y += 34f;
 
-                ShadowLabel(new Rect(x, y, w, 26f), "Hecho con", bodyBold);
+                PlainLabel(new Rect(x, y, w, 24f), "Hecho con", bodyBold);
                 y += 24f;
-                ShadowLabel(new Rect(x, y, w, 22f), "Unity 2022.3 LTS", body);
+                PlainLabel(new Rect(x, y, w, 22f), "Unity 2022.3 LTS", body);
                 y += 20f;
-                ShadowLabel(new Rect(x, y, w, 22f), "C#", body);
-                y += 20f;
-                ShadowLabel(new Rect(x, y, w, 40f), "Control DualShock 4 opcional", body);
+                PlainLabel(new Rect(x, y, w, 22f), "C#", body);
                 break;
             }
             case 1: // Música y efectos
             {
-                ShadowLabel(new Rect(x, y, w, 34f), "MÚSICA Y EFECTOS", title);
-                y += 38f;
-                DrawRule(x, y, w, accent);
-                y += 10f;
+                PlainLabel(new Rect(x, y, w, 32f), "MÚSICA Y EFECTOS", title);
+                y += 40f;
 
                 string[] lines =
                 {
@@ -505,118 +409,67 @@ public class CreditsSequence : MonoBehaviour
                 };
 
                 float maxH = panel.yMax - y - 8f;
-                int fontSize = FitListFontSize(lines, w, maxH, 13, 9);
+                int fontSize = FitListFontSize(lines, maxH, 13, 9);
                 var list = LabelStyle(fontSize, FontStyle.Normal, TextAnchor.UpperLeft);
                 list.normal.textColor = white;
                 float lineH = fontSize + 3f;
                 for (int i = 0; i < lines.Length; i++)
                 {
                     if (y + lineH > panel.yMax - 4f) break;
-                    ShadowLabel(new Rect(x, y, w, lineH + 2f), "· " + lines[i], list);
+                    PlainLabel(new Rect(x, y, w, lineH + 2f), lines[i], list);
                     y += lineH;
                 }
                 break;
             }
             case 2: // Agradecimientos
             {
-                ShadowLabel(new Rect(x, y, w, 36f), "AGRADECIMIENTOS", title);
-                y += 42f;
-                DrawRule(x, y, w, accent);
-                y += 18f;
+                PlainLabel(new Rect(x, y, w, 34f), "AGRADECIMIENTOS", title);
+                y += 44f;
 
-                ShadowLabel(new Rect(x, y, w, 26f), "Materia", bodyBold);
+                PlainLabel(new Rect(x, y, w, 24f), "Materia", bodyBold);
                 y += 24f;
-                ShadowLabel(new Rect(x, y, w, 28f), CourseName, body);
+                PlainLabel(new Rect(x, y, w, 26f), CourseName, body);
                 y += 28f;
-                ShadowLabel(new Rect(x, y, w, 26f), "Carrera", bodyBold);
+                PlainLabel(new Rect(x, y, w, 24f), "Carrera", bodyBold);
                 y += 24f;
-                ShadowLabel(new Rect(x, y, w, 28f), CareerName, body);
+                PlainLabel(new Rect(x, y, w, 26f), CareerName, body);
                 y += 28f;
-                ShadowLabel(new Rect(x, y, w, 26f), "Institución", bodyBold);
+                PlainLabel(new Rect(x, y, w, 24f), "Institución", bodyBold);
                 y += 24f;
-                ShadowLabel(new Rect(x, y, w, 40f), CampusName + " — Universidad Tecnológica de Zapopan", body);
+                PlainLabel(new Rect(x, y, w, 40f), CampusName + " — Universidad Tecnológica de Zapopan", body);
                 y += 34f;
-                ShadowLabel(new Rect(x, y, w, 26f), "Docente", bodyBold);
+                PlainLabel(new Rect(x, y, w, 24f), "Docente", bodyBold);
                 y += 24f;
-                ShadowLabel(new Rect(x, y, w, 40f), ProfessorCredit, body);
-
-                if (logo != null)
-                {
-                    float logoH = Mathf.Clamp(panel.height * 0.14f, 48f, 88f);
-                    float aspect = logo.width / (float)Mathf.Max(1, logo.height);
-                    float logoW = Mathf.Min(logoH * aspect, w);
-                    float ly = panel.yMax - logoH - inset;
-                    GUI.color = new Color(1f, 1f, 1f, fade);
-                    GUI.DrawTexture(new Rect(x, ly, logoW, logoH), logo, ScaleMode.ScaleToFit, true);
-                    GUI.color = Color.white;
-                }
+                PlainLabel(new Rect(x, y, w, 40f), ProfessorCredit, body);
                 break;
             }
             default: // Datos del juego
             {
-                ShadowLabel(new Rect(x, y, w, 36f), "DATOS DEL JUEGO", title);
-                y += 42f;
-                DrawRule(x, y, w, accent);
-                y += 18f;
+                PlainLabel(new Rect(x, y, w, 34f), "DATOS DEL JUEGO", title);
+                y += 44f;
 
-                ShadowLabel(new Rect(x, y, w, 26f), "Redline: Fire & Rescue", bodyBold);
+                PlainLabel(new Rect(x, y, w, 26f), "Redline: Fire & Rescue", bodyBold);
                 y += 28f;
-                ShadowLabel(new Rect(x, y, w, 24f), "Versión " + (cachedVersion ?? Application.version), body);
+                PlainLabel(new Rect(x, y, w, 24f), "Versión " + (cachedVersion ?? Application.version), body);
                 y += 22f;
-                ShadowLabel(new Rect(x, y, w, 24f), CreditsReleaseDate, body);
-                y += 28f;
-
-                string levelsLine = cachedCampaignLevels > 0
-                    ? cachedCampaignLevels + " niveles de campaña"
-                    : "Niveles de campaña: ver build";
-                if (cachedSecretLevels > 0)
-                    levelsLine += " + " + cachedSecretLevels + " nivel secreto";
-                ShadowLabel(new Rect(x, y, w, 40f), levelsLine, body);
+                PlainLabel(new Rect(x, y, w, 24f), CreditsReleaseDate, body);
                 y += 48f;
 
                 var thanks = LabelStyle(22, FontStyle.Bold, TextAnchor.UpperLeft);
-                thanks.normal.textColor = accent;
+                thanks.normal.textColor = white;
                 thanks.wordWrap = true;
-                ShadowLabel(new Rect(x, y, w, 60f), "Gracias por jugar", thanks);
+                PlainLabel(new Rect(x, y, w, 60f), "Gracias por jugar", thanks);
                 break;
             }
         }
     }
 
-    static void DrawRule(float x, float y, float w, Color accent)
-    {
-        GUI.color = accent;
-        GUI.DrawTexture(new Rect(x, y, Mathf.Min(w, 160f), 2f), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-    }
-
-    static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
-
-    static int FitListFontSize(string[] lines, float width, float maxHeight, int maxSize, int minSize)
+    static int FitListFontSize(string[] lines, float maxHeight, int maxSize, int minSize)
     {
         for (int size = maxSize; size >= minSize; size--)
         {
             float lineH = size + 3f;
             if (lines.Length * lineH <= maxHeight)
-                return size;
-        }
-        return minSize;
-    }
-
-    static int FitWrappedFontSize(
-        string[] lines, float width, float maxHeight, int maxSize, int minSize, FontStyle style)
-    {
-        for (int size = maxSize; size >= minSize; size--)
-        {
-            var s = LabelStyle(size, style, TextAnchor.UpperLeft);
-            float total = 0f;
-            for (int i = 0; i < lines.Length; i++)
-            {
-                total += s.CalcHeight(new GUIContent(lines[i]), width);
-                if (i + 1 < lines.Length)
-                    total += Mathf.Max(12f, size * 0.65f);
-            }
-            if (total <= maxHeight)
                 return size;
         }
         return minSize;
@@ -633,16 +486,8 @@ public class CreditsSequence : MonoBehaviour
             richText = false
         };
 
-    static void ShadowLabel(Rect r, string text, GUIStyle style)
+    static void PlainLabel(Rect r, string text, GUIStyle style)
     {
-        Color prev = GUI.color;
-        Color c = style.normal.textColor;
-        GUI.color = new Color(0f, 0f, 0f, c.a * 0.75f);
-        GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, style);
-        GUI.color = prev;
-        var restore = style.normal.textColor;
-        style.normal.textColor = c;
         GUI.Label(r, text, style);
-        style.normal.textColor = restore;
     }
 }
