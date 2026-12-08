@@ -5,6 +5,7 @@ using UnityEngine.SceneManagement;
 /// Level 3 — fábrica. Beatriz dialogue; Enter hides mid-mission lines.
 /// Win: Beatriz result lines + café append → Continuar (stops clear radio) → 5s black → 3 credit screens.
 /// </summary>
+[DefaultExecutionOrder(-100)]
 public class Level3Director : MonoBehaviour
 {
     enum Phase
@@ -119,6 +120,9 @@ public class Level3Director : MonoBehaviour
     {
         if (combat == null && phase != Phase.Blackout && phase != Phase.Credits) return;
 
+        // Before equipment Update: Cross confirm must not count as tool while dialogue/medals open.
+        RedlineGamepad.SetDialogueBlocksCrossTool(showDialogue || LevelMedals.OverlayActive);
+
         if (phase != Phase.Success && phase != Phase.Defeat &&
             phase != Phase.Blackout && phase != Phase.Credits)
         {
@@ -130,6 +134,8 @@ public class Level3Director : MonoBehaviour
         if (showDialogue && enterFinishesLine && PressContinue() && Time.time - phaseEnter > 0.25f)
         {
             FinishCurrentLine();
+            // Closing frame: keep Cross latched (SetDialogueBlocksCrossTool sees open→closed next line).
+            RedlineGamepad.SetDialogueBlocksCrossTool(false);
             return;
         }
 

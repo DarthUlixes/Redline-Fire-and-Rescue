@@ -37,7 +37,7 @@ public static class RedlinePromptIcons
     /// <summary>Continue dialogue: Enter key or Cross.</summary>
     public static Texture2D ContinueIcon => PreferPad ? Cross : KeyEnter;
 
-    /// <summary>Use tool tip: Space key or R2 (Cross is dialogue/confirm only, never attack).</summary>
+    /// <summary>Use tool tip: Space key or R2/Cross (Cross suppressed while dialogue consumes confirm).</summary>
     public static Texture2D UseToolIcon => PreferPad ? (R2 != null ? R2 : Cross) : KeySpace;
 
     /// <summary>Interact hold (hydrant / rescue / pickup): R/E keys or touchpad.</summary>

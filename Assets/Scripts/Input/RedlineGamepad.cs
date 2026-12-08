@@ -106,26 +106,79 @@ public static class RedlineGamepad
     static int lastR2ProbeFrame = -999;
     static bool loggedToolUsePad;
 
+    /// <summary>True while a director reports an interactive dialogue/confirm overlay.</summary>
+    static bool dialogueBlocksCrossTool;
+    /// <summary>After dialogue consumes Cross (or closes while held), ignore Cross-as-tool until release.</summary>
+    static bool crossToolLatchUntilRelease;
+    static bool wasDialogueBlockingCrossTool;
+
     /// <summary>
-    /// Held = pad tool use (hose/ext/axe). R2 only — Cross is dialogue/confirm, never attack.
-    /// Circle is never tool/attack. Keyboard Space stays in EquipmentSystem / combat.
+    /// Call every frame from level directors. When true, Cross advances dialogue only —
+    /// it must not count as tool use. On open→closed while Cross is down, latches until release
+    /// so the same press cannot spray on the closing frame.
+    /// </summary>
+    public static void SetDialogueBlocksCrossTool(bool dialogueOpen)
+    {
+        if (dialogueOpen)
+        {
+            dialogueBlocksCrossTool = true;
+            if (CrossHeld() || CrossDown())
+                crossToolLatchUntilRelease = true;
+        }
+        else
+        {
+            if (wasDialogueBlockingCrossTool && (CrossHeld() || CrossDown()))
+                crossToolLatchUntilRelease = true;
+            dialogueBlocksCrossTool = false;
+        }
+
+        wasDialogueBlockingCrossTool = dialogueOpen;
+        if (!CrossHeld())
+            crossToolLatchUntilRelease = false;
+    }
+
+    static bool CrossCountsAsToolHeld()
+    {
+        if (!CrossHeld())
+        {
+            crossToolLatchUntilRelease = false;
+            return false;
+        }
+        if (dialogueBlocksCrossTool || crossToolLatchUntilRelease)
+            return false;
+        return true;
+    }
+
+    static bool CrossCountsAsToolDown()
+    {
+        if (!CrossDown()) return false;
+        if (dialogueBlocksCrossTool || crossToolLatchUntilRelease) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Held = pad tool use (hose/ext/axe). R2 always; Cross unless dialogue is consuming confirm
+    /// (or latched until Cross release after that confirm). Circle never tools.
+    /// Keyboard Space stays in EquipmentSystem / combat.
     /// </summary>
     public static bool ToolUseHeld()
     {
         float r2 = SampleR2();
         bool r2Held = r2 >= TriggerDown;
-        if (r2Held)
-            MaybeLogR2Probe(r2, cross: false);
-        return r2Held;
+        bool crossHeld = CrossCountsAsToolHeld();
+        if (r2Held || crossHeld)
+            MaybeLogR2Probe(r2, crossHeld);
+        return r2Held || crossHeld;
     }
 
     public static bool ToolUseDown()
     {
         float r2 = SampleR2();
         bool r2Edge = r2 >= TriggerDown && r2PrevFrame < TriggerDown;
-        if (r2Edge)
-            MaybeLogR2Probe(r2, cross: false);
-        return r2Edge;
+        bool crossEdge = CrossCountsAsToolDown();
+        if (r2Edge || crossEdge)
+            MaybeLogR2Probe(r2, crossEdge);
+        return r2Edge || crossEdge;
     }
 
     /// <summary>Composite 0..1 R2 for ticker edge detect.</summary>
@@ -173,7 +226,7 @@ public static class RedlineGamepad
     /// <summary>In-level pause toggle: Options only (same as Esc). Not Circle, not R2.</summary>
     public static bool LevelPauseDown() => EnterDown();
 
-    /// <summary>Cross / South → menu/dialogue confirm only (not tool use).</summary>
+    /// <summary>Cross / South → menu/dialogue confirm; also tool use when dialogue is not blocking.</summary>
     public static bool CrossDown() => JoyDown(UsesPsDirectInputLayout() ? 1 : 0);
 
     public static bool CrossHeld() => JoyHeld(UsesPsDirectInputLayout() ? 1 : 0);
@@ -557,7 +610,7 @@ public static class RedlineGamepad
         if (!loggedToolUsePad && (r2 >= TriggerDown || cross))
         {
             loggedToolUsePad = true;
-            Debug.Log("[RedlineGamepad] pad TOOL USE active (R2)");
+            Debug.Log("[RedlineGamepad] pad TOOL USE active (R2 and/or Cross)");
         }
     }
 

@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Level 2 — casa habitación. Beatriz axe teach + boss Class B Dante/Fire dialogue.
 /// </summary>
+[DefaultExecutionOrder(-100)]
 public class Level2Director : MonoBehaviour
 {
     enum Phase
@@ -225,9 +226,33 @@ public class Level2Director : MonoBehaviour
 
     bool PressContinue() => RedlineGamepad.DialogueConfirmDown();
 
+    /// <summary>
+    /// L2 keeps Beatriz tips on-screen during combat without consuming Cross — only block when
+    /// Cross actually advances an interactive line / medals / end UI.
+    /// </summary>
+    bool DialogueConsumesCrossConfirm()
+    {
+        if (LevelMedals.OverlayActive) return true;
+        switch (phase)
+        {
+            case Phase.Intro:
+            case Phase.BossIntroChem:
+            case Phase.BossIntroFire:
+            case Phase.BossIntroPickup:
+            case Phase.BossIntroBattlecry:
+            case Phase.Success:
+            case Phase.Defeat:
+                return true;
+            default:
+                return showContinuePrompt;
+        }
+    }
+
     void Update()
     {
         if (combat == null) return;
+
+        RedlineGamepad.SetDialogueBlocksCrossTool(DialogueConsumesCrossConfirm());
 
         if (phase != Phase.Success && phase != Phase.Defeat)
         {

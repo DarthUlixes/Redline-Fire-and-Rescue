@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 /// When Virgilio’s cafeteria fire is out (all fires clear), Dante appears with praise.
 /// Spanish UI.
 /// </summary>
+[DefaultExecutionOrder(-100)]
 public class Level4CityDirector : MonoBehaviour
 {
     enum Phase
@@ -64,6 +65,8 @@ public class Level4CityDirector : MonoBehaviour
     void Update()
     {
         if (combat == null) return;
+
+        RedlineGamepad.SetDialogueBlocksCrossTool(showDialogue || LevelMedals.OverlayActive);
 
         if (phase == Phase.Combat || phase == Phase.IntroDialogue || phase == Phase.IntroFlee ||
             phase == Phase.DantePraise)

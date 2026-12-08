@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Level 1 tutorial: large Beatriz/Dante dialogue overlay + hard action gates per beat.
 /// </summary>
+[DefaultExecutionOrder(-100)]
 public class TutorialDirector : MonoBehaviour
 {
     public enum Step
@@ -149,6 +150,17 @@ public class TutorialDirector : MonoBehaviour
     void Update()
     {
         if (combat == null) return;
+
+        // Block Cross-as-tool only on explain/end confirms — NOT Aim (needs Cross/R2 to practice aim).
+        bool blockCrossTool =
+            LevelMedals.OverlayActive
+            || step == Step.ExplainPsi
+            || step == Step.ExplainO2
+            || step == Step.ExplainSuit
+            || step == Step.Success
+            || step == Step.Defeat;
+        RedlineGamepad.SetDialogueBlocksCrossTool(blockCrossTool);
+
         ApplyGatesForCurrentStep();
 
         if (step != Step.Success && step != Step.Defeat)
