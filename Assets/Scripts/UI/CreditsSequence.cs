@@ -430,7 +430,6 @@ public class CreditsSequence : MonoBehaviour
     {
         Color white = WithAlpha(Color.white, fade);
         Color accent = WithAlpha(RedlineUiCards.Accent, fade);
-        Color muted = WithAlpha(RedlineUiCards.MutedText, fade);
 
         var title = LabelStyle(28, FontStyle.Bold, TextAnchor.UpperLeft);
         title.normal.textColor = accent;
@@ -438,10 +437,6 @@ public class CreditsSequence : MonoBehaviour
         body.normal.textColor = white;
         var bodyBold = LabelStyle(16, FontStyle.Bold, TextAnchor.UpperLeft);
         bodyBold.normal.textColor = white;
-        var small = LabelStyle(12, FontStyle.Normal, TextAnchor.UpperLeft);
-        small.normal.textColor = white;
-        var smallMuted = LabelStyle(11, FontStyle.Normal, TextAnchor.UpperLeft);
-        smallMuted.normal.textColor = muted;
 
         float inset = Mathf.Max(10f, panel.width * 0.03f);
         float x = panel.x + inset;
