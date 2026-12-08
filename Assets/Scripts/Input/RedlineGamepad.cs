@@ -107,27 +107,25 @@ public static class RedlineGamepad
     static bool loggedToolUsePad;
 
     /// <summary>
-    /// Held = Space tool use. R2 (XInput+DI) primary; Cross held as temporary fallback while R2 is flaky.
-    /// Circle is never tool/attack.
+    /// Held = pad tool use (hose/ext/axe). R2 only — Cross is dialogue/confirm, never attack.
+    /// Circle is never tool/attack. Keyboard Space stays in EquipmentSystem / combat.
     /// </summary>
     public static bool ToolUseHeld()
     {
         float r2 = SampleR2();
         bool r2Held = r2 >= TriggerDown;
-        bool crossHeld = CrossHeld();
-        if (r2Held || crossHeld)
-            MaybeLogR2Probe(r2, crossHeld);
-        return r2Held || crossHeld;
+        if (r2Held)
+            MaybeLogR2Probe(r2, cross: false);
+        return r2Held;
     }
 
     public static bool ToolUseDown()
     {
         float r2 = SampleR2();
         bool r2Edge = r2 >= TriggerDown && r2PrevFrame < TriggerDown;
-        bool crossEdge = CrossDown();
-        if (r2Edge || crossEdge)
-            MaybeLogR2Probe(r2, crossEdge);
-        return r2Edge || crossEdge;
+        if (r2Edge)
+            MaybeLogR2Probe(r2, cross: false);
+        return r2Edge;
     }
 
     /// <summary>Composite 0..1 R2 for ticker edge detect.</summary>
@@ -175,7 +173,7 @@ public static class RedlineGamepad
     /// <summary>In-level pause toggle: Options only (same as Esc). Not Circle, not R2.</summary>
     public static bool LevelPauseDown() => EnterDown();
 
-    /// <summary>Cross / South → menu confirm / temp tool hold.</summary>
+    /// <summary>Cross / South → menu/dialogue confirm only (not tool use).</summary>
     public static bool CrossDown() => JoyDown(UsesPsDirectInputLayout() ? 1 : 0);
 
     public static bool CrossHeld() => JoyHeld(UsesPsDirectInputLayout() ? 1 : 0);
@@ -559,7 +557,7 @@ public static class RedlineGamepad
         if (!loggedToolUsePad && (r2 >= TriggerDown || cross))
         {
             loggedToolUsePad = true;
-            Debug.Log("[RedlineGamepad] pad TOOL USE active (R2 and/or Cross→Space path)");
+            Debug.Log("[RedlineGamepad] pad TOOL USE active (R2)");
         }
     }
 

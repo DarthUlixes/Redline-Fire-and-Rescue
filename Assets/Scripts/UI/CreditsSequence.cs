@@ -383,8 +383,10 @@ public class CreditsSequence : MonoBehaviour
         if (tex == null) return;
 
         float aspect = tex.width / (float)Mathf.Max(1, tex.height);
-        float maxW = panel.width;
-        float maxH = panel.height * 0.92f;
+        // Final slide: Bomberos logo smaller so it does not dominate "Datos del juego".
+        float sizeScale = index == 3 ? 0.42f : 1f;
+        float maxW = panel.width * sizeScale;
+        float maxH = panel.height * 0.92f * sizeScale;
         float w = maxW;
         float h = w / aspect;
         if (h > maxH)

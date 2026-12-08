@@ -64,7 +64,12 @@ public class Level3FactoryBuilder : MonoBehaviour
         var fireA2 = CreateDresserFire("Fire_A2", 62.0f, FireClass.A, 70f, 0.78f, "CLASE A");
         CreateShortDresserObstacle("Crate_RoomA", 68.0f, axeHits: 2);
 
-        var civ1 = CreateCivilian(new Vector3(72.5f, 0.05f, 0f), "Civilian_Ground1");
+        // Distinct shirt colors per civilian (no repeats in Level 3).
+        var shirtGround1 = new Color(0.78f, 0.22f, 0.20f); // rojo
+        var shirtGround2 = new Color(0.22f, 0.48f, 0.82f); // azul
+        var shirtUpstairs = new Color(0.22f, 0.62f, 0.38f); // verde
+
+        var civ1 = CreateCivilian(new Vector3(72.5f, 0.05f, 0f), "Civilian_Ground1", shirtGround1);
         civ1.BindTruckTarget(new Vector3(TruckPos.x + 1.1f, 0.05f, 0f));
 
         CreateShortDresserObstacle("Crate_RoomB", 78.5f, axeHits: 3);
@@ -72,7 +77,7 @@ public class Level3FactoryBuilder : MonoBehaviour
         CreateShortDresserObstacle("Crate_BackA", 90.0f, axeHits: 2);
         CreateShortDresserObstacle("Crate_BackB", 94.5f, axeHits: 3);
 
-        var civ2 = CreateCivilian(new Vector3(99.0f, 0.05f, 0f), "Civilian_Ground2");
+        var civ2 = CreateCivilian(new Vector3(99.0f, 0.05f, 0f), "Civilian_Ground2", shirtGround2);
         civ2.BindTruckTarget(new Vector3(TruckPos.x + 2.0f, 0.05f, 0f));
 
         CreateShortDresserObstacle("Crate_PreBoss", 104.0f, axeHits: 3);
@@ -86,7 +91,7 @@ public class Level3FactoryBuilder : MonoBehaviour
             FireClass.B, 60f, 0.75f, "CLASE B · MEZANINE");
         CreateShortDresserObstacleAt("Crate_MidB", StairsUpX + 13.5f, MidFloorY, axeHits: 3);
 
-        var civUp = CreateCivilian(new Vector3(StairsUpX + 17.0f, MidFloorY + 0.05f, 0f), "Civilian_Upstairs");
+        var civUp = CreateCivilian(new Vector3(StairsUpX + 17.0f, MidFloorY + 0.05f, 0f), "Civilian_Upstairs", shirtUpstairs);
         civUp.BindTruckTarget(new Vector3(TruckPos.x + 2.8f, 0.05f, 0f));
         // ~95s to clear upstairs fire or the optional civ perishes.
         civUp.ConfigureOptionalThreat(upstairsFire, 95f);
@@ -707,7 +712,7 @@ public class Level3FactoryBuilder : MonoBehaviour
         return door;
     }
 
-    CivilianRescue CreateCivilian(Vector3 pos, string name)
+    CivilianRescue CreateCivilian(Vector3 pos, string name, Color shirtColor)
     {
         var root = new GameObject(name);
         root.transform.SetParent(transform, false);
@@ -732,13 +737,16 @@ public class Level3FactoryBuilder : MonoBehaviour
             return go.transform;
         }
 
+        // Shirt highlight = slightly brighter variant of the unique shirt color.
+        var shirtHi = Color.Lerp(shirtColor, Color.white, 0.22f);
+
         // sortingOrder above firefighter visual (10) so civs don't z-fight through the player.
         var shoeL = Part("ShoeL", new Vector3(-0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
         var shoeR = Part("ShoeR", new Vector3(0.18f, 0.1f, 0f), new Vector3(0.34f, 0.16f, 1f), new Color(0.12f, 0.1f, 0.1f), 20);
         var legL = Part("LegL", new Vector3(-0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.2f, 0.22f, 0.28f), 21);
         var legR = Part("LegR", new Vector3(0.15f, 0.55f, 0f), new Vector3(0.26f, 0.85f, 1f), new Color(0.18f, 0.2f, 0.26f), 21);
-        Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), new Color(0.55f, 0.22f, 0.18f), 22);
-        Part("ShirtHi", new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.22f, 0.7f, 1f), new Color(0.7f, 0.3f, 0.22f), 23);
+        Part("Torso", new Vector3(0f, 1.45f, 0f), new Vector3(0.78f, 1.05f, 1f), shirtColor, 22);
+        Part("ShirtHi", new Vector3(-0.12f, 1.55f, 0f), new Vector3(0.22f, 0.7f, 1f), shirtHi, 23);
         Part("ArmL", new Vector3(-0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.92f, 0.74f, 0.58f), 21);
         Part("ArmR", new Vector3(0.52f, 1.4f, 0f), new Vector3(0.2f, 0.75f, 1f), new Color(0.9f, 0.72f, 0.56f), 24);
         Part("Head", new Vector3(0f, 2.25f, 0f), new Vector3(0.55f, 0.55f, 1f), new Color(0.94f, 0.78f, 0.62f), 26);

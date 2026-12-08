@@ -348,10 +348,10 @@ public class CombatHUD : MonoBehaviour
             string hex = ColorUtility.ToHtmlStringRGB(RedlineUiCards.AccentHot);
             string line = spanish
                 ? (preferPad
-                    ? $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · R2/Cross  · stick apunta"
+                    ? $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · R2  · stick apunta"
                     : $"Boquilla: <color=#{hex}><b>{mode}</b></color>  · Espacio  · Espacio+W/S")
                 : (preferPad
-                    ? $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · R2/Cross  · stick aim"
+                    ? $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · R2  · stick aim"
                     : $"Nozzle: <color=#{hex}><b>{mode}</b></color>  · Space  · Space+W/S");
             Color prevNozzle = GUI.color;
             GUI.color = Color.white;
@@ -361,7 +361,7 @@ public class CombatHUD : MonoBehaviour
         else if (spanish)
         {
             GUILayout.Label(
-                RedlinePromptIcons.PreferPad ? "R2/Cross = usar herramienta" : "Espacio = usar herramienta",
+                RedlinePromptIcons.PreferPad ? "R2 = usar herramienta" : "Espacio = usar herramienta",
                 labelStyle);
         }
         GUILayout.EndArea();
