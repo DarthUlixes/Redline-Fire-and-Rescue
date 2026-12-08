@@ -3,8 +3,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Four credit screens: plain black background, white text (no panels/accents/art).
-/// Used after Level 3 blackout and from main-menu Créditos.
+/// Four credit screens: black background, white text, split photo layout
+/// (no panels/red accents). Photos from prior credits + Bomberos logo on vista 4.
 /// PerfectClearMoon (Fly Me) seeks to MoonStartSeconds and StopBgm truncates
 /// when the end-sequence timer finishes. Skip: Enter / Cross / Options (Esc also).
 /// </summary>
@@ -43,6 +43,10 @@ public class CreditsSequence : MonoBehaviour
     static AudioSource earlyBgmSource;
     static BgmTrack earlyBgmTrack;
 
+    /// <summary>Prior credits photos (3) — assigned to vistas 0–2.</summary>
+    Texture2D[] backgrounds;
+    /// <summary>Bomberos logo — prior credits asset; used as vista 4 photo (+ optional on thanks).</summary>
+    Texture2D logo;
     AudioSource bgmSource;
     int slideIndex;
     float slideEnter;
@@ -146,6 +150,15 @@ public class CreditsSequence : MonoBehaviour
         slideDuration = SlideSeconds;
         finishing = false;
         cachedVersion = Application.version;
+
+        backgrounds = new[]
+        {
+            Resources.Load<Texture2D>("UI/credits-firetruck-virgilios"),
+            Resources.Load<Texture2D>("UI/dante-beatriz-diner-final"),
+            Resources.Load<Texture2D>("UI/credits-virgilio-dante-cafeteria")
+        };
+        logo = Resources.Load<Texture2D>("UI/logo-bomberos-tlajomulco");
+
         StartBgm();
     }
 
@@ -326,8 +339,24 @@ public class CreditsSequence : MonoBehaviour
         if (finishing) return;
 
         float fade = Mathf.Clamp01((Time.unscaledTime - slideEnter) / FadeInSeconds);
-        float pad = Mathf.Max(24f, Screen.width * 0.06f);
-        var textRect = new Rect(pad, pad, Screen.width - pad * 2f, Screen.height - pad * 2f - 28f);
+
+        float pad = Mathf.Max(14f, Screen.width * 0.02f);
+        float midGap = Mathf.Max(10f, Screen.width * 0.012f);
+        float usable = Screen.width - pad * 2f - midGap;
+        float panelH = Screen.height - pad * 2f - 28f;
+        float panelY = pad;
+
+        // Music slide keeps a photo but gives text a bit more width.
+        bool musicSlide = slideIndex == 1;
+        float textW = musicSlide ? usable * 0.62f : usable * 0.56f;
+        float imageW = usable - textW;
+        bool textOnLeft = (slideIndex % 2) == 0;
+        float textX = textOnLeft ? pad : pad + imageW + midGap;
+        float imageX = textOnLeft ? pad + textW + midGap : pad;
+        var textRect = new Rect(textX, panelY, textW, panelH);
+        var imageRect = new Rect(imageX, panelY, imageW, panelH);
+
+        DrawSlideImage(slideIndex, imageRect, fade);
         DrawSlideText(slideIndex, textRect, fade);
 
         var tip = LabelStyle(13, FontStyle.Normal, TextAnchor.MiddleCenter);
@@ -336,6 +365,39 @@ public class CreditsSequence : MonoBehaviour
             new Rect(0f, Screen.height - 32f, Screen.width, 22f),
             "Enter / Cross / Options: siguiente",
             tip);
+    }
+
+    /// <summary>
+    /// Vista 0–2: prior credit photos. Vista 3: Bomberos logo (also used in older credits).
+    /// </summary>
+    void DrawSlideImage(int index, Rect panel, float fade)
+    {
+        if (panel.width < 8f) return;
+
+        Texture2D tex = null;
+        if (index >= 0 && index <= 2 && backgrounds != null && index < backgrounds.Length)
+            tex = backgrounds[index];
+        else if (index == 3)
+            tex = logo;
+
+        if (tex == null) return;
+
+        float aspect = tex.width / (float)Mathf.Max(1, tex.height);
+        float maxW = panel.width;
+        float maxH = panel.height * 0.92f;
+        float w = maxW;
+        float h = w / aspect;
+        if (h > maxH)
+        {
+            h = maxH;
+            w = h * aspect;
+        }
+        float x = panel.x + (panel.width - w) * 0.5f;
+        float y = panel.y + (panel.height - h) * 0.5f;
+
+        GUI.color = new Color(1f, 1f, 1f, fade);
+        GUI.DrawTexture(new Rect(x, y, w, h), tex, ScaleMode.ScaleToFit, true);
+        GUI.color = Color.white;
     }
 
     void DrawSlideText(int index, Rect panel, float fade)
@@ -349,8 +411,9 @@ public class CreditsSequence : MonoBehaviour
         var bodyBold = LabelStyle(16, FontStyle.Bold, TextAnchor.UpperLeft);
         bodyBold.normal.textColor = white;
 
-        float x = panel.x;
-        float w = panel.width;
+        float inset = Mathf.Max(8f, panel.width * 0.03f);
+        float x = panel.x + inset;
+        float w = panel.width - inset * 2f;
         float y = panel.y + Mathf.Max(8f, panel.height * 0.04f);
 
         switch (index)
@@ -441,6 +504,18 @@ public class CreditsSequence : MonoBehaviour
                 PlainLabel(new Rect(x, y, w, 24f), "Docente", bodyBold);
                 y += 24f;
                 PlainLabel(new Rect(x, y, w, 40f), ProfessorCredit, body);
+
+                // Same Bomberos logo placement as older credits (also side image on vista 4).
+                if (logo != null)
+                {
+                    float logoH = Mathf.Clamp(panel.height * 0.14f, 48f, 88f);
+                    float aspect = logo.width / (float)Mathf.Max(1, logo.height);
+                    float logoW = Mathf.Min(logoH * aspect, w);
+                    float ly = panel.yMax - logoH - inset;
+                    GUI.color = new Color(1f, 1f, 1f, fade);
+                    GUI.DrawTexture(new Rect(x, ly, logoW, logoH), logo, ScaleMode.ScaleToFit, true);
+                    GUI.color = Color.white;
+                }
                 break;
             }
             default: // Datos del juego
