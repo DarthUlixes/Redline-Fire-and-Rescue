@@ -29,11 +29,8 @@ public class CreditsSequence : MonoBehaviour
     const string JazzResource = "Audio/cafe-jazz-diner";
     const string MoonResource = "Audio/fly-me-to-the-moon";
 
-    /// <summary>
-    /// Editable: no professor name found in repo/docs/splash/manual.
-    /// Replace with the real name when known.
-    /// </summary>
-    public const string ProfessorCredit = "Docente del curso";
+    /// <summary>Docente del curso (créditos / agradecimientos).</summary>
+    public const string ProfessorCredit = "Ricardo Ortiz Ponce";
 
     /// <summary>Editable release label when PlayerSettings has no date field.</summary>
     public const string CreditsReleaseDate = "Diciembre 2026";
@@ -489,14 +486,13 @@ public class CreditsSequence : MonoBehaviour
 
                 string[] lines =
                 {
-                    "Fly Me to the Moon — Bart Howard (composición) · grabación definitiva del proyecto (upload m4a → OGG)",
+                    "Fly Me to the Moon — Bart Howard (composición)",
                     "Café jazz (créditos) — mfcc · Jazz Restaurant Cafe (616067)",
                     "Menú BGM — freesound_community · Small Town Garden (60521)",
                     "La Balada de Beatriz — businessstar · Hidden Reptile (408395)",
                     "Splash estudio — Dragon Studio · Alien Song (323613)",
                     "Ambiente menú (auto) — soundque · Car Passing Field Recording (442774)",
                     "Pasos — freesound_community · Pasos/Steps (40285)",
-                    "Radio Beatriz — upload re4_radio.mp3 (autor de grabación no identificado)",
                     "Fuego ambiente — vanzetpictures · Fire (457848)",
                     "Manguera chorro — freesound_community · Watering (62546)",
                     "Manguera niebla — freesound_community · Garden Hose Spraying (71249)",
@@ -548,11 +544,6 @@ public class CreditsSequence : MonoBehaviour
                 ShadowLabel(new Rect(x, y, w, 26f), "Docente", bodyBold);
                 y += 24f;
                 ShadowLabel(new Rect(x, y, w, 40f), ProfessorCredit, body);
-                y += 20f;
-                ShadowLabel(
-                    new Rect(x, y, w, 40f),
-                    "(Nombre pendiente de confirmar en el curso)",
-                    smallMuted);
 
                 if (logo != null)
                 {
