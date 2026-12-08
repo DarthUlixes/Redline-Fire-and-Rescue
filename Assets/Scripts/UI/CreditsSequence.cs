@@ -1,13 +1,13 @@
 using System.Collections;
+using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Three credit screens (default 7s each), black split layout: text one side, image the other
-/// (sides alternate each slide). Used after Level 3 blackout and from main-menu Créditos.
-/// PerfectClearMoon (Fly Me) runs a fixed 25s total (~8.33s × 3). BGM seeks to
-/// MoonStartSeconds and StopBgm truncates when the end-sequence timer finishes.
-/// Esc or click skips the current slide.
+/// Four credit screens in ROR-IT style (charcoal, red accents, white text).
+/// Used after Level 3 blackout and from main-menu Créditos.
+/// PerfectClearMoon (Fly Me) seeks to MoonStartSeconds and StopBgm truncates
+/// when the end-sequence timer finishes. Skip: Enter / Cross / Options (Esc also).
 /// </summary>
 public class CreditsSequence : MonoBehaviour
 {
@@ -20,14 +20,27 @@ public class CreditsSequence : MonoBehaviour
     }
 
     public const float SlideSeconds = 7f;
-    /// <summary>PerfectClearMoon total runtime across all slides.</summary>
-    public const float MoonTotalSeconds = 25f;
+    /// <summary>PerfectClearMoon total runtime across all slides (~8s × 4).</summary>
+    public const float MoonTotalSeconds = 32f;
     /// <summary>Offset into the definitive Fly Me clip (Resources Audio/fly-me-to-the-moon).</summary>
     public const float MoonStartSeconds = 24f;
-    const int SlideCount = 3;
+    const int SlideCount = 4;
     const float FadeInSeconds = 0.55f;
     const string JazzResource = "Audio/cafe-jazz-diner";
     const string MoonResource = "Audio/fly-me-to-the-moon";
+
+    /// <summary>
+    /// Editable: no professor name found in repo/docs/splash/manual.
+    /// Replace with the real name when known.
+    /// </summary>
+    public const string ProfessorCredit = "Docente del curso";
+
+    /// <summary>Editable release label when PlayerSettings has no date field.</summary>
+    public const string CreditsReleaseDate = "Diciembre 2026";
+
+    const string CourseName = "Creación de Videojuegos";
+    const string CampusName = "UTZMG";
+    const string CareerName = "IDGS";
 
     static CreditsSequence instance;
     /// <summary>Optional early Fly Me AudioSource started during L3 blackout (1s before slides).</summary>
@@ -44,6 +57,9 @@ public class CreditsSequence : MonoBehaviour
     System.Action onComplete;
     bool finishing;
     BgmTrack bgmTrack;
+    string cachedVersion;
+    int cachedCampaignLevels;
+    int cachedSecretLevels;
 
     public static bool IsActive => instance != null && !instance.finishing;
 
@@ -56,7 +72,7 @@ public class CreditsSequence : MonoBehaviour
         if (bgm != BgmTrack.PerfectClearMoon) return;
         if (earlyBgmSource != null && earlyBgmSource.isPlaying && earlyBgmTrack == bgm)
             return;
-        if (instance != null) return; // full sequence already owns playback
+        if (instance != null) return;
 
         StopEarlyBgm();
         EnsureCreditsAudioListener();
@@ -73,7 +89,6 @@ public class CreditsSequence : MonoBehaviour
         earlyBgmSource = go.AddComponent<AudioSource>();
         earlyBgmTrack = bgm;
         earlyBgmSource.playOnAwake = false;
-        // No loop: play from MoonStartSeconds until StopBgm (end-sequence timer / Finish).
         earlyBgmSource.loop = false;
         earlyBgmSource.mute = false;
         earlyBgmSource.spatialBlend = 0f;
@@ -88,7 +103,7 @@ public class CreditsSequence : MonoBehaviour
             earlyBgmSource.time.ToString("0.00") + "s");
     }
 
-    /// <summary>Seek after Play() so the Windows player keeps the offset (set-before-Play can reset).</summary>
+    /// <summary>Seek after Play() so the Windows player keeps the offset.</summary>
     static void SeekMoonStart(AudioSource source, AudioClip clip)
     {
         if (source == null || clip == null) return;
@@ -138,6 +153,8 @@ public class CreditsSequence : MonoBehaviour
         slideEnter = Time.unscaledTime;
         slideDuration = SlideSeconds;
         finishing = false;
+        cachedVersion = Application.version;
+        CountBuildLevels(out cachedCampaignLevels, out cachedSecretLevels);
 
         backgrounds = new[]
         {
@@ -148,6 +165,23 @@ public class CreditsSequence : MonoBehaviour
         logo = Resources.Load<Texture2D>("UI/logo-bomberos-tlajomulco");
 
         StartBgm();
+    }
+
+    static void CountBuildLevels(out int campaign, out int secret)
+    {
+        campaign = 0;
+        secret = 0;
+        int total = SceneManager.sceneCountInBuildSettings;
+        for (int i = 0; i < total; i++)
+        {
+            string path = SceneUtility.GetScenePathByBuildIndex(i);
+            if (string.IsNullOrEmpty(path)) continue;
+            string name = Path.GetFileNameWithoutExtension(path);
+            if (name.StartsWith("Level4"))
+                secret++;
+            else if (name.StartsWith("Level"))
+                campaign++;
+        }
     }
 
     void OnDestroy()
@@ -161,12 +195,10 @@ public class CreditsSequence : MonoBehaviour
     {
         if (finishing) return;
 
+        // Enter / Cross / Options (and Esc). DialogueConfirmDown covers Enter, Space, Cross, Options.
         bool skip =
             Input.GetKeyDown(KeyCode.Escape) ||
-            Input.GetMouseButtonDown(0) ||
-            Input.GetKeyDown(KeyCode.Return) ||
-            Input.GetKeyDown(KeyCode.KeypadEnter) ||
-            Input.GetKeyDown(KeyCode.Space);
+            RedlineGamepad.DialogueConfirmDown();
 
         if (skip && Time.unscaledTime - slideEnter > 0.2f)
         {
@@ -197,7 +229,6 @@ public class CreditsSequence : MonoBehaviour
 
         if (returnToMainMenu)
         {
-            // Keep opaque black through scene unload — never let Level 3 peek before MainMenu.
             Time.timeScale = 1f;
             DontDestroyOnLoad(gameObject);
             StartCoroutine(LoadMenuUnderBlackCover());
@@ -212,7 +243,6 @@ public class CreditsSequence : MonoBehaviour
 
     IEnumerator LoadMenuUnderBlackCover()
     {
-        // Paint one black frame before unload starts.
         yield return null;
 
         string scene = Application.CanStreamedLevelBeLoaded(MainMenuController.SceneName)
@@ -237,7 +267,6 @@ public class CreditsSequence : MonoBehaviour
 
     void StartBgm()
     {
-        // Clear radio / fire loops must not sit on top of credits music.
         GameplaySfx.SilenceForCredits();
         AudioListener.pause = false;
         AudioListener.volume = 1f;
@@ -246,7 +275,6 @@ public class CreditsSequence : MonoBehaviour
         bool moon = bgmTrack == BgmTrack.PerfectClearMoon;
         slideDuration = moon ? MoonTotalSeconds / SlideCount : SlideSeconds;
 
-        // Adopt early Fly Me start (1s before slides) without restarting from 0.
         if (moon && earlyBgmSource != null && earlyBgmTrack == BgmTrack.PerfectClearMoon)
         {
             bgmSource = earlyBgmSource;
@@ -282,13 +310,11 @@ public class CreditsSequence : MonoBehaviour
 
         bgmSource = gameObject.AddComponent<AudioSource>();
         bgmSource.playOnAwake = false;
-        // Jazz loops for the 7s×3 trio. Fly Me: seek to 24s, no loop; StopBgm cuts on timer.
         bgmSource.loop = !moon;
         bgmSource.mute = false;
         bgmSource.spatialBlend = 0f;
         bgmSource.ignoreListenerPause = true;
         bgmSource.priority = 0;
-        // Perfect clear (Fly Me) needs to cut through; jazz slightly quieter.
         bgmSource.volume = moon ? 1f : 0.72f;
         bgmSource.clip = clip;
         bgmSource.Play();
@@ -328,8 +354,9 @@ public class CreditsSequence : MonoBehaviour
     {
         GUI.depth = -200;
 
-        // Full black canvas — also while finishing so the level never flashes under the load.
-        GUI.color = Color.black;
+        // Charcoal full-bleed (ROR-IT) — also while finishing so the level never flashes.
+        Color panel = RedlineUiCards.PanelDark;
+        GUI.color = new Color(panel.r, panel.g, panel.b, 1f);
         GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
         GUI.color = Color.white;
 
@@ -337,44 +364,56 @@ public class CreditsSequence : MonoBehaviour
 
         float fade = Mathf.Clamp01((Time.unscaledTime - slideEnter) / FadeInSeconds);
 
-        float pad = Mathf.Max(12f, Screen.width * 0.015f);
+        float pad = Mathf.Max(14f, Screen.width * 0.02f);
         float midGap = Mathf.Max(10f, Screen.width * 0.012f);
-        // Text column slightly wider so long legal names wrap cleanly.
         float usable = Screen.width - pad * 2f - midGap;
-        float textW = usable * 0.56f;
-        float imageW = usable - textW;
-        float panelH = Screen.height - pad * 2f;
+        float panelH = Screen.height - pad * 2f - 28f;
         float panelY = pad;
 
-        // Slide 0,2: text left / image right. Slide 1: swapped.
-        bool textOnLeft = (slideIndex % 2) == 0;
+        // Music slide is dense — full width. Others keep image column.
+        bool fullText = slideIndex == 1;
+        float textW = fullText ? usable + midGap : usable * 0.58f;
+        float imageW = fullText ? 0f : usable - textW;
+        bool textOnLeft = (slideIndex % 2) == 0 || fullText;
         float textX = textOnLeft ? pad : pad + imageW + midGap;
         float imageX = textOnLeft ? pad + textW + midGap : pad;
         var textRect = new Rect(textX, panelY, textW, panelH);
         var imageRect = new Rect(imageX, panelY, imageW, panelH);
 
-        DrawContainedImage(slideIndex, imageRect, fade);
+        // Red accent bar under top edge.
+        Color accent = RedlineUiCards.Accent;
+        GUI.color = new Color(accent.r, accent.g, accent.b, 0.95f * fade);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, 3f), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        if (!fullText)
+            DrawContainedImage(slideIndex, imageRect, fade);
         DrawSlideText(slideIndex, textRect, fade);
 
-        var tip = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 13,
-            alignment = TextAnchor.MiddleCenter
-        };
-        tip.normal.textColor = new Color(0.75f, 0.78f, 0.82f, 0.7f * fade);
-        GUI.Label(new Rect(0f, Screen.height - 36f, Screen.width, 24f), "Esc o clic: siguiente", tip);
+        var tip = LabelStyle(13, FontStyle.Normal, TextAnchor.MiddleCenter);
+        tip.normal.textColor = WithAlpha(RedlineUiCards.MutedText, 0.85f * fade);
+        GUI.Label(
+            new Rect(0f, Screen.height - 32f, Screen.width, 22f),
+            "Enter / Cross / Options: siguiente",
+            tip);
     }
 
     void DrawContainedImage(int index, Rect panel, float fade)
     {
-        var tex = backgrounds != null && index >= 0 && index < backgrounds.Length
-            ? backgrounds[index]
-            : null;
+        if (panel.width < 8f) return;
+        Texture2D tex = null;
+        if (backgrounds != null && backgrounds.Length > 0)
+        {
+            // 3 art assets for 4 slides — cycle; slide 2 (thanks) prefers logo area via image 1.
+            int artIndex = index == 2 ? 1 : (index == 3 ? 2 : Mathf.Clamp(index, 0, backgrounds.Length - 1));
+            if (artIndex >= 0 && artIndex < backgrounds.Length)
+                tex = backgrounds[artIndex];
+        }
         if (tex == null) return;
 
         float aspect = tex.width / (float)Mathf.Max(1, tex.height);
         float maxW = panel.width;
-        float maxH = panel.height;
+        float maxH = panel.height * 0.92f;
         float w = maxW;
         float h = w / aspect;
         if (h > maxH)
@@ -392,87 +431,192 @@ public class CreditsSequence : MonoBehaviour
 
     void DrawSlideText(int index, Rect panel, float fade)
     {
-        var cream = new Color(0.96f, 0.93f, 0.86f, fade);
-        var title = LabelStyle(32, FontStyle.Bold, TextAnchor.UpperLeft);
-        title.normal.textColor = cream;
-        var body = LabelStyle(18, FontStyle.Normal, TextAnchor.UpperLeft);
-        body.normal.textColor = cream;
-        var bodyBold = LabelStyle(20, FontStyle.Bold, TextAnchor.UpperLeft);
-        bodyBold.normal.textColor = cream;
+        Color white = WithAlpha(Color.white, fade);
+        Color accent = WithAlpha(RedlineUiCards.Accent, fade);
+        Color muted = WithAlpha(RedlineUiCards.MutedText, fade);
 
-        float inset = Mathf.Max(8f, panel.width * 0.03f);
+        var title = LabelStyle(28, FontStyle.Bold, TextAnchor.UpperLeft);
+        title.normal.textColor = accent;
+        var body = LabelStyle(15, FontStyle.Normal, TextAnchor.UpperLeft);
+        body.normal.textColor = white;
+        var bodyBold = LabelStyle(16, FontStyle.Bold, TextAnchor.UpperLeft);
+        bodyBold.normal.textColor = white;
+        var small = LabelStyle(12, FontStyle.Normal, TextAnchor.UpperLeft);
+        small.normal.textColor = white;
+        var smallMuted = LabelStyle(11, FontStyle.Normal, TextAnchor.UpperLeft);
+        smallMuted.normal.textColor = muted;
+
+        float inset = Mathf.Max(10f, panel.width * 0.03f);
         float x = panel.x + inset;
         float w = panel.width - inset * 2f;
-        float y = panel.y + panel.height * 0.18f;
+        float y = panel.y + Mathf.Max(10f, panel.height * 0.06f);
 
         switch (index)
         {
-            case 0:
+            case 0: // Equipo y roles
             {
-                ShadowLabel(new Rect(x, y, w, 40f), "CRÉDITOS", title);
-                y += 52f;
-                ShadowLabel(new Rect(x, y, w, 30f), "Materia: Creación de Videojuegos", bodyBold);
+                ShadowLabel(new Rect(x, y, w, 36f), "EQUIPO Y ROLES", title);
+                y += 42f;
+                DrawRule(x, y, w, accent);
+                y += 14f;
+
+                ShadowLabel(new Rect(x, y, w, 26f), "Líder de desarrollo", bodyBold);
+                y += 24f;
+                ShadowLabel(new Rect(x, y, w, 24f), "Jesus Antonio Uribe Maravel", body);
+                y += 30f;
+                ShadowLabel(new Rect(x, y, w, 26f), "Programadores", bodyBold);
+                y += 24f;
+                ShadowLabel(new Rect(x, y, w, 44f), "Luis Geronimo Fernandez Alonso", body);
+                y += 22f;
+                ShadowLabel(new Rect(x, y, w, 44f), "Jorge Alonso Romo De Vivar Rosas", body);
                 y += 34f;
-                ShadowLabel(new Rect(x, y, w, 30f), "Carrera: IDGS", bodyBold);
+
+                ShadowLabel(new Rect(x, y, w, 26f), "Hecho con", bodyBold);
+                y += 24f;
+                ShadowLabel(new Rect(x, y, w, 22f), "Unity 2022.3 LTS", body);
+                y += 20f;
+                ShadowLabel(new Rect(x, y, w, 22f), "C#", body);
+                y += 20f;
+                ShadowLabel(new Rect(x, y, w, 40f), "Control DualShock 4 opcional", body);
+                break;
+            }
+            case 1: // Música y efectos
+            {
+                ShadowLabel(new Rect(x, y, w, 34f), "MÚSICA Y EFECTOS", title);
                 y += 38f;
-                ShadowLabel(new Rect(x, y, w, 48f), "Colaboración con Bomberos Tlajomulco", body);
+                DrawRule(x, y, w, accent);
+                y += 10f;
+
+                string[] lines =
+                {
+                    "Fly Me to the Moon — Bart Howard (composición) · grabación definitiva del proyecto (upload m4a → OGG)",
+                    "Café jazz (créditos) — mfcc · Jazz Restaurant Cafe (616067)",
+                    "Menú BGM — freesound_community · Small Town Garden (60521)",
+                    "La Balada de Beatriz — businessstar · Hidden Reptile (408395)",
+                    "Splash estudio — Dragon Studio · Alien Song (323613)",
+                    "Ambiente menú (auto) — soundque · Car Passing Field Recording (442774)",
+                    "Pasos — freesound_community · Pasos/Steps (40285)",
+                    "Radio Beatriz — upload re4_radio.mp3 (autor de grabación no identificado)",
+                    "Fuego ambiente — vanzetpictures · Fire (457848)",
+                    "Manguera chorro — freesound_community · Watering (62546)",
+                    "Manguera niebla — freesound_community · Garden Hose Spraying (71249)",
+                    "Extintor — Pixabay u_g0akwz8ml1 · Estintor (194493)",
+                    "Game Over — alphix · Game Over (417465)",
+                    "Bostezo jefe — Dragon Studio · Male Yawn (376884)",
+                    "Radio victoria — Pixabay u_wxn5lzrjy3 · Military Radio (222904)",
+                    "Pickup O2 — freesound_community · Aspirar (102612)",
+                    "Puerta — soundreality · Opening Door (411632)",
+                    "Civil perdido — magiaz · Solo Harp Strum (535689)",
+                    "Hacha golpe — yodguard · Giant Axe Strike (450249)",
+                    "Hacha aire — freesound_community · Axe Slash 1 (106748)",
+                    "UI hover — vadim_makes_sound · Soft App Button Tap (547872)",
+                    "UI select — universfield · UI Interface 03 (277552)"
+                };
+
+                float maxH = panel.yMax - y - 8f;
+                int fontSize = FitListFontSize(lines, w, maxH, 13, 9);
+                var list = LabelStyle(fontSize, FontStyle.Normal, TextAnchor.UpperLeft);
+                list.normal.textColor = white;
+                float lineH = fontSize + 3f;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (y + lineH > panel.yMax - 4f) break;
+                    ShadowLabel(new Rect(x, y, w, lineH + 2f), "· " + lines[i], list);
+                    y += lineH;
+                }
+                break;
+            }
+            case 2: // Agradecimientos
+            {
+                ShadowLabel(new Rect(x, y, w, 36f), "AGRADECIMIENTOS", title);
+                y += 42f;
+                DrawRule(x, y, w, accent);
+                y += 18f;
+
+                ShadowLabel(new Rect(x, y, w, 26f), "Materia", bodyBold);
+                y += 24f;
+                ShadowLabel(new Rect(x, y, w, 28f), CourseName, body);
+                y += 28f;
+                ShadowLabel(new Rect(x, y, w, 26f), "Carrera", bodyBold);
+                y += 24f;
+                ShadowLabel(new Rect(x, y, w, 28f), CareerName, body);
+                y += 28f;
+                ShadowLabel(new Rect(x, y, w, 26f), "Institución", bodyBold);
+                y += 24f;
+                ShadowLabel(new Rect(x, y, w, 40f), CampusName + " — Universidad Tecnológica de Zapopan", body);
+                y += 34f;
+                ShadowLabel(new Rect(x, y, w, 26f), "Docente", bodyBold);
+                y += 24f;
+                ShadowLabel(new Rect(x, y, w, 40f), ProfessorCredit, body);
+                y += 20f;
+                ShadowLabel(
+                    new Rect(x, y, w, 40f),
+                    "(Nombre pendiente de confirmar en el curso)",
+                    smallMuted);
 
                 if (logo != null)
                 {
-                    float logoH = Mathf.Clamp(panel.height * 0.16f, 56f, 100f);
+                    float logoH = Mathf.Clamp(panel.height * 0.14f, 48f, 88f);
                     float aspect = logo.width / (float)Mathf.Max(1, logo.height);
                     float logoW = Mathf.Min(logoH * aspect, w);
-                    float lx = x;
-                    float ly = panel.yMax - logoH - inset - 28f;
+                    float ly = panel.yMax - logoH - inset;
                     GUI.color = new Color(1f, 1f, 1f, fade);
-                    GUI.DrawTexture(new Rect(lx, ly, logoW, logoH), logo, ScaleMode.ScaleToFit, true);
+                    GUI.DrawTexture(new Rect(x, ly, logoW, logoH), logo, ScaleMode.ScaleToFit, true);
                     GUI.color = Color.white;
                 }
                 break;
             }
-            case 1:
+            default: // Datos del juego
             {
-                const string LineLeader =
-                    "Líder de desarrollo: Jesus Antonio Uribe Maravel";
-                const string LineProgrammers =
-                    "Programadores: Luis Geronimo Fernandez Alonso y Jorge Alonso Romo De Vivar Rosas";
+                ShadowLabel(new Rect(x, y, w, 36f), "DATOS DEL JUEGO", title);
+                y += 42f;
+                DrawRule(x, y, w, accent);
+                y += 18f;
 
-                // Fit font so both wrapped lines fully fit in the text panel.
-                float maxBlock = panel.height * 0.7f;
-                int fontSize = FitWrappedFontSize(
-                    new[] { LineLeader, LineProgrammers }, w, maxBlock, 20, 12, FontStyle.Bold);
+                ShadowLabel(new Rect(x, y, w, 26f), "Redline: Fire & Rescue", bodyBold);
+                y += 28f;
+                ShadowLabel(new Rect(x, y, w, 24f), "Versión " + (cachedVersion ?? Application.version), body);
+                y += 22f;
+                ShadowLabel(new Rect(x, y, w, 24f), CreditsReleaseDate, body);
+                y += 28f;
 
-                var teamStyle = LabelStyle(fontSize, FontStyle.Bold, TextAnchor.UpperLeft);
-                teamStyle.normal.textColor = cream;
-                teamStyle.wordWrap = true;
-                teamStyle.clipping = TextClipping.Overflow;
+                string levelsLine = cachedCampaignLevels > 0
+                    ? cachedCampaignLevels + " niveles de campaña"
+                    : "Niveles de campaña: ver build";
+                if (cachedSecretLevels > 0)
+                    levelsLine += " + " + cachedSecretLevels + " nivel secreto";
+                ShadowLabel(new Rect(x, y, w, 40f), levelsLine, body);
+                y += 48f;
 
-                float h1 = teamStyle.CalcHeight(new GUIContent(LineLeader), w);
-                float h2 = teamStyle.CalcHeight(new GUIContent(LineProgrammers), w);
-                float gap = Mathf.Max(14f, fontSize * 0.7f);
-                float blockH = h1 + gap + h2;
-                y = panel.y + Mathf.Max(panel.height * 0.12f, (panel.height - blockH) * 0.35f);
-
-                ShadowLabel(new Rect(x, y, w, h1 + 4f), LineLeader, teamStyle);
-                y += h1 + gap;
-                ShadowLabel(new Rect(x, y, w, h2 + 4f), LineProgrammers, teamStyle);
-                break;
-            }
-            default:
-            {
-                var thanks = LabelStyle(24, FontStyle.Bold, TextAnchor.MiddleLeft);
-                thanks.normal.textColor = cream;
+                var thanks = LabelStyle(22, FontStyle.Bold, TextAnchor.UpperLeft);
+                thanks.normal.textColor = accent;
                 thanks.wordWrap = true;
-                float ty = panel.y + panel.height * 0.35f;
-                ShadowLabel(new Rect(x, ty, w, 90f), "Y gracias a ti, jugador, por jugar", thanks);
+                ShadowLabel(new Rect(x, y, w, 60f), "Gracias por jugar", thanks);
                 break;
             }
         }
     }
 
-    /// <summary>
-    /// Shrink font until all wrapped lines fit inside maxHeight (OnGUI stand-in for UI bestFit).
-    /// </summary>
+    static void DrawRule(float x, float y, float w, Color accent)
+    {
+        GUI.color = accent;
+        GUI.DrawTexture(new Rect(x, y, Mathf.Min(w, 160f), 2f), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+    }
+
+    static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
+
+    static int FitListFontSize(string[] lines, float width, float maxHeight, int maxSize, int minSize)
+    {
+        for (int size = maxSize; size >= minSize; size--)
+        {
+            float lineH = size + 3f;
+            if (lines.Length * lineH <= maxHeight)
+                return size;
+        }
+        return minSize;
+    }
+
     static int FitWrappedFontSize(
         string[] lines, float width, float maxHeight, int maxSize, int minSize, FontStyle style)
     {
@@ -507,9 +651,8 @@ public class CreditsSequence : MonoBehaviour
     {
         Color prev = GUI.color;
         Color c = style.normal.textColor;
-        GUI.color = new Color(0f, 0f, 0f, c.a * 0.85f);
+        GUI.color = new Color(0f, 0f, 0f, c.a * 0.75f);
         GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, style);
-        GUI.Label(new Rect(r.x - 1f, r.y + 1f, r.width, r.height), text, style);
         GUI.color = prev;
         var restore = style.normal.textColor;
         style.normal.textColor = c;
