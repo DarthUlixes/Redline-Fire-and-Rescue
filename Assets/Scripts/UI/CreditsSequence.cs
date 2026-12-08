@@ -36,6 +36,7 @@ public class CreditsSequence : MonoBehaviour
 
     const string CourseName = "Creación de Videojuegos";
     const string CampusName = "UTZMG";
+    const string CampusFullName = "Universidad Tecnológica de la Zona Metropolitana de Guadalajara";
     const string CareerName = "IDGS";
 
     static CreditsSequence instance;
@@ -501,7 +502,7 @@ public class CreditsSequence : MonoBehaviour
                 y += 28f;
                 PlainLabel(new Rect(x, y, w, 24f), "Institución", bodyBold);
                 y += 24f;
-                PlainLabel(new Rect(x, y, w, 40f), CampusName + " — Universidad Tecnológica de Zapopan", body);
+                PlainLabel(new Rect(x, y, w, 56f), CampusName + " — " + CampusFullName, body);
                 y += 34f;
                 PlainLabel(new Rect(x, y, w, 24f), "Docente", bodyBold);
                 y += 24f;
